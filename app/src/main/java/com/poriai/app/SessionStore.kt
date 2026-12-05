@@ -41,7 +41,8 @@ object SessionStore {
             val json = JSONObject(String(cipher.doFinal(ciphertext), Charsets.UTF_8))
             val email = json.optString("email")
             val refresh = json.optString("refresh_token")
-            if (email.isBlank() || refresh.isBlank()) null else StoredAuth(email, refresh)
+            val access = json.optString("access_token")
+            if (email.isBlank() || refresh.isBlank() || access.isBlank()) null else StoredAuth(email, refresh, access)
         } catch (_: Exception) {
             clear(context)
             null
