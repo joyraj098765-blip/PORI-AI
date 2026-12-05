@@ -34,16 +34,18 @@ private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
+    private var voicePitch: Float = 1.25f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) tts?.language = Locale("bn", "BD")
         }
-        setContent { PoriRoot(onSpeak = { speak(it) }) }
+        setContent { PoriRoot(onSpeak = { speak(it) }, onVoicePitchChange = { voicePitch = it; tts?.setPitch(it) }) }
     }
 
     private fun speak(text: String) {
+        tts?.setPitch(voicePitch)
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pori_reply")
     }
 
@@ -55,11 +57,17 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun PoriApp(onSpeak: (String) -> Unit) {
+fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit) {
     var darkMode by remember { mutableStateOf(true) }
     var onlineMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
+    var voiceType by remember { mutableStateOf("female") }
+    var voiceChoice by remember { mutableStateOf("female_1") }
+    val voicePresets = listOf(
+        Triple("female_1", "Female 1", 1.20f), Triple("female_2", "Female 2", 1.35f), Triple("female_3", "Female 3", 1.50f),
+        Triple("male_1", "Male 1", 0.85f), Triple("male_2", "Male 2", 0.95f), Triple("male_3", "Male 3", 1.05f)
+    )
     val messages = remember {
         mutableStateListOf(ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false))
     }
@@ -104,7 +112,26 @@ fun PoriApp(onSpeak: (String) -> Unit) {
                                 Text("Dark theme", color = fg, modifier = Modifier.weight(1f))
                                 Switch(checked = darkMode, onCheckedChange = { darkMode = it })
                             }
-                            Text("এটি প্রাথমিক UI সংস্করণ। Online/Offline বাটন এখন শুধু মোড নির্বাচন দেখায়; AI ইঞ্জিন ও অনলাইন টুল এখনো সংযুক্ত হয়নি।", color = muted, fontSize = 12.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Text("কণ্ঠ নির্বাচন", color = fg, fontWeight = FontWeight.SemiBold)
+                            Text("যে ধরনের কণ্ঠ পছন্দ, সেটি বেছে নাও।", color = muted, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = voiceType == "female", onClick = { voiceType = "female"; voiceChoice = "female_1"; onVoicePitchChange(1.20f) }, label = { Text("Female") })
+                                FilterChip(selected = voiceType == "male", onClick = { voiceType = "male"; voiceChoice = "male_1"; onVoicePitchChange(0.85f) }, label = { Text("Male") })
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                voicePresets.filter { it.first.startsWith(voiceType) }.forEach { preset ->
+                                    FilterChip(
+                                        selected = voiceChoice == preset.first,
+                                        onClick = { voiceChoice = preset.first; onVoicePitchChange(preset.third) },
+                                        label = { Text(preset.second.substringAfter(" ")) }
+                                    )
+                                }
+                            }
+                            OutlinedButton(onClick = { onSpeak("হ্যালো! আমি পরী AI। তোমার কী কাজে সাহায্য করতে পারি?") }) {
+                                Text("নির্বাচিত কণ্ঠ শুনে দেখো")
+                            }
+                            Text("এই বিকল্পগুলো ফোনের Text-to-Speech কণ্ঠের pitch পরিবর্তন করে। আসল কণ্ঠের ধরন ও ভাষার প্রাপ্যতা ফোনে ইনস্টল করা TTS voice-এর ওপর নির্ভর করে।", color = muted, fontSize = 11.sp)
                         }
                     }
                 }
