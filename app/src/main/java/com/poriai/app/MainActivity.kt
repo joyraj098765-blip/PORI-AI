@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,11 +38,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale("bn", "BD")
-            }
+            if (status == TextToSpeech.SUCCESS) tts?.language = Locale("bn", "BD")
         }
-        setContent { PoriApp(onSpeak = { speak(it) }) }
+        setContent { PoriRoot(onSpeak = { speak(it) }) }
     }
 
     private fun speak(text: String) {
@@ -58,23 +55,17 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PoriApp(onSpeak: (String) -> Unit) {
+fun PoriApp(onSpeak: (String) -> Unit) {
     var darkMode by remember { mutableStateOf(true) }
     var onlineMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     val messages = remember {
-        mutableStateListOf(
-            ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false)
-        )
+        mutableStateListOf(ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false))
     }
     val context = LocalContext.current
-    val speechLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val spoken = result.data
-            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull()
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) input = spoken
     }
 
@@ -88,12 +79,7 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(46.dp).background(
-                            Color(0xFF30215F), CircleShape
-                        ),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Box(Modifier.size(46.dp).background(Color(0xFF30215F), CircleShape), contentAlignment = Alignment.Center) {
                         Text("🧚‍♀️", fontSize = 25.sp)
                     }
                     Spacer(Modifier.width(10.dp))
@@ -105,119 +91,60 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                         Icon(Icons.Default.Settings, contentDescription = "Settings", tint = fg)
                     }
                 }
-
                 Spacer(Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .background(surface, RoundedCornerShape(14.dp)).padding(5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(14.dp)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ModeChip("Online", onlineMode, Modifier.weight(1f)) { onlineMode = true }
                     ModeChip("Offline", !onlineMode, Modifier.weight(1f)) { onlineMode = false }
                 }
-
                 if (showSettings) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                        colors = CardDefaults.cardColors(containerColor = surface)
-                    ) {
+                    Card(Modifier.fillMaxWidth().padding(top = 10.dp), colors = CardDefaults.cardColors(containerColor = surface)) {
                         Column(Modifier.padding(14.dp)) {
                             Text("সেটিংস", color = fg, fontWeight = FontWeight.Bold)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Dark theme", color = fg, modifier = Modifier.weight(1f))
                                 Switch(checked = darkMode, onCheckedChange = { darkMode = it })
                             }
-                            Text(
-                                "এটি প্রাথমিক UI সংস্করণ। Online/Offline বাটন এখন শুধু মোড নির্বাচন দেখায়; AI ইঞ্জিন ও অনলাইন টুল এখনো সংযুক্ত হয়নি।",
-                                color = muted, fontSize = 12.sp
-                            )
+                            Text("এটি প্রাথমিক UI সংস্করণ। Online/Offline বাটন এখন শুধু মোড নির্বাচন দেখায়; AI ইঞ্জিন ও অনলাইন টুল এখনো সংযুক্ত হয়নি।", color = muted, fontSize = 12.sp)
                         }
                     }
                 }
-
                 Spacer(Modifier.height(12.dp))
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(messages) { message ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start
-                        ) {
-                            Column(
-                                modifier = Modifier.widthIn(max = 310.dp)
-                                    .background(
-                                        if (message.fromUser) accent else surface,
-                                        RoundedCornerShape(18.dp)
-                                    ).padding(13.dp)
-                            ) {
-                                Text(
-                                    if (message.fromUser) "তুমি" else "🧚‍♀️ পরী",
-                                    color = if (message.fromUser) Color.White else accent,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
+                            Column(Modifier.widthIn(max = 310.dp).background(if (message.fromUser) accent else surface, RoundedCornerShape(18.dp)).padding(13.dp)) {
+                                Text(if (message.fromUser) "তুমি" else "🧚‍♀️ পরী", color = if (message.fromUser) Color.White else accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(4.dp))
                                 Text(message.text, color = if (message.fromUser) Color.White else fg)
                             }
                         }
                     }
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .background(surface, RoundedCornerShape(24.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(24.dp)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = {
                         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
                             putExtra(RecognizerIntent.EXTRA_PROMPT, "পরীকে বলো কী করতে হবে")
                         }
-                        try {
-                            speechLauncher.launch(intent)
-                        } catch (_: Exception) {
-                            messages.add(ChatMessage("এই ফোনে Speech Recognition অ্যাপ পাওয়া যায়নি।", false))
-                        }
-                    }) {
-                        Icon(Icons.Default.Mic, contentDescription = "Voice input", tint = accent)
-                    }
-                    BasicTextField(
-                        value = input,
-                        onValueChange = { input = it },
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                        textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 15.sp),
-                        decorationBox = { inner ->
-                            Box {
-                                if (input.isEmpty()) Text("পরীকে কিছু বলো...", color = muted)
-                                inner()
-                            }
-                        }
-                    )
+                        try { speechLauncher.launch(intent) }
+                        catch (_: Exception) { messages.add(ChatMessage("এই ফোনে Speech Recognition অ্যাপ পাওয়া যায়নি।", false)) }
+                    }) { Icon(Icons.Default.Mic, contentDescription = "Voice input", tint = accent) }
+                    BasicTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f).padding(horizontal = 8.dp), textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 15.sp), decorationBox = { inner ->
+                        Box { if (input.isEmpty()) Text("পরীকে কিছু বলো...", color = muted); inner() }
+                    })
                     IconButton(onClick = {
                         val question = input.trim()
                         if (question.isNotEmpty()) {
-                            messages.add(ChatMessage(question, true))
-                            input = ""
-                            val reply = if (onlineMode) {
-                                "তোমার নির্দেশ পেয়েছি! 😊 এটি এখন PORI AI-এর প্রাথমিক সংস্করণ। অনলাইন AI সার্ভিস যুক্ত হলে আমি এই কাজটি সম্পন্ন করতে পারব।"
-                            } else {
-                                "আমি অফলাইন মোডে আছি। এই সংস্করণে এখনো লোকাল AI মডেল যুক্ত করা হয়নি।"
-                            }
-                            messages.add(ChatMessage(reply, false))
-                            onSpeak(reply)
+                            messages.add(ChatMessage(question, true)); input = ""
+                            val reply = if (onlineMode) "তোমার নির্দেশ পেয়েছি! 😊 এটি এখন PORI AI-এর প্রাথমিক সংস্করণ। অনলাইন AI সার্ভিস যুক্ত হলে আমি এই কাজটি সম্পন্ন করতে পারব।"
+                            else "আমি অফলাইন মোডে আছি। এই সংস্করণে এখনো লোকাল AI মডেল যুক্ত করা হয়নি।"
+                            messages.add(ChatMessage(reply, false)); onSpeak(reply)
                         }
-                    }) {
-                        Icon(Icons.Default.Send, contentDescription = "Send", tint = accent)
-                    }
+                    }) { Icon(Icons.Default.Send, contentDescription = "Send", tint = accent) }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    "প্রাথমিক সংস্করণ • AI Tools এখনো সংযুক্ত নয়",
-                    color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
+                Text("প্রাথমিক সংস্করণ • AI Tools এখনো সংযুক্ত নয়", color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
@@ -225,19 +152,7 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
 
 @Composable
 private fun ModeChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val color = if (selected) Color(0xFF9B69F5) else Color.Transparent
-    Surface(
-        modifier = modifier,
-        color = color,
-        shape = RoundedCornerShape(10.dp),
-        onClick = onClick
-    ) {
-        Text(
-            label,
-            modifier = Modifier.padding(vertical = 10.dp),
-            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
+    Surface(modifier = modifier, color = if (selected) Color(0xFF9B69F5) else Color.Transparent, shape = RoundedCornerShape(10.dp), onClick = onClick) {
+        Text(label, modifier = Modifier.padding(vertical = 10.dp), color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
