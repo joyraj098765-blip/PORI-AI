@@ -1,7 +1,6 @@
 package com.poriai.app
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -35,7 +34,6 @@ import kotlinx.coroutines.launch
 private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
-    private var callbackUri by mutableStateOf<String?>(null)
     private var tts: TextToSpeech? = null
     private var voicePitch: Float = 1.25f
 
@@ -44,25 +42,12 @@ class MainActivity : ComponentActivity() {
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) tts?.language = Locale("bn", "BD")
         }
-        callbackUri = intent?.dataString
         setContent {
             PoriRoot(
                 onSpeak = { speak(it) },
-                onVoicePitchChange = { voicePitch = it; tts?.setPitch(it) },
-                onFacebookLogin = {
-                    val url = SupabaseAuth.createFacebookAuthUrl(this)
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                },
-                callbackUri = callbackUri,
-                onCallbackConsumed = { callbackUri = null }
+                onVoicePitchChange = { voicePitch = it; tts?.setPitch(it) }
             )
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        callbackUri = intent.dataString
     }
 
     private fun speak(text: String) {
@@ -78,11 +63,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, accessToken: String, accountEmail: String, onLogout: () -> Unit) {
+fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, accessToken: String, accountEmail: String) {
     val context = LocalContext.current
     val voicePrefs = remember { context.getSharedPreferences("pori_voice_settings", android.content.Context.MODE_PRIVATE) }
     var darkMode by remember { mutableStateOf(true) }
-    var onlineMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var thinking by remember { mutableStateOf(false) }
@@ -133,10 +117,6 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth().background(surface, RoundedCornerShape(14.dp)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ModeChip("Online", onlineMode, Modifier.weight(1f)) { onlineMode = true }
-                    ModeChip("Offline", !onlineMode, Modifier.weight(1f)) { onlineMode = false }
-                }
                 if (showSettings) {
                     Card(Modifier.fillMaxWidth().padding(top = 10.dp), colors = CardDefaults.cardColors(containerColor = surface)) {
                         Column(Modifier.padding(14.dp)) {
@@ -165,7 +145,6 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
                                 Text("নির্বাচিত কণ্ঠ শুনে দেখো")
                             }
                             Text("এই বিকল্পগুলো ফোনের Text-to-Speech কণ্ঠের pitch পরিবর্তন করে। আসল কণ্ঠের ধরন ও ভাষার প্রাপ্যতা ফোনে ইনস্টল করা TTS voice-এর ওপর নির্ভর করে।", color = muted, fontSize = 11.sp)
-                            TextButton(onClick = onLogout) { Text("সাইন আউট", color = fg) }
                         }
                     }
                 }
@@ -202,36 +181,22 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
                                 messages.add(ChatMessage(question, true))
                                 input = ""
                                 saveChatHistory()
-                                if (!onlineMode) {
-                                    val reply = "অফলাইন AI এখনো সংযুক্ত করা হয়নি। অনলাইন মোড চালু করে আবার চেষ্টা করো।"
-                                    messages.add(ChatMessage(reply, false))
-                                    saveChatHistory()
-                                    onSpeak(reply)
-                                } else {
-                                    if (accessToken.isBlank()) {
-                                        val reply = "Gmail লগইন আপাতত বন্ধ আছে। তাই অনলাইন AI চ্যাট এখন ব্যবহার করা যাচ্ছে না। অন্য অ্যাপের ফিচারগুলো পরীক্ষা করতে পারো।"
+                                thinking = true
+                                scope.launch {
+                                    try {
+                                        val history = messages.takeLast(20).map {
+                                            (if (it.fromUser) "user" else "assistant") to it.text
+                                        }
+                                        val reply = PoriAiClient.sendMessage(accessToken, history)
                                         messages.add(ChatMessage(reply, false))
                                         saveChatHistory()
                                         onSpeak(reply)
-                                    } else {
-                                        thinking = true
-                                        scope.launch {
-                                            try {
-                                                val history = messages.takeLast(20).map {
-                                                    (if (it.fromUser) "user" else "assistant") to it.text
-                                                }
-                                                val reply = PoriAiClient.sendMessage(accessToken, history)
-                                                messages.add(ChatMessage(reply, false))
-                                                saveChatHistory()
-                                                onSpeak(reply)
-                                            } catch (error: Exception) {
-                                                val reply = "AI-তে সংযোগ করা যায়নি: ${error.message ?: "আবার চেষ্টা করো।"}"
-                                                messages.add(ChatMessage(reply, false))
-                                                saveChatHistory()
-                                            } finally {
-                                                thinking = false
-                                            }
-                                        }
+                                    } catch (error: Exception) {
+                                        val reply = "AI-তে সংযোগ করা যায়নি: ${error.message ?: "আবার চেষ্টা করো।"}"
+                                        messages.add(ChatMessage(reply, false))
+                                        saveChatHistory()
+                                    } finally {
+                                        thinking = false
                                     }
                                 }
                             }
@@ -240,15 +205,9 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
                 }
                 if (thinking) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("পরী ভাবছে...", color = muted, fontSize = 11.sp) }
                 Spacer(Modifier.height(6.dp))
-                Text(if (onlineMode) "অনলাইন AI • সার্ভার সংযোগ প্রয়োজন" else "অফলাইন AI এখনো উপলব্ধ নয়", color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text("অনলাইন AI • ইন্টারনেট সংযোগ প্রয়োজন", color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
 }
 
-@Composable
-private fun ModeChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(modifier = modifier, color = if (selected) Color(0xFF9B69F5) else Color.Transparent, shape = RoundedCornerShape(10.dp), onClick = onClick) {
-        Text(label, modifier = Modifier.padding(vertical = 10.dp), color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-    }
-}
