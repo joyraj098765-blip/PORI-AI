@@ -15,7 +15,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun PoriRoot(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit) {
     val context = LocalContext.current
-    var signedInEmail by remember { mutableStateOf<String?>(null) }\n    var accessToken by remember { mutableStateOf<String?>(null) }
+    var signedInEmail by remember { mutableStateOf<String?>(null) }
+    var accessToken by remember { mutableStateOf<String?>(null) }
     var checkingSession by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
@@ -23,7 +24,8 @@ fun PoriRoot(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit) {
         if (stored != null) {
             try {
                 val refreshed = SupabaseAuth.refreshSession(stored.refreshToken)
-                SessionStore.save(context, stored.email, refreshed.refreshToken)
+                SessionStore.save(context, stored.email, refreshed.refreshToken, refreshed.accessToken)
+                accessToken = refreshed.accessToken
                 signedInEmail = stored.email
             } catch (_: Exception) {
                 SessionStore.clear(context)
@@ -40,14 +42,17 @@ fun PoriRoot(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit) {
                 }
             }
             signedInEmail == null -> PoriAuthScreen { email, session ->
-                SessionStore.save(context, email, session.refreshToken)
+                SessionStore.save(context, email, session.refreshToken, session.accessToken)
+                accessToken = session.accessToken
                 signedInEmail = email
             }
             else -> PoriApp(
                 onSpeak = onSpeak,
                 onVoicePitchChange = onVoicePitchChange,
+                accessToken = accessToken.orEmpty(),
                 onLogout = {
                     SessionStore.clear(context)
+                    accessToken = null
                     signedInEmail = null
                 }
             )
