@@ -34,6 +34,7 @@ object SupabaseAuth {
         context.getSharedPreferences(PKCE_PREFS, Context.MODE_PRIVATE).edit().putString(VERIFIER_KEY, verifier).apply()
         return Uri.parse("$BASE_URL/auth/v1/authorize").buildUpon()
             .appendQueryParameter("provider", "facebook")
+            .appendQueryParameter("scopes", "public_profile")
             .appendQueryParameter("redirect_to", REDIRECT_URI)
             .appendQueryParameter("code_challenge", challenge)
             .appendQueryParameter("code_challenge_method", "s256")
