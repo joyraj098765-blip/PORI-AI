@@ -58,12 +58,14 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit) {
+    val context = LocalContext.current
+    val voicePrefs = remember { context.getSharedPreferences("pori_voice_settings", android.content.Context.MODE_PRIVATE) }
     var darkMode by remember { mutableStateOf(true) }
     var onlineMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
-    var voiceType by remember { mutableStateOf("female") }
-    var voiceChoice by remember { mutableStateOf("female_1") }
+    var voiceType by remember { mutableStateOf(voicePrefs.getString("voice_type", "female") ?: "female") }
+    var voiceChoice by remember { mutableStateOf(voicePrefs.getString("voice_choice", "female_1") ?: "female_1") }
     val voicePresets = listOf(
         Triple("female_1", "Female 1", 1.20f), Triple("female_2", "Female 2", 1.35f), Triple("female_3", "Female 3", 1.50f),
         Triple("male_1", "Male 1", 0.85f), Triple("male_2", "Male 2", 0.95f), Triple("male_3", "Male 3", 1.05f)
@@ -71,7 +73,7 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit) {
     val messages = remember {
         mutableStateListOf(ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false))
     }
-    val context = LocalContext.current
+    LaunchedEffect(Unit) { onVoicePitchChange(voicePrefs.getFloat("voice_pitch", 1.20f)) }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) input = spoken
@@ -116,14 +118,14 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit) {
                             Text("কণ্ঠ নির্বাচন", color = fg, fontWeight = FontWeight.SemiBold)
                             Text("যে ধরনের কণ্ঠ পছন্দ, সেটি বেছে নাও।", color = muted, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = voiceType == "female", onClick = { voiceType = "female"; voiceChoice = "female_1"; onVoicePitchChange(1.20f) }, label = { Text("Female") })
-                                FilterChip(selected = voiceType == "male", onClick = { voiceType = "male"; voiceChoice = "male_1"; onVoicePitchChange(0.85f) }, label = { Text("Male") })
+                                FilterChip(selected = voiceType == "female", onClick = { voiceType = "female"; voiceChoice = "female_1"; voicePrefs.edit().putString("voice_type", "female").putString("voice_choice", "female_1").putFloat("voice_pitch", 1.20f).apply(); onVoicePitchChange(1.20f) }, label = { Text("Female") })
+                                FilterChip(selected = voiceType == "male", onClick = { voiceType = "male"; voiceChoice = "male_1"; voicePrefs.edit().putString("voice_type", "male").putString("voice_choice", "male_1").putFloat("voice_pitch", 0.85f).apply(); onVoicePitchChange(0.85f) }, label = { Text("Male") })
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 voicePresets.filter { it.first.startsWith(voiceType) }.forEach { preset ->
                                     FilterChip(
                                         selected = voiceChoice == preset.first,
-                                        onClick = { voiceChoice = preset.first; onVoicePitchChange(preset.third) },
+                                        onClick = { voiceChoice = preset.first; voicePrefs.edit().putString("voice_choice", preset.first).putFloat("voice_pitch", preset.third).apply(); onVoicePitchChange(preset.third) },
                                         label = { Text(preset.second.substringAfter(" ")) }
                                     )
                                 }
