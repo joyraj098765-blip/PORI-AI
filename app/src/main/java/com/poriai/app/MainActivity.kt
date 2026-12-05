@@ -59,13 +59,15 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onLogout: () -> Unit) {
+fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, accessToken: String, onLogout: () -> Unit) {
     val context = LocalContext.current
     val voicePrefs = remember { context.getSharedPreferences("pori_voice_settings", android.content.Context.MODE_PRIVATE) }
     var darkMode by remember { mutableStateOf(true) }
     var onlineMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
+    var thinking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var voiceType by remember { mutableStateOf(voicePrefs.getString("voice_type", "female") ?: "female") }
     var voiceChoice by remember { mutableStateOf(voicePrefs.getString("voice_choice", "female_1") ?: "female_1") }
     val voicePresets = listOf(
@@ -187,18 +189,46 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onLo
                     BasicTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f).padding(horizontal = 8.dp), textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 15.sp), decorationBox = { inner ->
                         Box { if (input.isEmpty()) Text("পরীকে কিছু বলো...", color = muted); inner() }
                     })
-                    IconButton(onClick = {
-                        val question = input.trim()
-                        if (question.isNotEmpty()) {
-                            messages.add(ChatMessage(question, true)); input = ""
-                            val reply = if (onlineMode) "তোমার নির্দেশ পেয়েছি! 😊 এটি এখন PORI AI-এর প্রাথমিক সংস্করণ। অনলাইন AI সার্ভিস যুক্ত হলে আমি এই কাজটি সম্পন্ন করতে পারব।"
-                            else "আমি অফলাইন মোডে আছি। এই সংস্করণে এখনো লোকাল AI মডেল যুক্ত করা হয়নি।"
-                            messages.add(ChatMessage(reply, false)); saveChatHistory(); onSpeak(reply)
+                    IconButton(
+                        enabled = !thinking,
+                        onClick = {
+                            val question = input.trim()
+                            if (question.isNotEmpty()) {
+                                messages.add(ChatMessage(question, true))
+                                input = ""
+                                saveChatHistory()
+                                if (!onlineMode) {
+                                    val reply = "অফলাইন AI এখনো সংযুক্ত করা হয়নি। অনলাইন মোড চালু করে আবার চেষ্টা করো।"
+                                    messages.add(ChatMessage(reply, false))
+                                    saveChatHistory()
+                                    onSpeak(reply)
+                                } else {
+                                    thinking = true
+                                    scope.launch {
+                                        try {
+                                            val history = messages.takeLast(20).map {
+                                                (if (it.fromUser) "user" else "assistant") to it.text
+                                            }
+                                            val reply = PoriAiClient.sendMessage(accessToken, history)
+                                            messages.add(ChatMessage(reply, false))
+                                            saveChatHistory()
+                                            onSpeak(reply)
+                                        } catch (error: Exception) {
+                                            val reply = "AI-তে সংযোগ করা যায়নি: ${error.message ?: "আবার চেষ্টা করো।"}"
+                                            messages.add(ChatMessage(reply, false))
+                                            saveChatHistory()
+                                        } finally {
+                                            thinking = false
+                                        }
+                                    }
+                                }
+                            }
                         }
-                    }) { Icon(Icons.Default.Send, contentDescription = "Send", tint = accent) }
+                    ) { Icon(Icons.Default.Send, contentDescription = "Send", tint = accent) }
                 }
+                if (thinking) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("পরী ভাবছে...", color = muted, fontSize = 11.sp) }
                 Spacer(Modifier.height(6.dp))
-                Text("প্রাথমিক সংস্করণ • AI Tools এখনো সংযুক্ত নয়", color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text(if (onlineMode) "অনলাইন AI • সার্ভার সংযোগ প্রয়োজন" else "অফলাইন AI এখনো উপলব্ধ নয়", color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
