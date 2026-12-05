@@ -81,6 +81,9 @@ Deno.serve(async (req: Request) => {
   return json({ reply: reply.trim() });
   } catch (error) {
     console.error("pori-chat unhandled error:", error);
-    return json({ error: "PORI AI server encountered an internal error. Please try again." }, 500);
+    return new Response(JSON.stringify({ error: "PORI AI server encountered an internal error. Please try again." }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 });
