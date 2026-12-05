@@ -11,7 +11,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class StoredAuth(val email: String, val refreshToken: String)
+data class StoredAuth(val email: String, val refreshToken: String, val accessToken: String)
 
 object SessionStore {
     private const val PREFS = "pori_secure_session"
@@ -19,8 +19,8 @@ object SessionStore {
     private const val KEY_ALIAS = "pori_ai_auth_session_v1"
     private const val ANDROID_KEY_STORE = "AndroidKeyStore"
 
-    fun save(context: Context, email: String, refreshToken: String) {
-        val plain = JSONObject().put("email", email).put("refresh_token", refreshToken)
+    fun save(context: Context, email: String, refreshToken: String, accessToken: String) {
+        val plain = JSONObject().put("email", email).put("refresh_token", refreshToken).put("access_token", accessToken)
             .toString().toByteArray(Charsets.UTF_8)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
