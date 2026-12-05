@@ -6,6 +6,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -13,15 +14,49 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun PoriRoot(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit) {
+    val context = LocalContext.current
     var signedInEmail by remember { mutableStateOf<String?>(null) }
+    var checkingSession by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        val stored = SessionStore.load(context)
+        if (stored != null) {
+            try {
+                val refreshed = SupabaseAuth.refreshSession(stored.refreshToken)
+                SessionStore.save(context, stored.email, refreshed.refreshToken)
+                signedInEmail = stored.email
+            } catch (_: Exception) {
+                SessionStore.clear(context)
+            }
+        }
+        checkingSession = false
+    }
+
     MaterialTheme {
-        if (signedInEmail == null) PoriAuthScreen { signedInEmail = it }
-        else PoriApp(onSpeak = onSpeak, onVoicePitchChange = onVoicePitchChange)
+        when {
+            checkingSession -> Surface(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            signedInEmail == null -> PoriAuthScreen { email, session ->
+                SessionStore.save(context, email, session.refreshToken)
+                signedInEmail = email
+            }
+            else -> PoriApp(
+                onSpeak = onSpeak,
+                onVoicePitchChange = onVoicePitchChange,
+                onLogout = {
+                    SessionStore.clear(context)
+                    signedInEmail = null
+                }
+            )
+        }
     }
 }
 
 @Composable
-private fun PoriAuthScreen(onVerified: (String) -> Unit) {
+private fun PoriAuthScreen(onVerified: (String, AuthSession) -> Unit) {
     var email by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var codeSent by remember { mutableStateOf(false) }
@@ -73,8 +108,8 @@ private fun PoriAuthScreen(onVerified: (String) -> Unit) {
                                         codeSent = true
                                     } else {
                                         if (code.length != 8) throw IllegalArgumentException("৮ সংখ্যার কোড লিখো।")
-                                        SupabaseAuth.verifyEmailOtp(email, code)
-                                        onVerified(email)
+                                        val session = SupabaseAuth.verifyEmailOtp(email, code)
+                                        onVerified(email, session)
                                     }
                                 } catch (error: Exception) {
                                     message = error.message ?: "কিছু সমস্যা হয়েছে। আবার চেষ্টা করো।"
@@ -87,7 +122,7 @@ private fun PoriAuthScreen(onVerified: (String) -> Unit) {
                     Spacer(Modifier.height(10.dp))
                     Text(message, style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "প্রথম সংস্করণে সাইন-ইন অবস্থা অ্যাপ চালু থাকা পর্যন্ত থাকবে। নিরাপদ সেশন সংরক্ষণ ও স্বয়ংক্রিয় নবায়ন রিলিজের আগে যোগ করতে হবে।",
+                        "সেশন ফোনের Android Keystore-এ এনক্রিপ্ট করে রাখা হয়। অ্যাপ পুনরায় চালু হলে সেশন নবায়নের চেষ্টা করা হবে।",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
