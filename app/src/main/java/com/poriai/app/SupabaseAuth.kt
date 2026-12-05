@@ -73,6 +73,10 @@ object SupabaseAuth {
         } finally { connection.disconnect() }
     }
 
+    suspend fun signInAnonymously(): AuthSession = withContext(Dispatchers.IO) {
+        parseSession(request("/auth/v1/signup", JSONObject().put("data", JSONObject())))
+    }
+
     suspend fun refreshSession(refreshToken: String): AuthSession = withContext(Dispatchers.IO) {
         parseSession(request("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refreshToken)))
     }
