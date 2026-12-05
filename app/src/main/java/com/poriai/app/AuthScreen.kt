@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PoriRoot(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit) {
     val context = LocalContext.current
-    var signedInEmail by remember { mutableStateOf<String?>(null) }
+    var signedInEmail by remember { mutableStateOf<String?>(null) }\n    var accessToken by remember { mutableStateOf<String?>(null) }
     var checkingSession by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
