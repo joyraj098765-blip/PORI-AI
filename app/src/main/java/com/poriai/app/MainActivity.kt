@@ -188,22 +188,29 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
                                     saveChatHistory()
                                     onSpeak(reply)
                                 } else {
-                                    thinking = true
-                                    scope.launch {
-                                        try {
-                                            val history = messages.takeLast(20).map {
-                                                (if (it.fromUser) "user" else "assistant") to it.text
+                                    if (accessToken.isBlank()) {
+                                        val reply = "Gmail লগইন আপাতত বন্ধ আছে। তাই অনলাইন AI চ্যাট এখন ব্যবহার করা যাচ্ছে না। অন্য অ্যাপের ফিচারগুলো পরীক্ষা করতে পারো।"
+                                        messages.add(ChatMessage(reply, false))
+                                        saveChatHistory()
+                                        onSpeak(reply)
+                                    } else {
+                                        thinking = true
+                                        scope.launch {
+                                            try {
+                                                val history = messages.takeLast(20).map {
+                                                    (if (it.fromUser) "user" else "assistant") to it.text
+                                                }
+                                                val reply = PoriAiClient.sendMessage(accessToken, history)
+                                                messages.add(ChatMessage(reply, false))
+                                                saveChatHistory()
+                                                onSpeak(reply)
+                                            } catch (error: Exception) {
+                                                val reply = "AI-তে সংযোগ করা যায়নি: ${error.message ?: "আবার চেষ্টা করো।"}"
+                                                messages.add(ChatMessage(reply, false))
+                                                saveChatHistory()
+                                            } finally {
+                                                thinking = false
                                             }
-                                            val reply = PoriAiClient.sendMessage(accessToken, history)
-                                            messages.add(ChatMessage(reply, false))
-                                            saveChatHistory()
-                                            onSpeak(reply)
-                                        } catch (error: Exception) {
-                                            val reply = "AI-তে সংযোগ করা যায়নি: ${error.message ?: "আবার চেষ্টা করো।"}"
-                                            messages.add(ChatMessage(reply, false))
-                                            saveChatHistory()
-                                        } finally {
-                                            thinking = false
                                         }
                                     }
                                 }
