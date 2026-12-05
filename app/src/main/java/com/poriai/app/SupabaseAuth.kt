@@ -6,6 +6,12 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+data class AuthSession(
+    val accessToken: String,
+    val refreshToken: String,
+    val expiresIn: Long
+)
+
 object SupabaseAuth {
     private const val BASE_URL = BuildConfig.SUPABASE_URL
     private const val PUBLISHABLE_KEY = BuildConfig.SUPABASE_PUBLISHABLE_KEY
@@ -15,14 +21,21 @@ object SupabaseAuth {
         "যাচাইকরণ কোড পাঠানোর অনুরোধ গ্রহণ করা হয়েছে। ইনবক্স ও Spam ফোল্ডার দেখো।"
     }
 
-    suspend fun verifyEmailOtp(email: String, token: String): String = withContext(Dispatchers.IO) {
-        val response = request("/auth/v1/verify", JSONObject().put("email", email).put("token", token).put("type", "email"))
-        if (response.optString("access_token").isBlank()) {
-            throw IllegalStateException("Supabase কোনো বৈধ সেশন ফেরত দেয়নি।")
+    suspend fun verifyEmailOtp(email: String, token: String): AuthSession = withContext(Dispatchers.IO) {
+        parseSession(request("/auth/v1/verify", JSONObject().put("email", email).put("token", token).put("type", "email")))
+    }
+
+    suspend fun refreshSession(refreshToken: String): AuthSession = withContext(Dispatchers.IO) {
+        parseSession(request("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refreshToken)))
+    }
+
+    private fun parseSession(json: JSONObject): AuthSession {
+        val access = json.optString("access_token")
+        val refresh = json.optString("refresh_token")
+        if (access.isBlank() || refresh.isBlank()) {
+            throw IllegalStateException("Supabase বৈধ সেশন ফেরত দেয়নি। আবার সাইন ইন করো।")
         }
-        // Initial milestone: token is not persisted. Encrypted refresh-token storage and renewal
-        // must be completed before production release.
-        "সফলভাবে যাচাই হয়েছে"
+        return AuthSession(access, refresh, json.optLong("expires_in", 3600L))
     }
 
     private fun request(path: String, body: JSONObject): JSONObject {
@@ -48,6 +61,8 @@ object SupabaseAuth {
                 throw IllegalStateException(message)
             }
             json
-        } finally { connection.disconnect() }
+        } finally {
+            connection.disconnect()
+        }
     }
 }
