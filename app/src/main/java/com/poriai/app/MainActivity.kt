@@ -29,8 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
-import org.json.JSONArray
-import org.json.JSONObject
 import kotlinx.coroutines.launch
 
 private data class ChatMessage(val text: String, val fromUser: Boolean)
@@ -60,7 +58,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, accessToken: String, onLogout: () -> Unit) {
+fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, accessToken: String, accountEmail: String, onLogout: () -> Unit) {
     val context = LocalContext.current
     val voicePrefs = remember { context.getSharedPreferences("pori_voice_settings", android.content.Context.MODE_PRIVATE) }
     var darkMode by remember { mutableStateOf(true) }
@@ -75,30 +73,16 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
         Triple("female_1", "Female 1", 1.20f), Triple("female_2", "Female 2", 1.35f), Triple("female_3", "Female 3", 1.50f),
         Triple("male_1", "Male 1", 0.85f), Triple("male_2", "Male 2", 0.95f), Triple("male_3", "Male 3", 1.05f)
     )
-    val chatPrefs = remember { context.getSharedPreferences("pori_chat_history", android.content.Context.MODE_PRIVATE) }
-    val messages = remember {
+    val messages = remember(accountEmail) {
         mutableStateListOf<ChatMessage>().apply {
-            val saved = chatPrefs.getString("messages", null)
-            if (!saved.isNullOrBlank()) {
-                try {
-                    val array = JSONArray(saved)
-                    for (i in 0 until array.length()) {
-                        val item = array.getJSONObject(i)
-                        add(ChatMessage(item.optString("text"), item.optBoolean("from_user")))
-                    }
-                } catch (_: Exception) {
-                    chatPrefs.edit().remove("messages").apply()
-                }
+            ChatHistoryStore.load(context, accountEmail).forEach { (text, fromUser) ->
+                add(ChatMessage(text, fromUser))
             }
             if (isEmpty()) add(ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false))
         }
     }
     fun saveChatHistory() {
-        val array = JSONArray()
-        messages.takeLast(300).forEach { item ->
-            array.put(JSONObject().put("text", item.text).put("from_user", item.fromUser))
-        }
-        chatPrefs.edit().putString("messages", array.toString()).apply()
+        ChatHistoryStore.save(context, accountEmail, messages.map { it.text to it.fromUser })
     }
     LaunchedEffect(Unit) { onVoicePitchChange(voicePrefs.getFloat("voice_pitch", 1.20f)) }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
