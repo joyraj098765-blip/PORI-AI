@@ -7,6 +7,7 @@ const corsHeaders = {
 };
 
 Deno.serve(async (req: Request) => {
+  try {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -78,4 +79,8 @@ Deno.serve(async (req: Request) => {
   const reply = result?.choices?.[0]?.message?.content;
   if (typeof reply !== "string" || !reply.trim()) return json({ error: "AI returned an empty response" }, 502);
   return json({ reply: reply.trim() });
+  } catch (error) {
+    console.error("pori-chat unhandled error:", error);
+    return json({ error: "PORI AI server encountered an internal error. Please try again." }, 500);
+  }
 });
