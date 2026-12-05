@@ -32,9 +32,6 @@ Deno.serve(async (req: Request) => {
   });
   const { data: { user }, error: authError } = await supabase.auth.getUser(jwt);
   if (authError || !user) return json({ error: "Your sign-in session is invalid. Sign in again." }, 401);
-  if (!user.email_confirmed_at || !user.email?.toLowerCase().endsWith("@gmail.com")) {
-    return json({ error: "PORI AI requires a verified Gmail address." }, 403);
-  }
 
   let payload: { messages?: Array<{ role?: string; content?: string }> };
   try {
