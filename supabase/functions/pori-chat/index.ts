@@ -50,6 +50,8 @@ Deno.serve(async (req: Request) => {
   if (!messages.length || messages[messages.length - 1].role !== "user") {
     return json({ error: "A user message is required" }, 400);
   }
+  const totalChars = messages.reduce((total, message) => total + message.content.length, 0);
+  if (totalChars > 24000) return json({ error: "Please shorten the conversation and try again." }, 413);
 
   const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -67,6 +69,7 @@ Deno.serve(async (req: Request) => {
         ...messages,
       ],
       temperature: 0.6,
+      max_completion_tokens: 1000,
     }),
   });
 
