@@ -12,11 +12,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 @Composable
-fun PoriRoot(onSpeak: (String) -> Unit) {
+fun PoriRoot(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit) {
     var signedInEmail by remember { mutableStateOf<String?>(null) }
     MaterialTheme {
         if (signedInEmail == null) PoriAuthScreen { signedInEmail = it }
-        else PoriApp(onSpeak = onSpeak)
+        else PoriApp(onSpeak = onSpeak, onVoicePitchChange = onVoicePitchChange)
     }
 }
 
