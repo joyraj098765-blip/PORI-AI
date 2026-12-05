@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.launch
 
 private data class ChatMessage(val text: String, val fromUser: Boolean)
 
