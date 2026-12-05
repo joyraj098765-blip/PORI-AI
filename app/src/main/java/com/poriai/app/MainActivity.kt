@@ -29,6 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 private data class ChatMessage(val text: String, val fromUser: Boolean)
 
@@ -70,8 +72,30 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onLo
         Triple("female_1", "Female 1", 1.20f), Triple("female_2", "Female 2", 1.35f), Triple("female_3", "Female 3", 1.50f),
         Triple("male_1", "Male 1", 0.85f), Triple("male_2", "Male 2", 0.95f), Triple("male_3", "Male 3", 1.05f)
     )
+    val chatPrefs = remember { context.getSharedPreferences("pori_chat_history", android.content.Context.MODE_PRIVATE) }
     val messages = remember {
-        mutableStateListOf(ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false))
+        mutableStateListOf<ChatMessage>().apply {
+            val saved = chatPrefs.getString("messages", null)
+            if (!saved.isNullOrBlank()) {
+                try {
+                    val array = JSONArray(saved)
+                    for (i in 0 until array.length()) {
+                        val item = array.getJSONObject(i)
+                        add(ChatMessage(item.optString("text"), item.optBoolean("from_user")))
+                    }
+                } catch (_: Exception) {
+                    chatPrefs.edit().remove("messages").apply()
+                }
+            }
+            if (isEmpty()) add(ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false))
+        }
+    }
+    fun saveChatHistory() {
+        val array = JSONArray()
+        messages.takeLast(300).forEach { item ->
+            array.put(JSONObject().put("text", item.text).put("from_user", item.fromUser))
+        }
+        chatPrefs.edit().putString("messages", array.toString()).apply()
     }
     LaunchedEffect(Unit) { onVoicePitchChange(voicePrefs.getFloat("voice_pitch", 1.20f)) }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -168,7 +192,7 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onLo
                             messages.add(ChatMessage(question, true)); input = ""
                             val reply = if (onlineMode) "তোমার নির্দেশ পেয়েছি! 😊 এটি এখন PORI AI-এর প্রাথমিক সংস্করণ। অনলাইন AI সার্ভিস যুক্ত হলে আমি এই কাজটি সম্পন্ন করতে পারব।"
                             else "আমি অফলাইন মোডে আছি। এই সংস্করণে এখনো লোকাল AI মডেল যুক্ত করা হয়নি।"
-                            messages.add(ChatMessage(reply, false)); onSpeak(reply)
+                            messages.add(ChatMessage(reply, false)); saveChatHistory(); onSpeak(reply)
                         }
                     }) { Icon(Icons.Default.Send, contentDescription = "Send", tint = accent) }
                 }
