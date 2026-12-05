@@ -1,38 +1,38 @@
 # PORI AI 🧚‍♀️
 
-Your Personal Universal AI Assistant.
+Your Personal AI Assistant.
 
-## Current starter version: 0.2.0 — authentication milestone in progress
+## Current milestone: 0.2.0 — Android starter + initial authentication
 
-Included:
-- Bengali-first chat interface
-- Online / Offline mode selector (visual selection only)
-- Android speech-to-text intent and Text-to-Speech
-- Dark theme toggle
-- GitHub Actions debug APK workflow
-- Initial Gmail-only email OTP sign-in screen connected to Supabase Auth
+Implemented in the current feature branch:
+- Bengali-first Compose chat interface.
+- Android speech recognition intent and Android Text-to-Speech output.
+- Six pitch presets grouped as three female-labelled and three male-labelled choices. These are pitch adjustments, not six distinct natural voices; available voice quality depends on the device's installed TTS engine.
+- Dark theme toggle and online/offline selector.
+- Supabase email OTP sign-in flow with a Gmail-address check in the app UI.
+- Encrypted refresh-token storage using Android Keystore, refresh-on-start attempt, and sign-out.
+- Local chat history persistence (up to the most recent 300 messages).
 
-Authentication limitations:
-- This is an initial integration; a successful CI build and live OTP email test are still required.
-- Authentication state is in memory only and is lost when the app process restarts.
-- Encrypted refresh-token storage, token renewal, logout, and production email delivery setup are not yet implemented.
-- The app checks for @gmail.com addresses in the UI; strict enforcement must also be server-side if required.
-- Supabase publishable keys are public client identifiers. Never put a service-role key in the APK.
+## Important limitations — not production-ready
 
-Not yet included:
-- Real online AI provider integration
-- Local/offline language model runtime
-- Image/video/audio generation tools
-- Phone automation or plugin execution
-- Persistent chat history
-
-Chat replies remain demonstration messages, not responses from an AI model.
+- A CI build does not prove live email delivery or successful sign-in on a physical phone. The Supabase OTP flow still needs an end-to-end test.
+- Gmail-only restriction currently exists in the client UI. Client-side checks can be bypassed; enforce any email-domain policy in a trusted backend before treating it as a security boundary.
+- Supabase publishable key is a public client identifier. Never put a Supabase service-role key or private AI provider key in the APK.
+- Refresh-token persistence is encrypted at rest, but session revocation and a complete account lifecycle still need implementation and testing.
+- Chat history is currently stored locally in app preferences and is not end-to-end encrypted or synchronized across devices. Do not use this prototype for highly sensitive conversations.
+- Voice presets change pitch only. Speaker verification, owner-only voice authorization, and guest approval are not implemented.
+- Online/Offline selector is currently a UI toggle. No online AI provider or local LLM runtime is connected; chat replies are demonstration text.
+- Live multilingual conversation/translation, image/video/audio generation, phone automation, plugin execution, and background proactive tasks are not implemented.
+- No production SMTP provider, release signing, Play Store packaging, privacy policy, or account deletion workflow has been configured.
 
 ## Build
-Use Android Studio or GitHub Actions. The workflow uses JDK 17 and Gradle 8.9 to build `app:assembleDebug`.
+
+GitHub Actions builds a debug APK with JDK 17 and Gradle. Debug builds are for testing and are not a production release.
 
 ## Security
-Never commit API secrets, passwords, signing keys, or private tokens. Use a secure backend for privileged operations.
+
+Never commit API secrets, passwords, signing keys, OTPs, or private tokens. Privileged operations and authorization must be enforced by a trusted backend.
 
 ## License
+
 No license has been selected yet. Until a license is added, do not assume the code is open for reuse by others.
