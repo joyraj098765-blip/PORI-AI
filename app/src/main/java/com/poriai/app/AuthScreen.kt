@@ -50,6 +50,7 @@ fun PoriRoot(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit) {
                 onSpeak = onSpeak,
                 onVoicePitchChange = onVoicePitchChange,
                 accessToken = accessToken.orEmpty(),
+                accountEmail = signedInEmail.orEmpty(),
                 onLogout = {
                     SessionStore.clear(context)
                     accessToken = null
