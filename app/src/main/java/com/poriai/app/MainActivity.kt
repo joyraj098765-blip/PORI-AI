@@ -1,6 +1,7 @@
 package com.poriai.app
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -34,6 +35,7 @@ import kotlinx.coroutines.launch
 private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
+    private var callbackUri by mutableStateOf<String?>(null)
     private var tts: TextToSpeech? = null
     private var voicePitch: Float = 1.25f
 
@@ -42,7 +44,25 @@ class MainActivity : ComponentActivity() {
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) tts?.language = Locale("bn", "BD")
         }
-        setContent { PoriRoot(onSpeak = { speak(it) }, onVoicePitchChange = { voicePitch = it; tts?.setPitch(it) }) }
+        callbackUri = intent?.dataString
+        setContent {
+            PoriRoot(
+                onSpeak = { speak(it) },
+                onVoicePitchChange = { voicePitch = it; tts?.setPitch(it) },
+                onFacebookLogin = {
+                    val url = SupabaseAuth.createFacebookAuthUrl(this)
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                },
+                callbackUri = callbackUri,
+                onCallbackConsumed = { callbackUri = null }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        callbackUri = intent.dataString
     }
 
     private fun speak(text: String) {
