@@ -32,6 +32,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -128,26 +131,59 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PoriHeroFairy() {
     val motion = rememberInfiniteTransition(label = "hero_fairy")
-    val floatY by motion.animateFloat(-9f, 9f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "hero_float")
-    val glow by motion.animateFloat(0.28f, 0.88f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "hero_glow")
-    val wing by motion.animateFloat(-5f, 5f, infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "hero_wing")
+    val floatY by motion.animateFloat(-7f, 7f, infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "hero_float")
+    val glow by motion.animateFloat(0.35f, 0.95f, infiniteRepeatable(tween(1250), RepeatMode.Reverse), label = "hero_glow")
+    val wing by motion.animateFloat(-24f, 24f, infiniteRepeatable(tween(360, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "hero_wing")
+    val orbit by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "hero_orbit")
     Box(
-        Modifier.fillMaxWidth().height(238.dp)
-            .background(Color(0xFF050F1B), RoundedCornerShape(26.dp)),
+        Modifier.fillMaxWidth().height(270.dp)
+            .background(Color(0xFF030B19), RoundedCornerShape(28.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.size(174.dp).graphicsLayer { alpha = glow; scaleX = 1.08f; scaleY = 1.08f }
-            .background(Color(0xFF087E89), CircleShape))
-        Box(Modifier.size(132.dp).background(Color(0xFF0A2637), CircleShape), contentAlignment = Alignment.Center) {
-            Text("🧚‍♀️", fontSize = 94.sp, modifier = Modifier.graphicsLayer {
-                translationY = floatY
-                rotationZ = wing
-                scaleX = 1f + wing / 120f
-                scaleY = 1f - wing / 150f
-            })
+        Box(Modifier.size(218.dp).graphicsLayer { alpha = glow; scaleX = 1.02f; scaleY = 1.02f }
+            .background(Color(0xFF075A68).copy(alpha = 0.22f), CircleShape))
+        Box(Modifier.size(182.dp).background(Color(0xFF0A1C31), CircleShape), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.size(220.dp).graphicsLayer { translationY = floatY }) {
+                val c = center
+                val s = size.minDimension / 220f
+                drawContext.transform.scale(s, s, Offset.Zero)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF42F5E5).copy(alpha = glow * 0.24f), Color.Transparent), center = Offset(110f, 110f), radius = 108f), radius = 108f, center = Offset(110f, 110f))
+                drawCircle(Color(0xFF62EDE4).copy(alpha = 0.28f), radius = 91f, center = Offset(110f, 110f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.4f))
+                drawCircle(Color(0xFFB99AFF).copy(alpha = 0.25f), radius = 78f, center = Offset(110f, 110f), style = androidx.compose.ui.graphics.drawscope.Stroke(1f))
+                val leftWing = Path().apply {
+                    moveTo(101f, 91f); cubicTo(68f, 42f, 22f, 43f, 39f, 91f)
+                    cubicTo(50f, 119f, 79f, 117f, 101f, 101f); close()
+                }
+                val rightWing = Path().apply {
+                    moveTo(119f, 91f); cubicTo(152f, 42f, 198f, 43f, 181f, 91f)
+                    cubicTo(170f, 119f, 141f, 117f, 119f, 101f); close()
+                }
+                rotate(wing, pivot = Offset(110f, 100f)) {
+                    drawPath(leftWing, Brush.linearGradient(listOf(Color(0xFFB9F9FF).copy(alpha = 0.82f), Color(0xFF8D83FF).copy(alpha = 0.36f)), Offset(40f, 48f), Offset(100f, 120f)))
+                    drawPath(leftWing, Color(0xFFB7FFF8).copy(alpha = 0.75f), style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
+                }
+                rotate(-wing, pivot = Offset(110f, 100f)) {
+                    drawPath(rightWing, Brush.linearGradient(listOf(Color(0xFFB9F9FF).copy(alpha = 0.82f), Color(0xFF8D83FF).copy(alpha = 0.36f)), Offset(120f, 48f), Offset(180f, 120f)))
+                    drawPath(rightWing, Color(0xFFB7FFF8).copy(alpha = 0.75f), style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
+                }
+                drawOval(Brush.linearGradient(listOf(Color(0xFFFFE4C9), Color(0xFFD99BB5))), topLeft = Offset(94f, 78f), size = androidx.compose.ui.geometry.Size(32f, 39f))
+                drawCircle(Color(0xFF49304E), 19f, Offset(110f, 88f))
+                drawCircle(Color(0xFFFFD7B9), 14f, Offset(110f, 91f))
+                drawCircle(Color(0xFF382B45), 2f, Offset(105f, 93f))
+                drawCircle(Color(0xFF382B45), 2f, Offset(115f, 93f))
+                drawOval(Brush.linearGradient(listOf(Color(0xFFFFD66E), Color(0xFFB66CFF))), topLeft = Offset(99f, 117f), size = androidx.compose.ui.geometry.Size(22f, 39f))
+                drawLine(Color(0xFFFFE5A3), Offset(101f, 124f), Offset(84f, 139f), strokeWidth = 3f)
+                drawLine(Color(0xFFFFE5A3), Offset(119f, 124f), Offset(136f, 139f), strokeWidth = 3f)
+                drawCircle(Color(0xFFFFF0A8), 3.5f, Offset(110f, 114f))
+                listOf(Offset(28f, 88f), Offset(187f, 75f), Offset(52f, 154f), Offset(169f, 151f), Offset(110f, 24f)).forEachIndexed { i, p ->
+                    val a = (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin((orbit + i * 68f) * 0.01745f))).coerceIn(0f, 1f)
+                    drawCircle(if (i % 2 == 0) Color(0xFF8CFFF4).copy(alpha = a) else Color(0xFFFFD878).copy(alpha = a), 2.4f, p)
+                }
+                drawContext.transform.scale(1f / s, 1f / s, Offset.Zero)
+            }
         }
-        Text("✦", color = Color(0xFF8CFFF4), fontSize = 24.sp, modifier = Modifier.align(Alignment.TopEnd).padding(34.dp).graphicsLayer { alpha = glow; rotationZ = wing * 5f })
-        Text("✧", color = Color(0xFFB59BFF), fontSize = 21.sp, modifier = Modifier.align(Alignment.BottomStart).padding(start = 42.dp, bottom = 54.dp).graphicsLayer { alpha = 1f - glow / 2f })
+        Text("✦", color = Color(0xFF8CFFF4), fontSize = 23.sp, modifier = Modifier.align(Alignment.TopEnd).padding(34.dp).graphicsLayer { alpha = glow; rotationZ = orbit })
+        Text("✧", color = Color(0xFFB59BFF), fontSize = 21.sp, modifier = Modifier.align(Alignment.BottomStart).padding(start = 42.dp, bottom = 60.dp).graphicsLayer { alpha = 1f - glow / 2f; rotationZ = -orbit })
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("PORI IS HERE", color = Color(0xFFB7FFF8), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Text("তোমার কথা শুনতে প্রস্তুত", color = Color(0xFFB5C8D2), fontSize = 10.sp)
