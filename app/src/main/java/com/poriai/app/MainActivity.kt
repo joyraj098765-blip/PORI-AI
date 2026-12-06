@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
     private var ttsReady: Boolean = false
     private var voicePitch: Float = 1.25f
+    private var voiceRate: Float = 1.0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,7 +97,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             PoriRoot(
                 onSpeak = { speak(it) },
-                onVoicePitchChange = { voicePitch = it; tts?.setPitch(it) }
+                onVoicePitchChange = { voicePitch = it; tts?.setPitch(it) },
+                onVoiceRateChange = { voiceRate = it; tts?.setSpeechRate(it) }
             )
         }
     }
@@ -112,7 +114,7 @@ class MainActivity : ComponentActivity() {
             engine.setLanguage(Locale.getDefault())
         }
         engine.setPitch(voicePitch)
-        engine.setSpeechRate(1.0f)
+        engine.setSpeechRate(voiceRate)
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pori_reply_${System.currentTimeMillis()}")
     }
 
@@ -124,7 +126,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, accessToken: String, accountEmail: String) {
+fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onVoiceRateChange: (Float) -> Unit, accessToken: String, accountEmail: String) {
     val context = LocalContext.current
     val voicePrefs = remember { context.getSharedPreferences("pori_voice_settings", android.content.Context.MODE_PRIVATE) }
     var darkMode by remember { mutableStateOf(true) }
@@ -136,11 +138,24 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
     var memorySaveError by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var voiceType by remember { mutableStateOf(voicePrefs.getString("voice_type", "female") ?: "female") }
-    var voiceChoice by remember { mutableStateOf(voicePrefs.getString("voice_choice", "female_1") ?: "female_1") }
-    val voicePresets = listOf(
-        Triple("female_1", "Female 1", 1.20f), Triple("female_2", "Female 2", 1.35f), Triple("female_3", "Female 3", 1.50f),
-        Triple("male_1", "Male 1", 0.85f), Triple("male_2", "Male 2", 0.95f), Triple("male_3", "Male 3", 1.05f)
+    var voiceAge by remember { mutableStateOf(voicePrefs.getString("voice_age", "young") ?: "young") }
+    val ageProfiles = listOf(
+        Triple("child", "শিশু", 1.48f to 1.10f),
+        Triple("teen", "কিশোর", 1.34f to 1.05f),
+        Triple("young", "তরুণ", 1.20f to 1.00f),
+        Triple("adult", "প্রাপ্তবয়স্ক", 1.08f to 0.96f),
+        Triple("senior", "বয়স্ক", 0.98f to 0.90f)
     )
+    fun applyVoiceProfile(age: String, gender: String) {
+        val profile = ageProfiles.firstOrNull { it.first == age } ?: ageProfiles[2]
+        val pitch = if (gender == "female") profile.third.first else profile.third.first * 0.72f
+        val rate = profile.third.second
+        voiceAge = profile.first
+        voicePrefs.edit().putString("voice_type", gender).putString("voice_age", age)
+            .putFloat("voice_pitch", pitch).putFloat("voice_rate", rate).apply()
+        onVoicePitchChange(pitch)
+        onVoiceRateChange(rate)
+    }
     val messages = remember(accountEmail) {
         mutableStateListOf<ChatMessage>().apply {
             ChatHistoryStore.load(context, accountEmail).forEach { (text, fromUser) ->
@@ -167,7 +182,10 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
             // Keep the encrypted device copy available if the network is temporarily unavailable.
         }
     }
-    LaunchedEffect(Unit) { onVoicePitchChange(voicePrefs.getFloat("voice_pitch", 1.20f)) }
+    LaunchedEffect(Unit) {
+        onVoicePitchChange(voicePrefs.getFloat("voice_pitch", 1.20f))
+        onVoiceRateChange(voicePrefs.getFloat("voice_rate", 1.0f))
+    }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) input = spoken
@@ -245,22 +263,23 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
                             Text("কণ্ঠ নির্বাচন", color = fg, fontWeight = FontWeight.SemiBold)
                             Text("যে ধরনের কণ্ঠ পছন্দ, সেটি বেছে নাও।", color = muted, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = voiceType == "female", onClick = { voiceType = "female"; voiceChoice = "female_1"; voicePrefs.edit().putString("voice_type", "female").putString("voice_choice", "female_1").putFloat("voice_pitch", 1.20f).apply(); onVoicePitchChange(1.20f) }, label = { Text("Female") })
-                                FilterChip(selected = voiceType == "male", onClick = { voiceType = "male"; voiceChoice = "male_1"; voicePrefs.edit().putString("voice_type", "male").putString("voice_choice", "male_1").putFloat("voice_pitch", 0.85f).apply(); onVoicePitchChange(0.85f) }, label = { Text("Male") })
+                                FilterChip(selected = voiceType == "female", onClick = { voiceType = "female"; applyVoiceProfile(voiceAge, "female") }, label = { Text("নারী কণ্ঠ") })
+                                FilterChip(selected = voiceType == "male", onClick = { voiceType = "male"; applyVoiceProfile(voiceAge, "male") }, label = { Text("পুরুষ কণ্ঠ") })
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                voicePresets.filter { it.first.startsWith(voiceType) }.forEach { preset ->
+                            Text("কণ্ঠের বয়সের ধরন", color = fg, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                ageProfiles.forEach { profile ->
                                     FilterChip(
-                                        selected = voiceChoice == preset.first,
-                                        onClick = { voiceChoice = preset.first; voicePrefs.edit().putString("voice_choice", preset.first).putFloat("voice_pitch", preset.third).apply(); onVoicePitchChange(preset.third) },
-                                        label = { Text(preset.second.substringAfter(" ")) }
+                                        selected = voiceAge == profile.first,
+                                        onClick = { applyVoiceProfile(profile.first, voiceType) },
+                                        label = { Text(profile.second, fontSize = 10.sp) }
                                     )
                                 }
                             }
                             OutlinedButton(onClick = { onSpeak("হ্যালো! আমি পরী AI। তোমার কী কাজে সাহায্য করতে পারি?") }) {
                                 Text("নির্বাচিত কণ্ঠ শুনে দেখো")
                             }
-                            Text("এই বিকল্পগুলো ফোনের Text-to-Speech কণ্ঠের pitch পরিবর্তন করে। আসল কণ্ঠের ধরন ও ভাষার প্রাপ্যতা ফোনে ইনস্টল করা TTS voice-এর ওপর নির্ভর করে।", color = muted, fontSize = 11.sp)
+                            Text("বয়স অনুযায়ী Pitch ও বলার গতি বদলায়। প্রকৃত শিশুসুলভ/বয়স্ক কণ্ঠ এবং আলাদা নারী-পুরুষ কণ্ঠ পেতে ফোনে সেই Neural TTS voice ইনস্টল থাকতে হবে; শুধু Pitch বদলে বাস্তব বয়স তৈরি হয় না।", color = muted, fontSize = 11.sp)
                         }
                     }
                 }
