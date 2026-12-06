@@ -176,7 +176,7 @@ private fun PoriHeroFairy() {
                 drawLine(Color(0xFFFFE5A3), Offset(119f, 124f), Offset(136f, 139f), strokeWidth = 3f)
                 drawCircle(Color(0xFFFFF0A8), 3.5f, Offset(110f, 114f))
                 listOf(Offset(28f, 88f), Offset(187f, 75f), Offset(52f, 154f), Offset(169f, 151f), Offset(110f, 24f)).forEachIndexed { i, p ->
-                    val a = (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin((orbit + i * 68f) * 0.01745f))).coerceIn(0f, 1f)
+                    val a = (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(((orbit + i * 68f) * 0.01745f).toDouble()).toFloat())).coerceIn(0f, 1f)
                     drawCircle(if (i % 2 == 0) Color(0xFF8CFFF4).copy(alpha = a) else Color(0xFFFFD878).copy(alpha = a), 2.4f, p)
                 }
                 drawContext.transform.scale(1f / s, 1f / s, Offset.Zero)
