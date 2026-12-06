@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.poriai.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.poriai.app"
@@ -46,5 +46,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // SceneView embeds Google Filament for native GLB rendering.
+    implementation("io.github.sceneview:sceneview:4.18.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
