@@ -8,6 +8,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,6 +40,44 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 
 private data class ChatMessage(val text: String, val fromUser: Boolean)
+
+@Composable
+private fun PoriFairyAnimation() {
+    val motion = rememberInfiniteTransition(label = "pori_fairy_motion")
+    val floatY by motion.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "fairy_float"
+    )
+    val wingAngle by motion.animateFloat(
+        initialValue = -9f,
+        targetValue = 9f,
+        animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "fairy_wings"
+    )
+    val sparkle by motion.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "fairy_sparkle"
+    )
+    Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
+        Text("🧚‍♀️", fontSize = 31.sp, modifier = Modifier.graphicsLayer {
+            translationY = floatY
+            scaleX = 1f + (wingAngle / 180f)
+            scaleY = 1f - (wingAngle / 260f)
+        })
+        Text("✦", color = Color(0xFFFFD76A), fontSize = 15.sp, modifier = Modifier.align(Alignment.TopEnd).graphicsLayer {
+            alpha = sparkle
+            rotationZ = wingAngle * 2f
+        })
+        Text("✧", color = Color(0xFFB9A0FF), fontSize = 13.sp, modifier = Modifier.align(Alignment.BottomStart).graphicsLayer {
+            alpha = 1f - sparkle / 2f
+            rotationZ = -wingAngle * 2f
+        })
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
@@ -86,6 +131,8 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var thinking by remember { mutableStateOf(false) }
+    var personalMemory by remember(accountEmail) { mutableStateOf(PoriMemoryStore.load(context, accountEmail)) }
+    var memorySavedNotice by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var voiceType by remember { mutableStateOf(voicePrefs.getString("voice_type", "female") ?: "female") }
     var voiceChoice by remember { mutableStateOf(voicePrefs.getString("voice_choice", "female_1") ?: "female_1") }
@@ -120,8 +167,8 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp).background(Color(0xFF30215F), CircleShape), contentAlignment = Alignment.Center) {
-                        Text("🧚‍♀️", fontSize = 25.sp)
+                    Box(Modifier.size(50.dp).background(Color(0xFF30215F), CircleShape), contentAlignment = Alignment.Center) {
+                        PoriFairyAnimation()
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
@@ -137,6 +184,31 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
                     Card(Modifier.fillMaxWidth().padding(top = 10.dp), colors = CardDefaults.cardColors(containerColor = surface)) {
                         Column(Modifier.padding(14.dp)) {
                             Text("সেটিংস", color = fg, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            Text("স্থায়ী ব্যক্তিগত মেমোরি", color = fg, fontWeight = FontWeight.SemiBold)
+                            Text("পরীকে যা মনে রাখতে বলবে, তা এই ফোনে এনক্রিপ্ট করে রাখা হবে।", color = muted, fontSize = 11.sp)
+                            BasicTextField(
+                                value = personalMemory,
+                                onValueChange = { personalMemory = it.take(4000); memorySavedNotice = false },
+                                modifier = Modifier.fillMaxWidth().background(bg, RoundedCornerShape(12.dp)).padding(10.dp),
+                                textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 13.sp),
+                                minLines = 3,
+                                maxLines = 6,
+                                decorationBox = { inner ->
+                                    Box {
+                                        if (personalMemory.isEmpty()) Text("এখানে পছন্দ, তথ্য বা নির্দেশনা লিখে রাখো…", color = muted, fontSize = 13.sp)
+                                        inner()
+                                    }
+                                }
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Button(onClick = {
+                                    PoriMemoryStore.save(context, accountEmail, personalMemory)
+                                    personalMemory = PoriMemoryStore.load(context, accountEmail)
+                                    memorySavedNotice = true
+                                }) { Text("মেমোরি সংরক্ষণ") }
+                                if (memorySavedNotice) Text("সংরক্ষিত ✓", color = Color(0xFF6BCB8B), fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Dark theme", color = fg, modifier = Modifier.weight(1f))
                                 Switch(checked = darkMode, onCheckedChange = { darkMode = it })
@@ -210,25 +282,43 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
                         onClick = {
                             val question = input.trim()
                             if (question.isNotEmpty()) {
-                                messages.add(ChatMessage(question, true))
                                 input = ""
-                                saveChatHistory()
-                                thinking = true
-                                scope.launch {
-                                    try {
-                                        val history = messages.takeLast(20).map {
-                                            (if (it.fromUser) "user" else "assistant") to it.text
+                                val rememberPrefix = listOf("মনে রাখো ", "মনে রাখবে ", "remember that ", "remember: ")
+                                    .firstOrNull { question.startsWith(it, ignoreCase = true) }
+                                if (rememberPrefix != null) {
+                                    val note = question.substring(rememberPrefix.length).trim()
+                                    if (note.isNotEmpty()) {
+                                        val existing = personalMemory.lines().filter { it.isNotBlank() }
+                                        if (existing.none { it.equals(note, ignoreCase = true) }) {
+                                            personalMemory = (existing + note).joinToString("\\n").take(4000)
+                                            PoriMemoryStore.save(context, accountEmail, personalMemory)
                                         }
-                                        val reply = PoriAiClient.sendMessage(accessToken, history)
+                                        messages.add(ChatMessage(question, true))
+                                        messages.add(ChatMessage("মনে রাখলাম। এই তথ্যটি তোমার ব্যক্তিগত মেমোরিতে সংরক্ষণ করেছি। 🧚‍♀️", false))
+                                        saveChatHistory()
+                                    } else {
+                                        messages.add(ChatMessage("কী মনে রাখতে হবে, সেটি লিখে পাঠাও।", false))
+                                    }
+                                } else {
+                                    messages.add(ChatMessage(question, true))
+                                    saveChatHistory()
+                                    thinking = true
+                                    scope.launch {
+                                        try {
+                                            val history = messages.takeLast(20).map {
+                                                (if (it.fromUser) "user" else "assistant") to it.text
+                                            }
+                                            val reply = PoriAiClient.sendMessage(accessToken, history, personalMemory)
                                         messages.add(ChatMessage(reply, false))
                                         saveChatHistory()
                                         onSpeak(reply)
-                                    } catch (error: Exception) {
-                                        val reply = "AI-তে সংযোগ করা যায়নি: ${error.message ?: "আবার চেষ্টা করো।"}"
-                                        messages.add(ChatMessage(reply, false))
-                                        saveChatHistory()
-                                    } finally {
-                                        thinking = false
+                                        } catch (error: Exception) {
+                                            val reply = "AI-তে সংযোগ করা যায়নি: ${error.message ?: "আবার চেষ্টা করো।"}"
+                                            messages.add(ChatMessage(reply, false))
+                                            saveChatHistory()
+                                        } finally {
+                                            thinking = false
+                                        }
                                     }
                                 }
                             }
