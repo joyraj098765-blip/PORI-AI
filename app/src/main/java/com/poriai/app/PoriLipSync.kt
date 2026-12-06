@@ -1,0 +1,72 @@
+package com.poriai.app
+
+/**
+ * Converts the current position in a spoken sentence into the 34 facial morph weights
+ * exported with PORI's GLB. The timeline is text-aligned and sampled against the audio
+ * playback clock, so the mouth follows the actual player position instead of a free-running
+ * animation loop.
+ */
+internal fun poriVisemeWeights(text: String, positionMs: Int, durationMs: Int): FloatArray {
+    val weights = FloatArray(34)
+    if (text.isBlank() || durationMs <= 0) return weights
+
+    // Morph target order is read from The_Female_Executive.glb targetNames.
+    // 11=jawOpen; 20..33=PP, FF, TH, DD, kk, CH, SS, nn, RR, aa, E, I, O, U.
+    fun shapeFor(c: Char): Int? = when (c.lowercaseChar()) {
+        // Bengali vowels and vowel signs
+        'অ', 'আ', 'া' -> 29
+        'ই', 'ঈ', 'ি', 'ী' -> 31
+        'উ', 'ঊ', 'ু', 'ূ' -> 33
+        'এ', 'ঐ', 'ে', 'ৈ' -> 30
+        'ও', 'ঔ', 'ো', 'ৌ' -> 32
+        // Bengali consonant groups
+        'প', 'ব', 'ম' -> 20
+        'ফ', 'ভ' -> 21
+        'থ', 'ধ' -> 22
+        'ত', 'দ', 'ট', 'ড', 'ল' -> 23
+        'ক', 'খ', 'গ', 'ঘ', 'ঙ' -> 24
+        'চ', 'ছ', 'জ', 'ঝ' -> 25
+        'স', 'শ', 'ষ' -> 26
+        'ন', 'ণ' -> 27
+        'র', 'ড়', 'ঢ়' -> 28
+        // English phoneme approximations
+        'a' -> 29
+        'e' -> 30
+        'i', 'y' -> 31
+        'o' -> 32
+        'u', 'w' -> 33
+        'p', 'b', 'm' -> 20
+        'f', 'v' -> 21
+        't', 'd' -> 23
+        'k', 'g', 'q', 'c' -> 24
+        'j', 'x' -> 25
+        's', 'z' -> 26
+        'n' -> 27
+        'r' -> 28
+        'h' -> 29
+        else -> null
+    }
+
+    val chars = text.lowercase().filter { !it.isWhitespace() && (it.isLetterOrDigit()) }
+    if (chars.isEmpty()) return weights
+    val shapes = chars.mapNotNull { shapeFor(it) }
+    if (shapes.isEmpty()) return weights
+
+    val position = positionMs.coerceIn(0, durationMs).toFloat() / durationMs.toFloat()
+    val frame = position * shapes.size
+    val index = frame.toInt().coerceIn(0, shapes.lastIndex)
+    val blend = (frame - index).coerceIn(0f, 1f)
+    val current = shapes[index]
+    val next = shapes.getOrElse(index + 1) { current }
+
+    // Cross-fade adjacent mouth shapes to avoid abrupt phoneme changes.
+    weights[current] = 0.78f * (1f - blend * 0.45f)
+    weights[next] = maxOf(weights[next], 0.78f * blend * 0.45f)
+    val open = when (current) {
+        29, 30, 31, 32, 33 -> 0.46f
+        21, 22, 23, 24, 25, 26, 27, 28 -> 0.28f
+        else -> 0.12f
+    }
+    weights[11] = open * (0.72f + 0.28f * (1f - blend))
+    return weights
+}
