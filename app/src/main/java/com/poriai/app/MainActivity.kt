@@ -126,12 +126,42 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+private fun PoriHeroFairy() {
+    val motion = rememberInfiniteTransition(label = "hero_fairy")
+    val floatY by motion.animateFloat(-9f, 9f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "hero_float")
+    val glow by motion.animateFloat(0.28f, 0.88f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "hero_glow")
+    val wing by motion.animateFloat(-5f, 5f, infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "hero_wing")
+    Box(
+        Modifier.fillMaxWidth().height(238.dp)
+            .background(Color(0xFF050F1B), RoundedCornerShape(26.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(Modifier.size(174.dp).graphicsLayer { alpha = glow; scaleX = 1.08f; scaleY = 1.08f }
+            .background(Color(0xFF087E89), CircleShape))
+        Box(Modifier.size(132.dp).background(Color(0xFF0A2637), CircleShape), contentAlignment = Alignment.Center) {
+            Text("🧚‍♀️", fontSize = 94.sp, modifier = Modifier.graphicsLayer {
+                translationY = floatY
+                rotationZ = wing
+                scaleX = 1f + wing / 120f
+                scaleY = 1f - wing / 150f
+            })
+        }
+        Text("✦", color = Color(0xFF8CFFF4), fontSize = 24.sp, modifier = Modifier.align(Alignment.TopEnd).padding(34.dp).graphicsLayer { alpha = glow; rotationZ = wing * 5f })
+        Text("✧", color = Color(0xFFB59BFF), fontSize = 21.sp, modifier = Modifier.align(Alignment.BottomStart).padding(start = 42.dp, bottom = 54.dp).graphicsLayer { alpha = 1f - glow / 2f })
+        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("PORI IS HERE", color = Color(0xFFB7FFF8), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("তোমার কথা শুনতে প্রস্তুত", color = Color(0xFFB5C8D2), fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
 fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onVoiceRateChange: (Float) -> Unit, accessToken: String, accountEmail: String) {
     val context = LocalContext.current
     val voicePrefs = remember { context.getSharedPreferences("pori_voice_settings", android.content.Context.MODE_PRIVATE) }
     var darkMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
-    var showSettings by remember { mutableStateOf(false) }
+    var selectedPanel by remember { mutableStateOf("home") }
     var thinking by remember { mutableStateOf(false) }
     var personalMemory by remember(accountEmail) { mutableStateOf(PoriMemoryStore.load(context, accountEmail)) }
     var memorySavedNotice by remember { mutableStateOf(false) }
@@ -201,20 +231,54 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onVo
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(50.dp).background(Color(0xFF30215F), CircleShape), contentAlignment = Alignment.Center) {
-                        PoriFairyAnimation()
+                    Box(Modifier.size(42.dp).background(Color(0xFF062D38), CircleShape), contentAlignment = Alignment.Center) {
+                        Text("✦", color = Color(0xFF75FFF0), fontSize = 25.sp)
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("PORI AI", color = fg, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                        Text("তোমার ব্যক্তিগত AI সহকারী", color = muted, fontSize = 12.sp)
+                        Text("PORI AI", color = Color(0xFFB7FFF8), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("তোমার ব্যক্তিগত AI সঙ্গী", color = muted, fontSize = 11.sp)
                     }
-                    IconButton(onClick = { showSettings = !showSettings }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = fg)
+                    Text("● ONLINE", color = Color(0xFF63E9C0), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = selectedPanel == "memory", onClick = { selectedPanel = "memory" }, label = { Text("🧠 Memory", fontSize = 10.sp) })
+                    FilterChip(selected = selectedPanel == "skills", onClick = { selectedPanel = "skills" }, label = { Text("▣ Skills", fontSize = 10.sp) })
+                    FilterChip(selected = selectedPanel == "character", onClick = { selectedPanel = "character" }, label = { Text("♡ Character", fontSize = 10.sp) })
+                    FilterChip(selected = selectedPanel == "settings", onClick = { selectedPanel = "settings" }, label = { Text("⚙ Settings", fontSize = 10.sp) })
+                }
+                Spacer(Modifier.height(8.dp))
+                PoriHeroFairy()
+                Spacer(Modifier.height(8.dp))
+                if (selectedPanel == "skills") {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = surface)) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text("PORI SKILLS", color = Color(0xFF75FFF0), fontWeight = FontWeight.Bold)
+                            Text("চ্যাট, ভয়েস ইনপুট, কণ্ঠে উত্তর এবং ব্যক্তিগত মেমোরি এখন ব্যবহার করা যায়।", color = fg, fontSize = 12.sp)
+                            Text("নতুন দক্ষতা ধাপে ধাপে যুক্ত হবে।", color = muted, fontSize = 10.sp)
+                        }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                if (showSettings) {
+                if (selectedPanel == "character") {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = surface)) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text("পরীর কণ্ঠ ও চরিত্র", color = Color(0xFF75FFF0), fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(selected = voiceType == "female", onClick = { voiceType = "female"; applyVoiceProfile(voiceAge, "female") }, label = { Text("নারী কণ্ঠ") })
+                                FilterChip(selected = voiceType == "male", onClick = { voiceType = "male"; applyVoiceProfile(voiceAge, "male") }, label = { Text("পুরুষ কণ্ঠ") })
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                ageProfiles.forEach { profile ->
+                                    FilterChip(selected = voiceAge == profile.first, onClick = { applyVoiceProfile(profile.first, voiceType) }, label = { Text(profile.second, fontSize = 9.sp) })
+                                }
+                            }
+                            Text("নির্বাচিত কণ্ঠ শুনে দেখার জন্য নিচের সেটিংসে যান।", color = muted, fontSize = 10.sp)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                if (selectedPanel == "settings" || selectedPanel == "memory") {
                     Card(Modifier.fillMaxWidth().padding(top = 10.dp), colors = CardDefaults.cardColors(containerColor = surface)) {
                         Column(Modifier.padding(14.dp)) {
                             Text("সেটিংস", color = fg, fontWeight = FontWeight.Bold)
