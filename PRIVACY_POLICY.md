@@ -1,12 +1,12 @@
 # PORI AI — Privacy Policy (Draft)
 
 **Effective date:** 6 December 2026  
-**Status:** Draft for product/legal review. Do not treat this draft as a published or legally approved policy until the placeholders are completed and the live app behaviour is verified.
+**Status:** Public product privacy notice for the current Android build; not a substitute for jurisdiction-specific legal review. Last updated: 6 December 2026.
 
 > **Owner/operator:** CHANDAN SARKER  
 > **Privacy contact:** joyraj098765@gmail.com  
-> **Address / country of operation:** [Business or correspondence address and country]  
-> **Public policy URL:** [URL to be added after publication]
+> **Address / country of operation:** Not publicly listed; please contact us by email.  
+> **Public policy URL:** https://github.com/joyraj098765-blip/PORI-AI/blob/feature/gmail-otp-auth/PRIVACY_POLICY.md
 
 ## 1. About this policy
 
@@ -96,7 +96,7 @@ You can:
 - clear local App data or uninstall the App to remove locally stored app data (this may also remove your local chat history); and
 - contact us to request access, correction or deletion of information associated with your session, subject to applicable law and verification.
 
-**Important current limitation:** the current build does not yet provide a complete in-app account deletion workflow. Until that workflow is implemented, send a verified privacy request to **joyraj098765@gmail.com**. We aim to respond within 30 days, subject to identity verification, applicable law and any information we must retain. A request to delete an anonymous account may require a session identifier or other reasonable verification.
+**In-app account deletion:** Settings → Privacy & Account → “Delete my account and data” starts a deletion request for the currently authenticated Supabase account. The app requires explicit confirmation, then clears its local session, chat-history entry and Memory for that account. If the request fails, contact **joyraj098765@gmail.com**. We aim to respond to verified privacy requests within 30 days, subject to applicable law and information we must retain. Deletion from independent providers and their backups/logs is governed by those providers’ retention terms.
 
 ## 7. International processing
 
@@ -124,12 +124,12 @@ For privacy questions or requests, contact:
 # PORI AI — গোপনীয়তা নীতি (বাংলা সংস্করণ)
 
 **কার্যকর হওয়ার তারিখ:** ৬ ডিসেম্বর ২০২৬  
-**অবস্থা:** পর্যালোচনার জন্য খসড়া। প্রয়োজনীয় তথ্য পূরণ, অ্যাপের বাস্তব আচরণ যাচাই এবং প্রকাশের আগে এটিকে চূড়ান্ত বা আইনগতভাবে অনুমোদিত নীতি হিসেবে গণ্য করবেন না।
+**অবস্থা:** বর্তমান Android Build-এর জন্য প্রকাশযোগ্য পণ্য-গোপনীয়তা নোটিশ; স্থানীয় আইন অনুযায়ী আইনগত পর্যালোচনার বিকল্প নয়। সর্বশেষ হালনাগাদ: ৬ ডিসেম্বর ২০২৬।
 
 > **মালিক/পরিচালক:** CHANDAN SARKER  
 > **প্রাইভেসি যোগাযোগ:** joyraj098765@gmail.com  
-> **ঠিকানা/কার্যক্রমের দেশ:** [ঠিকানা ও দেশ]  
-> **প্রকাশিত নীতির URL:** [প্রকাশের পর যোগ করতে হবে]
+> **ঠিকানা/কার্যক্রমের দেশ:** প্রকাশ্যে দেওয়া হয়নি; ইমেইলে যোগাযোগ করুন।  
+> **প্রকাশিত নীতির URL:** https://github.com/joyraj098765-blip/PORI-AI/blob/feature/gmail-otp-auth/PRIVACY_POLICY.md
 
 ## ১. এই নীতি সম্পর্কে
 
@@ -219,7 +219,7 @@ For privacy questions or requests, contact:
 - অ্যাপের ডেটা মুছতে বা অ্যাপ আনইনস্টল করে স্থানীয় তথ্য সরাতে পারেন; এবং
 - আইন অনুযায়ী নিজের তথ্য দেখা, সংশোধন বা মুছে ফেলার অনুরোধ করতে পারেন।
 
-**বর্তমান সীমাবদ্ধতা:** বর্তমান Build-এ সম্পূর্ণ In-App Account Deletion ব্যবস্থা এখনো নেই। সেটি চালু না হওয়া পর্যন্ত **joyraj098765@gmail.com** ঠিকানায় যাচাইকৃত অনুরোধ পাঠান। পরিচয় যাচাই ও আইনগত বাধ্যবাধকতা সাপেক্ষে আমরা সাধারণত ৩০ দিনের মধ্যে অনুরোধের জবাব দেওয়ার লক্ষ্য রাখি। Anonymous account মুছতে সেশন পরিচিতি বা যুক্তিসঙ্গত যাচাই প্রয়োজন হতে পারে।
+**অ্যাপের ভেতর অ্যাকাউন্ট মুছে ফেলা:** Settings → Privacy & Account → “আমার অ্যাকাউন্ট ও তথ্য মুছে ফেলুন” থেকে বর্তমানে লগইন করা Supabase অ্যাকাউন্ট মুছে ফেলার অনুরোধ করা যায়। স্পষ্ট নিশ্চিতকরণের পর অ্যাপ ওই অ্যাকাউন্টের স্থানীয় সেশন, চ্যাট-ইতিহাসের এন্ট্রি এবং Memory পরিষ্কার করে। অনুরোধ ব্যর্থ হলে **joyraj098765@gmail.com**-এ যোগাযোগ করুন। যাচাইকৃত গোপনীয়তা-অনুরোধের জবাব ৩০ দিনের মধ্যে দেওয়ার লক্ষ্য রাখা হয়; আইনগত বাধ্যবাধকতা এবং সেবা প্রদানকারীদের নিজস্ব retention/backup নিয়ম প্রযোজ্য।
 
 ## ৭. আন্তর্জাতিক তথ্য প্রক্রিয়াকরণ
 
@@ -248,7 +248,7 @@ Supabase, OpenAI এবং ফোনের Speech সেবা আপনার �
 
 - Replace every bracketed placeholder with the owner's verified legal details and a monitored privacy email.
 - Confirm the live Android build still uses anonymous Supabase auth, local TTS and the described speech-recognition flow.
-- Implement and test a complete account/data deletion process, including the Supabase anonymous user and remote Memory.
+- Account deletion UI and server endpoint are implemented; complete an on-device test before general release.
 - Confirm provider settings, processing regions, retention and applicable data-processing terms for Supabase and OpenAI.
-- Host this policy at a stable public HTTPS URL; add the same URL inside the App and in the Google Play Console.
+- Public HTTPS policy URL is linked in app Settings; the app owner must enter the same URL in Google Play Console.
 - Review this draft against the laws that apply to the operator and users, including Saudi Arabia's Personal Data Protection Law where applicable.
