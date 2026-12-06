@@ -1,12 +1,9 @@
 package com.poriai.app
 
-import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -77,7 +74,7 @@ fun PoriPrivacySettings(accessToken: String, accountId: String) {
                                 SessionStore.clear(context)
                                 ChatHistoryStore.save(context, accountId, emptyList())
                                 PoriMemoryStore.save(context, accountId, "")
-                                context.getSharedPreferences("pori_voice_settings", Activity.MODE_PRIVATE)
+                                context.getSharedPreferences("pori_voice_settings", android.content.Context.MODE_PRIVATE)
                                     .edit().clear().apply()
                                 status = "অ্যাকাউন্ট মুছে ফেলা হয়েছে। অ্যাপ বন্ধ হচ্ছে।"
                                 showDeleteDialog = false
