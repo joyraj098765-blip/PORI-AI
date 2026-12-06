@@ -29,6 +29,26 @@ jobs:
         with:
           gradle-version: "8.13"
 
+      - name: Set up Node.js for 3D character generation
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Generate PORI 3D character with facial blend shapes
+        run: |
+          npx --yes ara3d@latest export \
+            --preset "The Female Executive" \
+            --detail medium \
+            --animations idle,walk,emotes \
+            --formats glb \
+            --out build/pori-character
+          MODEL="$(find build/pori-character -type f -name '*.glb' -print -quit)"
+          test -n "$MODEL"
+          mkdir -p app/src/main/assets/models
+          cp "$MODEL" app/src/main/assets/models/pori_fairy.glb
+          test -s app/src/main/assets/models/pori_fairy.glb
+          ls -lh app/src/main/assets/models/pori_fairy.glb
+
       - name: Build debug APK
         run: gradle :app:assembleDebug
 
