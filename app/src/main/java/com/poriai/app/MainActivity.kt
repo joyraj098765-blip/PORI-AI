@@ -106,12 +106,15 @@ class MainActivity : ComponentActivity() {
         tts = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
-                tts?.setLanguage(Locale("bn", "BD"))
-                tts?.setPitch(voicePitch)
-                installedVoices.value = tts?.voices
+                val engine = tts
+                engine?.setLanguage(Locale("bn", "BD"))
+                voicePitch = 1.0f
+                engine?.setPitch(voicePitch)
+                installedVoices.value = engine?.voices
                     ?.filter { it.locale.language == "bn" || it.locale.language == "en" }
                     ?.map { it.name }?.distinct()?.sorted().orEmpty()
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                selectNaturalFemaleVoice(Locale("bn", "BD"))
+                engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         runOnUiThread { speechState.value = true }
                     }
@@ -140,21 +143,41 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun selectNaturalFemaleVoice(locale: Locale) {
+        val engine = tts ?: return
+        val candidates = engine.voices
+            ?.filter { it.locale.language == locale.language }
+            .orEmpty()
+        if (candidates.isEmpty()) return
+
+        // Prefer known feminine neural voice names when the installed engine exposes them.
+        val femaleHints = listOf(
+            "female", "woman", "girl", "nabanita", "jenny", "aria",
+            "samantha", "zira", "ava", "sara", "neural"
+        )
+        val selected = candidates.sortedWith(
+            compareByDescending<android.speech.tts.Voice> { voice ->
+                femaleHints.any { hint -> voice.name.lowercase(Locale.ROOT).contains(hint) }
+            }.thenByDescending { it.quality }
+                .thenBy { it.latency }
+                .thenBy { it.name }
+        ).firstOrNull()
+        if (selected != null) engine.voice = selected
+    }
+
     private fun speak(text: String) {
         val engine = tts ?: return
         if (!ttsReady || text.isBlank()) return
         val containsBangla = text.any { it.code in 0x0980..0x09FF }
         val requestedLocale = if (containsBangla) Locale("bn", "BD") else Locale.US
         val languageResult = engine.setLanguage(requestedLocale)
-        if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
+        val effectiveLocale = if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
             languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-            engine.setLanguage(Locale.getDefault())
-        }
-        selectedTtsVoiceName?.let { name ->
-            engine.voices?.firstOrNull { it.name == name }?.let { engine.voice = it }
-        }
-        engine.setPitch(voicePitch)
-        engine.setSpeechRate(voiceRate)
+            Locale.getDefault().also { engine.setLanguage(it) }
+        } else requestedLocale
+        selectNaturalFemaleVoice(effectiveLocale)
+        engine.setPitch(1.0f)
+        engine.setSpeechRate(1.0f)
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pori_reply_${System.currentTimeMillis()}")
     }
 
@@ -276,7 +299,7 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
     // Fixed voice profile requested: young female.
     val voiceType = "female"
     val voiceAge = "young"
-    val youngFemalePitch = 1.20f
+    val youngFemalePitch = 1.0f
     val youngFemaleRate = 1.0f
     LaunchedEffect(Unit) {
         voicePrefs.edit().putString("voice_type", voiceType).putString("voice_age", voiceAge)
