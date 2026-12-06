@@ -249,14 +249,3 @@ Supabase, OpenAI এবং ফোনের Speech সেবা আপনার �
 **পরিচালক:** CHANDAN SARKER  
 **ইমেইল:** joyraj098765@gmail.com  
 **ঠিকানা/দেশ:** প্রকাশ্যে দেওয়া হয়নি; ইমেইলে যোগাযোগ করুন।
-
----
-
-## Launch checklist — complete before publishing
-
-- Replace every bracketed placeholder with the owner's verified legal details and a monitored privacy email.
-- Confirm the live Android build still uses anonymous Supabase auth, local TTS and the described speech-recognition flow.
-- Account deletion UI and server endpoint are implemented; complete an on-device test before general release.
-- Confirm provider settings, processing regions, retention and applicable data-processing terms for Supabase and OpenAI.
-- Public HTTPS policy URL is linked in app Settings; the app owner must enter the same URL in Google Play Console.
-- Review this draft against the laws that apply to the operator and users, including Saudi Arabia's Personal Data Protection Law where applicable.
