@@ -1,5 +1,7 @@
 package com.poriai.app
 
+import android.app.Activity
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
