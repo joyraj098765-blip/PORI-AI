@@ -8,6 +8,57 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object PoriAiClient {
+    suspend fun loadMemory(accessToken: String): String = withContext(Dispatchers.IO) {
+        val connection = (URL(BuildConfig.SUPABASE_URL + "/functions/v1/pori-chat").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20000
+            readTimeout = 30000
+            doOutput = true
+            setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            connection.outputStream.use {
+                it.write(JSONObject().put("action", "memory_get").toString().toByteArray(Charsets.UTF_8))
+            }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+            if (status !in 200..299) throw IllegalStateException(json.optString("error").ifBlank { "মেমোরি লোড করা যায়নি (HTTP $status)" })
+            json.optString("memory")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    suspend fun saveMemory(accessToken: String, memory: String): String = withContext(Dispatchers.IO) {
+        val connection = (URL(BuildConfig.SUPABASE_URL + "/functions/v1/pori-chat").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20000
+            readTimeout = 30000
+            doOutput = true
+            setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val body = JSONObject().put("action", "memory_save").put("memory", memory.take(4000))
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+            if (status !in 200..299) throw IllegalStateException(json.optString("error").ifBlank { "মেমোরি সংরক্ষণ হয়নি (HTTP $status)" })
+            json.optString("memory", memory)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     suspend fun sendMessage(accessToken: String, history: List<Pair<String, String>>, memory: String = ""): String =
         withContext(Dispatchers.IO) {
             val messages = JSONArray()
