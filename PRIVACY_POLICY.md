@@ -3,8 +3,8 @@
 **Effective date:** 6 December 2026  
 **Status:** Draft for product/legal review. Do not treat this draft as a published or legally approved policy until the placeholders are completed and the live app behaviour is verified.
 
-> **Owner/operator:** [Developer's full legal name]  
-> **Privacy contact:** [Privacy contact email]  
+> **Owner/operator:** CHANDAN SARKER  
+> **Privacy contact:** joyraj098765@gmail.com  
 > **Address / country of operation:** [Business or correspondence address and country]  
 > **Public policy URL:** [URL to be added after publication]
 
@@ -96,7 +96,7 @@ You can:
 - clear local App data or uninstall the App to remove locally stored app data (this may also remove your local chat history); and
 - contact us to request access, correction or deletion of information associated with your session, subject to applicable law and verification.
 
-**Important current limitation:** the current build does not yet provide a complete in-app account deletion workflow. Until that workflow is implemented, send a verified privacy request to **[Privacy contact email]**. We aim to respond within 30 days, subject to identity verification, applicable law and any information we must retain. A request to delete an anonymous account may require a session identifier or other reasonable verification.
+**Important current limitation:** the current build does not yet provide a complete in-app account deletion workflow. Until that workflow is implemented, send a verified privacy request to **joyraj098765@gmail.com**. We aim to respond within 30 days, subject to identity verification, applicable law and any information we must retain. A request to delete an anonymous account may require a session identifier or other reasonable verification.
 
 ## 7. International processing
 
@@ -104,7 +104,7 @@ Supabase, OpenAI and device speech providers may process information in countrie
 
 ## 8. Children
 
-PORI AI is not designed to knowingly collect personal information from children who are below the minimum age permitted to use the service under applicable law. If you believe a child has provided information, contact us at **[Privacy contact email]** so we can review the request.
+PORI AI is not designed to knowingly collect personal information from children who are below the minimum age permitted to use the service under applicable law. If you believe a child has provided information, contact us at **joyraj098765@gmail.com** so we can review the request.
 
 ## 9. Changes to this policy
 
@@ -115,8 +115,8 @@ We may update this policy when the App's features, providers or legal requiremen
 For privacy questions or requests, contact:
 
 **PORI AI Privacy Contact**  
-**Operator:** [Developer's full legal name]  
-**Email:** [Privacy contact email]  
+**Operator:** CHANDAN SARKER  
+**Email:** joyraj098765@gmail.com  
 **Address / country:** [Business or correspondence address and country]
 
 ---
@@ -126,8 +126,8 @@ For privacy questions or requests, contact:
 **কার্যকর হওয়ার তারিখ:** ৬ ডিসেম্বর ২০২৬  
 **অবস্থা:** পর্যালোচনার জন্য খসড়া। প্রয়োজনীয় তথ্য পূরণ, অ্যাপের বাস্তব আচরণ যাচাই এবং প্রকাশের আগে এটিকে চূড়ান্ত বা আইনগতভাবে অনুমোদিত নীতি হিসেবে গণ্য করবেন না।
 
-> **মালিক/পরিচালক:** [ডেভেলপারের পূর্ণ আইনগত নাম]  
-> **প্রাইভেসি যোগাযোগ:** [যোগাযোগের ইমেইল]  
+> **মালিক/পরিচালক:** CHANDAN SARKER  
+> **প্রাইভেসি যোগাযোগ:** joyraj098765@gmail.com  
 > **ঠিকানা/কার্যক্রমের দেশ:** [ঠিকানা ও দেশ]  
 > **প্রকাশিত নীতির URL:** [প্রকাশের পর যোগ করতে হবে]
 
@@ -219,7 +219,7 @@ For privacy questions or requests, contact:
 - অ্যাপের ডেটা মুছতে বা অ্যাপ আনইনস্টল করে স্থানীয় তথ্য সরাতে পারেন; এবং
 - আইন অনুযায়ী নিজের তথ্য দেখা, সংশোধন বা মুছে ফেলার অনুরোধ করতে পারেন।
 
-**বর্তমান সীমাবদ্ধতা:** বর্তমান Build-এ সম্পূর্ণ In-App Account Deletion ব্যবস্থা এখনো নেই। সেটি চালু না হওয়া পর্যন্ত **[Privacy contact email]** ঠিকানায় যাচাইকৃত অনুরোধ পাঠান। পরিচয় যাচাই ও আইনগত বাধ্যবাধকতা সাপেক্ষে আমরা সাধারণত ৩০ দিনের মধ্যে অনুরোধের জবাব দেওয়ার লক্ষ্য রাখি। Anonymous account মুছতে সেশন পরিচিতি বা যুক্তিসঙ্গত যাচাই প্রয়োজন হতে পারে।
+**বর্তমান সীমাবদ্ধতা:** বর্তমান Build-এ সম্পূর্ণ In-App Account Deletion ব্যবস্থা এখনো নেই। সেটি চালু না হওয়া পর্যন্ত **joyraj098765@gmail.com** ঠিকানায় যাচাইকৃত অনুরোধ পাঠান। পরিচয় যাচাই ও আইনগত বাধ্যবাধকতা সাপেক্ষে আমরা সাধারণত ৩০ দিনের মধ্যে অনুরোধের জবাব দেওয়ার লক্ষ্য রাখি। Anonymous account মুছতে সেশন পরিচিতি বা যুক্তিসঙ্গত যাচাই প্রয়োজন হতে পারে।
 
 ## ৭. আন্তর্জাতিক তথ্য প্রক্রিয়াকরণ
 
@@ -227,7 +227,7 @@ Supabase, OpenAI এবং ফোনের Speech সেবা আপনার �
 
 ## ৮. শিশুদের গোপনীয়তা
 
-প্রযোজ্য আইন অনুযায়ী সেবা ব্যবহারের ন্যূনতম বয়সের নিচে শিশুদের ব্যক্তিগত তথ্য জেনে-শুনে সংগ্রহ করার জন্য PORI AI তৈরি করা হয়নি। কোনো শিশু তথ্য দিয়ে থাকলে **[Privacy contact email]**-এ যোগাযোগ করুন।
+প্রযোজ্য আইন অনুযায়ী সেবা ব্যবহারের ন্যূনতম বয়সের নিচে শিশুদের ব্যক্তিগত তথ্য জেনে-শুনে সংগ্রহ করার জন্য PORI AI তৈরি করা হয়নি। কোনো শিশু তথ্য দিয়ে থাকলে **joyraj098765@gmail.com**-এ যোগাযোগ করুন।
 
 ## ৯. নীতির পরিবর্তন
 
@@ -238,8 +238,8 @@ Supabase, OpenAI এবং ফোনের Speech সেবা আপনার �
 গোপনীয়তা-সংক্রান্ত প্রশ্ন বা অনুরোধের জন্য:
 
 **PORI AI Privacy Contact**  
-**পরিচালক:** [ডেভেলপারের পূর্ণ আইনগত নাম]  
-**ইমেইল:** [Privacy contact email]  
+**পরিচালক:** CHANDAN SARKER  
+**ইমেইল:** joyraj098765@gmail.com  
 **ঠিকানা/দেশ:** [ঠিকানা ও দেশ]
 
 ---
