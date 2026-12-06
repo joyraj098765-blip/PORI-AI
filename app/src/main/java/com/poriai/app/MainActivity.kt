@@ -133,6 +133,7 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
     var thinking by remember { mutableStateOf(false) }
     var personalMemory by remember(accountEmail) { mutableStateOf(PoriMemoryStore.load(context, accountEmail)) }
     var memorySavedNotice by remember { mutableStateOf(false) }
+    var memorySaveError by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var voiceType by remember { mutableStateOf(voicePrefs.getString("voice_type", "female") ?: "female") }
     var voiceChoice by remember { mutableStateOf(voicePrefs.getString("voice_choice", "female_1") ?: "female_1") }
@@ -150,6 +151,21 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
     }
     fun saveChatHistory() {
         ChatHistoryStore.save(context, accountEmail, messages.map { it.text to it.fromUser })
+    }
+    LaunchedEffect(accessToken) {
+        try {
+            val remoteMemory = PoriAiClient.loadMemory(accessToken)
+            if (remoteMemory.isNotBlank()) {
+                personalMemory = remoteMemory
+                PoriMemoryStore.save(context, accountEmail, remoteMemory)
+            } else if (personalMemory.isNotBlank()) {
+                val synced = PoriAiClient.saveMemory(accessToken, personalMemory)
+                personalMemory = synced
+                PoriMemoryStore.save(context, accountEmail, synced)
+            }
+        } catch (_: Exception) {
+            // Keep the encrypted device copy available if the network is temporarily unavailable.
+        }
     }
     LaunchedEffect(Unit) { onVoicePitchChange(voicePrefs.getFloat("voice_pitch", 1.20f)) }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -203,12 +219,24 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Button(onClick = {
-                                    PoriMemoryStore.save(context, accountEmail, personalMemory)
-                                    personalMemory = PoriMemoryStore.load(context, accountEmail)
-                                    memorySavedNotice = true
+                                    val value = personalMemory.trim().take(4000)
+                                    personalMemory = value
+                                    PoriMemoryStore.save(context, accountEmail, value)
+                                    memorySavedNotice = false
+                                    memorySaveError = ""
+                                    scope.launch {
+                                        try {
+                                            personalMemory = PoriAiClient.saveMemory(accessToken, value)
+                                            PoriMemoryStore.save(context, accountEmail, personalMemory)
+                                            memorySavedNotice = true
+                                        } catch (_: Exception) {
+                                            memorySaveError = "ফোনে সংরক্ষিত; সার্ভারে সিঙ্ক হয়নি"
+                                        }
+                                    }
                                 }) { Text("মেমোরি সংরক্ষণ") }
-                                if (memorySavedNotice) Text("সংরক্ষিত ✓", color = Color(0xFF6BCB8B), fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                                if (memorySavedNotice) Text("সিঙ্ক হয়েছে ✓", color = Color(0xFF6BCB8B), fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                             }
+                            if (memorySaveError.isNotBlank()) Text(memorySaveError, color = Color(0xFFE5A45C), fontSize = 11.sp)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Dark theme", color = fg, modifier = Modifier.weight(1f))
                                 Switch(checked = darkMode, onCheckedChange = { darkMode = it })
@@ -290,8 +318,15 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
                                     if (note.isNotEmpty()) {
                                         val existing = personalMemory.lines().filter { it.isNotBlank() }
                                         if (existing.none { it.equals(note, ignoreCase = true) }) {
-                                            personalMemory = (existing + note).joinToString("\\n").take(4000)
+                                            personalMemory = (existing + note).joinToString("\n").take(4000)
                                             PoriMemoryStore.save(context, accountEmail, personalMemory)
+                                            scope.launch {
+                                                try {
+                                                    PoriAiClient.saveMemory(accessToken, personalMemory)
+                                                } catch (_: Exception) {
+                                                    memorySaveError = "মেমোরি ফোনে আছে; সার্ভার সিঙ্কের জন্য ইন্টারনেট লাগবে"
+                                                }
+                                            }
                                         }
                                         messages.add(ChatMessage(question, true))
                                         messages.add(ChatMessage("মনে রাখলাম। এই তথ্যটি তোমার ব্যক্তিগত মেমোরিতে সংরক্ষণ করেছি। 🧚‍♀️", false))
