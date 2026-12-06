@@ -1,7 +1,7 @@
-# PORI AI — Privacy Policy (Draft)
+# PORI AI — Privacy Policy
 
 **Effective date:** 6 December 2026  
-**Status:** Public product privacy notice for the current Android build; not a substitute for jurisdiction-specific legal review. Last updated: 6 December 2026.
+**Status:** Privacy notice describing the current Android build. It is not legal advice or a substitute for jurisdiction-specific legal review. Last updated: 6 December 2026.
 
 > **Owner/operator:** CHANDAN SARKER  
 > **Privacy contact:** joyraj098765@gmail.com  
@@ -17,7 +17,7 @@ The current build's implementation is described below. Features may change; we w
 ## 2. Information the current version handles
 
 ### A. App session and account identifier
-The current app code creates or restores an **anonymous Supabase authentication session**. It uses a randomly assigned account identifier to associate the session and personal memory with this installation. The current app flow does not ask you to enter your name, email address, phone number or password. Session tokens are stored using Android Keystore-backed encryption.
+The current app code creates or restores an **anonymous Supabase authentication session**. It uses a randomly assigned account identifier to associate the session and personal memory with this installation. The current app flow does not ask you to enter your name, email address, phone number or password. Gmail OTP sign-in is not enabled in the current Android build. Session tokens are stored using Android Keystore-backed encryption.
 
 If a later version adds email, social sign-in or profile fields, this policy and the in-app disclosures will be updated before that feature is enabled.
 
@@ -145,7 +145,7 @@ For privacy questions or requests, contact:
 ## ২. বর্তমান সংস্করণে কোন তথ্য ব্যবহৃত হয়
 
 ### ক. অ্যাপ সেশন ও পরিচিতি
-বর্তমান অ্যাপ একটি **Supabase anonymous authentication session** তৈরি বা পুনরুদ্ধার করে। এই সেশনের জন্য একটি স্বয়ংক্রিয় পরিচিতি ব্যবহার করা হয়। বর্তমান অ্যাপ ব্যবহারকারীর নাম, ইমেইল, ফোন নম্বর বা পাসওয়ার্ড চায় না। সেশন টোকেন Android Keystore-সুরক্ষিত এনক্রিপশনের মাধ্যমে রাখা হয়।
+বর্তমান অ্যাপ একটি **Supabase anonymous authentication session** তৈরি বা পুনরুদ্ধার করে। এই সেশনের জন্য একটি স্বয়ংক্রিয় পরিচিতি ব্যবহার করা হয়। বর্তমান অ্যাপ ব্যবহারকারীর নাম, ইমেইল, ফোন নম্বর বা পাসওয়ার্ড চায় না। বর্তমান Android Build-এ Gmail OTP লগইন চালু নেই। সেশন টোকেন Android Keystore-সুরক্ষিত এনক্রিপশনের মাধ্যমে রাখা হয়।
 
 ভবিষ্যতে ইমেইল, সামাজিক লগইন বা প্রোফাইল চালু হলে নীতিটি সে অনুযায়ী আপডেট করা হবে।
 
