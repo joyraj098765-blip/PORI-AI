@@ -439,6 +439,10 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                     Card(Modifier.fillMaxWidth().padding(top = 10.dp), colors = CardDefaults.cardColors(containerColor = surface)) {
                         Column(Modifier.padding(14.dp)) {
                             Text("সেটিংস", color = fg, fontWeight = FontWeight.Bold)
+                            if (selectedPanel == "settings") {
+                                Spacer(Modifier.height(8.dp))
+                                PoriAppUpdateCard()
+                            }
                             Spacer(Modifier.height(8.dp))
                             Text("স্থায়ী ব্যক্তিগত মেমোরি", color = fg, fontWeight = FontWeight.SemiBold)
                             Text("মেমোরি ফোনে এনক্রিপ্ট করে রাখা হয় এবং তোমার PORI অ্যাকাউন্টে সিঙ্ক হয়।", color = muted, fontSize = 11.sp)
