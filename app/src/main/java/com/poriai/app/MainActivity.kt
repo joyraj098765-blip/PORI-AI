@@ -244,7 +244,7 @@ private fun PoriHeroFairy(isSpeaking: Boolean) {
 }
 
 @Composable
-fun PoriApp(isSpeaking: Boolean, onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onVoiceRateChange: (Float) -> Unit, accessToken: String, accountEmail: String) {
+fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (String) -> Unit, onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onVoiceRateChange: (Float) -> Unit, accessToken: String, accountEmail: String) {
     val context = LocalContext.current
     val voicePrefs = remember { context.getSharedPreferences("pori_voice_settings", android.content.Context.MODE_PRIVATE) }
     var darkMode by remember { mutableStateOf(true) }
@@ -257,6 +257,8 @@ fun PoriApp(isSpeaking: Boolean, onSpeak: (String) -> Unit, onVoicePitchChange: 
     val scope = rememberCoroutineScope()
     var voiceType by remember { mutableStateOf(voicePrefs.getString("voice_type", "female") ?: "female") }
     var voiceAge by remember { mutableStateOf(voicePrefs.getString("voice_age", "young") ?: "young") }
+    var selectedTtsVoice by remember { mutableStateOf(voicePrefs.getString("tts_voice", "") ?: "") }
+    var voiceMenuExpanded by remember { mutableStateOf(false) }
     val ageProfiles = listOf(
         Triple("child", "শিশু", 1.48f to 1.10f),
         Triple("teen", "কিশোর", 1.34f to 1.05f),
@@ -412,8 +414,34 @@ fun PoriApp(isSpeaking: Boolean, onSpeak: (String) -> Unit, onVoicePitchChange: 
                                 Switch(checked = darkMode, onCheckedChange = { darkMode = it })
                             }
                             Spacer(Modifier.height(8.dp))
-                            Text("কণ্ঠ নির্বাচন", color = fg, fontWeight = FontWeight.SemiBold)
-                            Text("যে ধরনের কণ্ঠ পছন্দ, সেটি বেছে নাও।", color = muted, fontSize = 12.sp)
+                            Text("ফোনের ইনস্টল করা কণ্ঠ", color = fg, fontWeight = FontWeight.SemiBold)
+                            if (installedVoices.isNotEmpty()) {
+                                Box {
+                                    OutlinedButton(onClick = { voiceMenuExpanded = true }) {
+                                        Text(selectedTtsVoice.ifBlank { "কণ্ঠ বেছে নাও" })
+                                    }
+                                    DropdownMenu(
+                                        expanded = voiceMenuExpanded,
+                                        onDismissRequest = { voiceMenuExpanded = false }
+                                    ) {
+                                        installedVoices.forEach { voiceName ->
+                                            DropdownMenuItem(
+                                                text = { Text(voiceName) },
+                                                onClick = {
+                                                    selectedTtsVoice = voiceName
+                                                    voicePrefs.edit().putString("tts_voice", voiceName).apply()
+                                                    onVoiceChange(voiceName)
+                                                    voiceMenuExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text("এই ফোনে আলাদা বাংলা/ইংরেজি TTS voice তালিকা পাওয়া যায়নি। ফোনের Text-to-Speech সেটিংসে voice ইনস্টল করলে এখানে দেখাবে।", color = muted, fontSize = 11.sp)
+                            }
+                            Text("কণ্ঠের ধরন", color = fg, fontWeight = FontWeight.SemiBold)
+                            Text("নিচের নারী/পুরুষ ও বয়স প্রোফাইল Pitch ও বলার গতি বদলায়। প্রকৃত কণ্ঠের পরিচয় বদলাতে উপরের ফোনে ইনস্টল করা voice বেছে নাও; নাম ও গুণমান ফোনের TTS ইঞ্জিনের ওপর নির্ভর করে।", color = muted, fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(selected = voiceType == "female", onClick = { voiceType = "female"; applyVoiceProfile(voiceAge, "female") }, label = { Text("নারী কণ্ঠ") })
                                 FilterChip(selected = voiceType == "male", onClick = { voiceType = "male"; applyVoiceProfile(voiceAge, "male") }, label = { Text("পুরুষ কণ্ঠ") })
