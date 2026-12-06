@@ -97,11 +97,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val speechState = mutableStateOf(false)
+        val installedVoices = mutableStateOf(emptyList<String>())
         tts = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
                 tts?.setLanguage(Locale("bn", "BD"))
                 tts?.setPitch(voicePitch)
+                installedVoices.value = tts?.voices
+                    ?.filter { it.locale.language == "bn" || it.locale.language == "en" }
+                    ?.map { it.name }?.distinct()?.sorted().orEmpty()
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         runOnUiThread { speechState.value = true }
@@ -119,6 +123,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             PoriRoot(
                 isSpeaking = speechState.value,
+                installedVoices = installedVoices.value,
+                onVoiceChange = { name ->
+                    tts?.voices?.firstOrNull { it.name == name }?.let { tts?.voice = it }
+                },
                 onSpeak = { speak(it) },
                 onVoicePitchChange = { voicePitch = it; tts?.setPitch(it) },
                 onVoiceRateChange = { voiceRate = it; tts?.setSpeechRate(it) }
