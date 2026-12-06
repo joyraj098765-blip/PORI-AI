@@ -12,7 +12,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun PoriRoot(
     onSpeak: (String) -> Unit,
-    onVoicePitchChange: (Float) -> Unit
+    onVoicePitchChange: (Float) -> Unit,
+    onVoiceRateChange: (Float) -> Unit
 ) {
     val context = LocalContext.current
     var accessToken by remember { mutableStateOf<String?>(null) }
@@ -52,6 +53,7 @@ fun PoriRoot(
             accessToken != null -> PoriApp(
                 onSpeak = onSpeak,
                 onVoicePitchChange = onVoicePitchChange,
+                onVoiceRateChange = onVoiceRateChange,
                 accessToken = accessToken!!,
                 accountEmail = "personal-device"
             )
