@@ -209,7 +209,8 @@ private fun PoriHeroFairy(
     audioPositionMs: Int,
     audioDurationMs: Int,
     speechCharStart: Int,
-    speechCharEnd: Int
+    speechCharEnd: Int,
+    visemeEvents: List<PoriVisemeEvent>
 ) {
     val motion = rememberInfiniteTransition(label = "hero_fairy_3d")
     val floatY by motion.animateFloat(
@@ -255,7 +256,9 @@ private fun PoriHeroFairy(
             )
             fairy?.let { instance ->
                 val mouthWeights = remember(speechText, audioPositionMs, audioDurationMs, isSpeaking) {
-                    if (isSpeaking && speechCharEnd > speechCharStart) {
+                    if (isSpeaking && visemeEvents.isNotEmpty()) {
+                        poriVisemeWeightsForEvents(visemeEvents, audioPositionMs)
+                    } else if (isSpeaking && speechCharEnd > speechCharStart) {
                         poriVisemeWeightsForRange(speechText, speechCharStart, speechCharEnd)
                     } else if (isSpeaking) {
                         poriVisemeWeights(speechText, audioPositionMs, audioDurationMs)
@@ -322,6 +325,7 @@ fun PoriApp(isSpeaking: Boolean, speechRange: Pair<Int, Int>, installedVoices: L
     var cloudSpeaking by remember { mutableStateOf(false) }
     var audioPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var cloudSpeechText by remember { mutableStateOf("") }
+    var cloudVisemes by remember { mutableStateOf<List<PoriVisemeEvent>>(emptyList()) }
     var lipSyncPositionMs by remember { mutableStateOf(0) }
     var lipSyncDurationMs by remember { mutableStateOf(1) }
     var fallbackLipSync by remember { mutableStateOf(false) }
@@ -358,12 +362,14 @@ fun PoriApp(isSpeaking: Boolean, speechRange: Pair<Int, Int>, installedVoices: L
                 lipSyncPositionMs = 0
                 lipSyncDurationMs = 1
                 fallbackLipSync = false
-                val audio = PoriTtsClient.synthesize(
+                val speech = PoriTtsClient.synthesize(
                     accessToken = accessToken,
                     text = text,
                     gender = voiceType,
                     age = voiceAge
                 )
+                cloudVisemes = speech.visemes
+                val audio = speech.audio
                 tempFile = File(context.cacheDir, "pori-tts-${System.currentTimeMillis()}.mp3")
                 withContext(Dispatchers.IO) { tempFile!!.writeBytes(audio) }
                 val player = MediaPlayer()
@@ -382,6 +388,7 @@ fun PoriApp(isSpeaking: Boolean, speechRange: Pair<Int, Int>, installedVoices: L
                     if (audioPlayer === media) audioPlayer = null
                     cloudSpeaking = false
                     cloudSpeechText = ""
+                    cloudVisemes = emptyList()
                     lipSyncPositionMs = 0
                 }
                 player.setOnErrorListener { media, _, _ ->
@@ -389,6 +396,7 @@ fun PoriApp(isSpeaking: Boolean, speechRange: Pair<Int, Int>, installedVoices: L
                     playbackFile.delete()
                     if (audioPlayer === media) audioPlayer = null
                     cloudSpeaking = false
+                    cloudVisemes = emptyList()
                     fallbackLipSync = true
                     fallbackStartedAt = SystemClock.elapsedRealtime()
                     cloudSpeechText = text
@@ -494,7 +502,8 @@ fun PoriApp(isSpeaking: Boolean, speechRange: Pair<Int, Int>, installedVoices: L
                     audioPositionMs = lipSyncPositionMs,
                     audioDurationMs = lipSyncDurationMs,
                     speechCharStart = if (fallbackLipSync) speechRange.first else 0,
-                    speechCharEnd = if (fallbackLipSync) speechRange.second else 0
+                    speechCharEnd = if (fallbackLipSync) speechRange.second else 0,
+                    visemeEvents = cloudVisemes
                 )
                 Spacer(Modifier.height(8.dp))
                 if (selectedPanel == "skills") {
