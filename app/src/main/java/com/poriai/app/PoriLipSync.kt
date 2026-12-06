@@ -87,3 +87,41 @@ internal fun poriVisemeWeightsForRange(text: String, start: Int, end: Int): Floa
     }
     return if (segment.isBlank()) FloatArray(34) else poriVisemeWeights(segment, 0, 1)
 }
+
+
+/** Azure Speech viseme IDs mapped to PORI's facial morph target indices. */
+internal fun poriVisemeWeightsForEvents(events: List<PoriVisemeEvent>, positionMs: Int): FloatArray {
+    if (events.isEmpty()) return FloatArray(34)
+    val index = events.indexOfLast { it.offsetMs <= positionMs }.coerceAtLeast(0)
+    val event = events[index]
+    val next = events.getOrNull(index + 1)
+    val span = ((next?.offsetMs ?: event.offsetMs + 140) - event.offsetMs).coerceAtLeast(1)
+    val fade = ((positionMs - event.offsetMs).toFloat() / span).coerceIn(0f, 1f)
+    val shape = when (event.visemeId) {
+        1, 2 -> 29
+        3, 8, 9, 10, 11 -> 32
+        4 -> 30
+        5, 13, 14 -> 28
+        6 -> 31
+        7 -> 33
+        12, 17 -> 22
+        15 -> 26
+        16 -> 25
+        18 -> 21
+        19 -> 23
+        20 -> 24
+        21 -> 20
+        else -> -1
+    }
+    val weights = FloatArray(34)
+    if (shape >= 0) {
+        weights[shape] = 0.82f * (1f - fade * 0.28f)
+        weights[11] = (when (event.visemeId) {
+            1, 2, 3, 8, 9, 10, 11 -> 0.48f
+            4, 6, 7 -> 0.34f
+            18, 21 -> 0.06f
+            else -> 0.20f
+        }) * (1f - fade * 0.35f)
+    }
+    return weights
+}
