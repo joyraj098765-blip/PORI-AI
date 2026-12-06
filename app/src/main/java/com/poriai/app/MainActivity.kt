@@ -230,14 +230,14 @@ private fun PoriHeroFairy(isSpeaking: Boolean) {
         ) {
             val fairy = rememberModelInstance(
                 modelLoader,
-                "https://assets.stoicsoft.com/1designtool/3d/models/fairy/7e834fc8b0/model.glb"
+                "models/pori_fairy.glb"
             )
             fairy?.let { instance ->
                 ModelNode(
                     modelInstance = instance,
                     scaleToUnits = 1.15f,
                     rotation = Rotation(z = bodySway * if (isSpeaking) 2.2f else 1f),
-                    autoAnimate = false
+                    autoAnimate = true
                 )
             }
         }
