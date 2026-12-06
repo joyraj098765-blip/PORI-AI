@@ -202,7 +202,7 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
                             Text("সেটিংস", color = fg, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             Text("স্থায়ী ব্যক্তিগত মেমোরি", color = fg, fontWeight = FontWeight.SemiBold)
-                            Text("পরীকে যা মনে রাখতে বলবে, তা এই ফোনে এনক্রিপ্ট করে রাখা হবে।", color = muted, fontSize = 11.sp)
+                            Text("মেমোরি ফোনে এনক্রিপ্ট করে রাখা হয় এবং তোমার PORI অ্যাকাউন্টে সিঙ্ক হয়।", color = muted, fontSize = 11.sp)
                             BasicTextField(
                                 value = personalMemory,
                                 onValueChange = { personalMemory = it.take(4000); memorySavedNotice = false },
