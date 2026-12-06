@@ -21,7 +21,7 @@ Deno.serve(async (req: Request) => {
 
     stage = "authentication";
     const authHeader = req.headers.get("Authorization") ?? "";
-    const jwt = authHeader.replace(/^Bearer\\s+/i, "").trim();
+    const jwt = authHeader.replace(/^Bearer\s+/i, "").trim();
     if (!jwt) return json({ error: "Sign-in required" }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
