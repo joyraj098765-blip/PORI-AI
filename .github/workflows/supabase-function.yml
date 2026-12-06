@@ -23,4 +23,6 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check PORI AI Edge Function
-        run: deno check supabase/functions/pori-chat/index.ts
+        run: |
+          deno check supabase/functions/pori-chat/index.ts
+          deno check supabase/functions/pori-tts/index.ts
