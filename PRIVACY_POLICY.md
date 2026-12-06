@@ -65,14 +65,19 @@ Information is used only as needed to:
 
 ## 4. Service providers and sharing
 
+- **Supabase project region:** the project's primary database and Supabase Auth are hosted in AWS Southeast Asia (Singapore, `ap-southeast-1`). Supabase Edge Functions may execute at global edge locations, and operational logs, telemetry, support records and some service metadata may be processed outside Singapore. Singapore hosting therefore does not mean every processing operation stays in Singapore.
+- **OpenAI API:** PORI AI currently calls the Chat Completions API. OpenAI states that API inputs and outputs are not used to train models by default. Under standard API settings, abuse-monitoring logs may include prompts and responses and are generally retained for up to 30 days, unless a longer period is required by law or needed for safety/security. PORI AI has not verified that its OpenAI organization has an approved Zero Data Retention or Modified Abuse Monitoring arrangement, so this policy does not claim that it does.
+
 PORI AI uses the following providers for the current features:
 - **Supabase:** authentication/session management, Edge Functions and storage of the Memory value in account user metadata.
 - **OpenAI:** processing chat messages and supplied Memory to generate AI responses through the OpenAI API.
 - **Android speech-recognition and text-to-speech providers:** speech input and spoken output, depending on the services installed and selected on your device.
 
 We do not sell your chat content or personal information. Information is shared with these providers only as needed to operate the features you request, protect the service, or comply with law. These providers process information under their own terms and privacy policies. Review their current policies before using the relevant features:
-- Supabase: https://supabase.com/privacy
-- OpenAI: https://openai.com/policies/privacy-policy
+- Supabase privacy: https://supabase.com/privacy
+- Supabase data residency and transfers: https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq
+- OpenAI API data controls: https://developers.openai.com/api/docs/guides/your-data
+- OpenAI privacy policy: https://openai.com/policies/privacy-policy
 - Google: https://policies.google.com/privacy
 
 We may disclose information where required by law, to respond to valid legal requests, or to protect users, the App and its rights.
@@ -117,7 +122,7 @@ For privacy questions or requests, contact:
 **PORI AI Privacy Contact**  
 **Operator:** CHANDAN SARKER  
 **Email:** joyraj098765@gmail.com  
-**Address / country:** [Business or correspondence address and country]
+**Address / country:** Not publicly listed; please contact us by email.
 
 ---
 
@@ -188,6 +193,9 @@ For privacy questions or requests, contact:
 
 ## ৪. সেবা প্রদানকারী ও তথ্য শেয়ার
 
+- **Supabase প্রকল্পের অঞ্চল:** প্রকল্পের মূল Database ও Supabase Auth AWS Southeast Asia (Singapore, `ap-southeast-1`) অঞ্চলে হোস্ট করা। Supabase Edge Functions ব্যবহারকারীর কাছাকাছি বৈশ্বিক Edge Location-এ চলতে পারে; অপারেশনাল লগ, টেলিমেট্রি, সাপোর্ট রেকর্ড ও কিছু সার্ভিস মেটাডেটা সিঙ্গাপুরের বাইরেও প্রক্রিয়া হতে পারে। তাই সিঙ্গাপুরে হোস্টিং মানেই সব ধরনের প্রক্রিয়াকরণ সিঙ্গাপুরেই হয়—এমন নয়।
+- **OpenAI API:** PORI AI বর্তমানে Chat Completions API ব্যবহার করে। OpenAI জানায়, API-তে পাঠানো তথ্য ডিফল্টভাবে মডেল প্রশিক্ষণে ব্যবহার করা হয় না। সাধারণ API সেটিংসে abuse-monitoring লগে prompt ও response থাকতে পারে এবং সাধারণত সর্বোচ্চ ৩০ দিন রাখা হয়; আইন বা নিরাপত্তার প্রয়োজনে বেশি সময় লাগতে পারে। PORI AI-এর OpenAI সংস্থায় Zero Data Retention বা Modified Abuse Monitoring অনুমোদিত আছে কি না আমরা যাচাই করতে পারিনি; তাই এই নীতিতে এমন সুবিধা চালু আছে বলে দাবি করা হচ্ছে না।
+
 বর্তমান ফিচারের জন্য PORI AI ব্যবহার করে:
 - **Supabase:** Authentication/Session, Edge Functions এবং অ্যাকাউন্টের user metadata-তে Memory সংরক্ষণ।
 - **OpenAI:** OpenAI API-এর মাধ্যমে চ্যাট ও Memory প্রক্রিয়া করে AI উত্তর তৈরি।
@@ -240,7 +248,7 @@ Supabase, OpenAI এবং ফোনের Speech সেবা আপনার �
 **PORI AI Privacy Contact**  
 **পরিচালক:** CHANDAN SARKER  
 **ইমেইল:** joyraj098765@gmail.com  
-**ঠিকানা/দেশ:** [ঠিকানা ও দেশ]
+**ঠিকানা/দেশ:** প্রকাশ্যে দেওয়া হয়নি; ইমেইলে যোগাযোগ করুন।
 
 ---
 
