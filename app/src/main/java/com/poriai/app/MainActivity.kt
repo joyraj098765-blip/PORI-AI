@@ -532,6 +532,7 @@ fun PoriApp(isSpeaking: Boolean, speechRange: Pair<Int, Int>, installedVoices: L
                             if (selectedPanel == "settings") {
                                 Spacer(Modifier.height(8.dp))
                                 PoriAppUpdateCard()
+                                PoriPrivacySettings(accessToken = accessToken, accountId = accountEmail)
                             }
                             Spacer(Modifier.height(8.dp))
                             Text("স্থায়ী ব্যক্তিগত মেমোরি", color = fg, fontWeight = FontWeight.SemiBold)
