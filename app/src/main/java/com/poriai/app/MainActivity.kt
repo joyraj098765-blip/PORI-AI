@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -95,15 +96,29 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val speechState = mutableStateOf(false)
         tts = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
                 tts?.setLanguage(Locale("bn", "BD"))
                 tts?.setPitch(voicePitch)
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {
+                        runOnUiThread { speechState.value = true }
+                    }
+                    override fun onDone(utteranceId: String?) {
+                        runOnUiThread { speechState.value = false }
+                    }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        runOnUiThread { speechState.value = false }
+                    }
+                })
             }
         }
         setContent {
             PoriRoot(
+                isSpeaking = speechState.value,
                 onSpeak = { speak(it) },
                 onVoicePitchChange = { voicePitch = it; tts?.setPitch(it) },
                 onVoiceRateChange = { voiceRate = it; tts?.setSpeechRate(it) }
@@ -134,7 +149,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PoriHeroFairy() {
+private fun PoriHeroFairy(isSpeaking: Boolean) {
     val motion = rememberInfiniteTransition(label = "hero_fairy_3d")
     val floatY by motion.animateFloat(
         -5f, 5f,
@@ -181,10 +196,19 @@ private fun PoriHeroFairy() {
                 ModelNode(
                     modelInstance = instance,
                     scaleToUnits = 1.15f,
-                    rotation = Rotation(z = bodySway),
+                    rotation = Rotation(z = bodySway * if (isSpeaking) 2.2f else 1f),
                     autoAnimate = false
                 )
             }
+        }
+        if (isSpeaking) {
+            Text(
+                "◖ )))",
+                color = Color(0xFF8CFFF4),
+                fontSize = 18.sp,
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 26.dp)
+                    .graphicsLayer { alpha = glow; rotationZ = bodySway }
+            )
         }
         Text(
             "✦",
@@ -212,7 +236,7 @@ private fun PoriHeroFairy() {
 }
 
 @Composable
-fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onVoiceRateChange: (Float) -> Unit, accessToken: String, accountEmail: String) {
+fun PoriApp(isSpeaking: Boolean, onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onVoiceRateChange: (Float) -> Unit, accessToken: String, accountEmail: String) {
     val context = LocalContext.current
     val voicePrefs = remember { context.getSharedPreferences("pori_voice_settings", android.content.Context.MODE_PRIVATE) }
     var darkMode by remember { mutableStateOf(true) }
@@ -305,7 +329,7 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onVo
                     FilterChip(selected = selectedPanel == "settings", onClick = { selectedPanel = "settings" }, label = { Text("⚙ Settings", fontSize = 10.sp) })
                 }
                 Spacer(Modifier.height(8.dp))
-                PoriHeroFairy()
+                PoriHeroFairy(isSpeaking)
                 Spacer(Modifier.height(8.dp))
                 if (selectedPanel == "skills") {
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = surface)) {
