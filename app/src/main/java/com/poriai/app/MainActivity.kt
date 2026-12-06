@@ -4,6 +4,7 @@ import android.content.Intent
 import android.media.MediaPlayer
 import java.io.File
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -22,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.model.setMorphWeights
 import io.github.sceneview.math.Rotation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -189,7 +192,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PoriHeroFairy(isSpeaking: Boolean) {
+private fun PoriHeroFairy(
+    isSpeaking: Boolean,
+    speechText: String,
+    audioPositionMs: Int,
+    audioDurationMs: Int
+) {
     val motion = rememberInfiniteTransition(label = "hero_fairy_3d")
     val floatY by motion.animateFloat(
         -5f, 5f,
@@ -233,6 +241,14 @@ private fun PoriHeroFairy(isSpeaking: Boolean) {
                 "models/pori_fairy.glb"
             )
             fairy?.let { instance ->
+                val mouthWeights = remember(speechText, audioPositionMs, audioDurationMs, isSpeaking) {
+                    if (isSpeaking) poriVisemeWeights(speechText, audioPositionMs, audioDurationMs)
+                    else FloatArray(34)
+                }
+                LaunchedEffect(instance, mouthWeights) {
+                    // SceneView 4.18's extension defaults offset incorrectly; pass 0 explicitly.
+                    instance.setMorphWeights(mouthWeights, 0)
+                }
                 ModelNode(
                     modelInstance = instance,
                     scaleToUnits = 1.15f,
@@ -289,6 +305,11 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
     val scope = rememberCoroutineScope()
     var cloudSpeaking by remember { mutableStateOf(false) }
     var audioPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var cloudSpeechText by remember { mutableStateOf("") }
+    var lipSyncPositionMs by remember { mutableStateOf(0) }
+    var lipSyncDurationMs by remember { mutableStateOf(1) }
+    var fallbackLipSync by remember { mutableStateOf(false) }
+    var fallbackStartedAt by remember { mutableStateOf(0L) }
     DisposableEffect(Unit) {
         onDispose {
             audioPlayer?.runCatching { stop() }
@@ -317,6 +338,10 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                 audioPlayer?.release()
                 audioPlayer = null
                 cloudSpeaking = true
+                cloudSpeechText = text
+                lipSyncPositionMs = 0
+                lipSyncDurationMs = 1
+                fallbackLipSync = false
                 val audio = PoriTtsClient.synthesize(
                     accessToken = accessToken,
                     text = text,
@@ -331,6 +356,8 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                 val playbackFile = tempFile!!
                 player.setOnPreparedListener { media ->
                     media.start()
+                    lipSyncPositionMs = 0
+                    lipSyncDurationMs = media.duration.coerceAtLeast(1)
                     cloudSpeaking = true
                 }
                 player.setOnCompletionListener { media ->
@@ -338,12 +365,19 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                     playbackFile.delete()
                     if (audioPlayer === media) audioPlayer = null
                     cloudSpeaking = false
+                    cloudSpeechText = ""
+                    lipSyncPositionMs = 0
                 }
                 player.setOnErrorListener { media, _, _ ->
                     media.release()
                     playbackFile.delete()
                     if (audioPlayer === media) audioPlayer = null
                     cloudSpeaking = false
+                    fallbackLipSync = true
+                    fallbackStartedAt = SystemClock.elapsedRealtime()
+                    cloudSpeechText = text
+                    lipSyncPositionMs = 0
+                    lipSyncDurationMs = (text.length * 105).coerceIn(900, 18000)
                     onSpeak(text)
                     true
                 }
@@ -351,8 +385,32 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
             } catch (_: Exception) {
                 tempFile?.delete()
                 cloudSpeaking = false
+                fallbackLipSync = true
+                fallbackStartedAt = SystemClock.elapsedRealtime()
+                cloudSpeechText = text
+                lipSyncPositionMs = 0
+                lipSyncDurationMs = (text.length * 105).coerceIn(900, 18000)
                 onSpeak(text)
             }
+        }
+    }
+    LaunchedEffect(cloudSpeaking, audioPlayer, isSpeaking, fallbackLipSync) {
+        while (cloudSpeaking || (fallbackLipSync && isSpeaking)) {
+            if (cloudSpeaking) {
+                audioPlayer?.let { player ->
+                    lipSyncPositionMs = runCatching { player.currentPosition }.getOrDefault(0)
+                    lipSyncDurationMs = runCatching { player.duration }.getOrDefault(1).coerceAtLeast(1)
+                }
+            } else {
+                lipSyncPositionMs = (SystemClock.elapsedRealtime() - fallbackStartedAt)
+                    .toInt().coerceIn(0, lipSyncDurationMs)
+            }
+            delay(35)
+        }
+        if (fallbackLipSync && !isSpeaking) {
+            fallbackLipSync = false
+            cloudSpeechText = ""
+            lipSyncPositionMs = 0
         }
     }
     val messages = remember(accountEmail) {
@@ -414,7 +472,12 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                     FilterChip(selected = selectedPanel == "settings", onClick = { selectedPanel = "settings" }, label = { Text("⚙ Settings", fontSize = 10.sp) })
                 }
                 Spacer(Modifier.height(8.dp))
-                PoriHeroFairy(isSpeaking || cloudSpeaking)
+                PoriHeroFairy(
+                    isSpeaking = isSpeaking || cloudSpeaking,
+                    speechText = cloudSpeechText,
+                    audioPositionMs = lipSyncPositionMs,
+                    audioDurationMs = lipSyncDurationMs
+                )
                 Spacer(Modifier.height(8.dp))
                 if (selectedPanel == "skills") {
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = surface)) {
