@@ -253,7 +253,7 @@ private fun PoriHeroFairy(
                     modelInstance = instance,
                     scaleToUnits = 1.15f,
                     rotation = Rotation(z = bodySway * if (isSpeaking) 2.2f else 1f),
-                    autoAnimate = true
+                    autoAnimate = false
                 )
             }
         }
