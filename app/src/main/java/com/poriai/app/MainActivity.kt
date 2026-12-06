@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
     private var ttsReady: Boolean = false
     private var voicePitch: Float = 1.25f
     private var voiceRate: Float = 1.0f
+    private var selectedTtsVoiceName: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -125,6 +126,7 @@ class MainActivity : ComponentActivity() {
                 isSpeaking = speechState.value,
                 installedVoices = installedVoices.value,
                 onVoiceChange = { name ->
+                    selectedTtsVoiceName = name
                     tts?.voices?.firstOrNull { it.name == name }?.let { tts?.voice = it }
                 },
                 onSpeak = { speak(it) },
@@ -143,6 +145,9 @@ class MainActivity : ComponentActivity() {
         if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
             languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
             engine.setLanguage(Locale.getDefault())
+        }
+        selectedTtsVoiceName?.let { name ->
+            engine.voices?.firstOrNull { it.name == name }?.let { engine.voice = it }
         }
         engine.setPitch(voicePitch)
         engine.setSpeechRate(voiceRate)
@@ -305,6 +310,11 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
     LaunchedEffect(Unit) {
         onVoicePitchChange(voicePrefs.getFloat("voice_pitch", 1.20f))
         onVoiceRateChange(voicePrefs.getFloat("voice_rate", 1.0f))
+    }
+    LaunchedEffect(installedVoices, selectedTtsVoice) {
+        if (selectedTtsVoice.isNotBlank() && selectedTtsVoice in installedVoices) {
+            onVoiceChange(selectedTtsVoice)
+        }
     }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
