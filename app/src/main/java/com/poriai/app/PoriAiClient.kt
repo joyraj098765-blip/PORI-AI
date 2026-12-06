@@ -8,13 +8,15 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object PoriAiClient {
-    suspend fun sendMessage(accessToken: String, history: List<Pair<String, String>>): String =
+    suspend fun sendMessage(accessToken: String, history: List<Pair<String, String>>, memory: String = ""): String =
         withContext(Dispatchers.IO) {
             val messages = JSONArray()
             history.takeLast(20).forEach { (role, content) ->
                 messages.put(JSONObject().put("role", role).put("content", content))
             }
-            val body = JSONObject().put("messages", messages)
+            val body = JSONObject()
+                .put("messages", messages)
+                .put("memory", memory.take(4000))
             val connection = (URL(BuildConfig.SUPABASE_URL + "/functions/v1/pori-chat").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 20000
