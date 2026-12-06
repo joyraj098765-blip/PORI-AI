@@ -18,6 +18,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -137,6 +138,19 @@ internal fun PoriAppUpdateCard() {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.0.0"
     }
     val updateAvailable = release?.let { PoriUpdateService.isNewer(it.version, currentVersion) } == true
+
+    LaunchedEffect(Unit) {
+        checking = true
+        try {
+            release = withContext(Dispatchers.IO) { PoriUpdateService.checkLatest() }
+            message = if (PoriUpdateService.isNewer(release!!.version, currentVersion)) "নতুন আপডেট পাওয়া গেছে" else "এখন কোনো নতুন আপডেট নেই"
+        } catch (e: Exception) {
+            error = true
+            message = e.message ?: "আপডেট যাচাই করা যায়নি"
+        } finally {
+            checking = false
+        }
+    }
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF202044))) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
