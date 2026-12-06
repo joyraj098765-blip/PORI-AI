@@ -95,6 +95,7 @@ object SupabaseAuth {
             readTimeout = 15000
             doOutput = true
             setRequestProperty("apikey", PUBLISHABLE_KEY)
+            setRequestProperty("Authorization", "Bearer $PUBLISHABLE_KEY")
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json")
         }
