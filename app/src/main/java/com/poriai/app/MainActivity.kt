@@ -273,17 +273,18 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
             audioPlayer = null
         }
     }
-    var voiceType by remember { mutableStateOf(voicePrefs.getString("voice_type", "female") ?: "female") }
-    var voiceAge by remember { mutableStateOf(voicePrefs.getString("voice_age", "young") ?: "young") }
-    var selectedTtsVoice by remember { mutableStateOf(voicePrefs.getString("tts_voice", "") ?: "") }
-    var voiceMenuExpanded by remember { mutableStateOf(false) }
-    val ageProfiles = listOf(
-        Triple("child", "শিশু", 1.48f to 1.10f),
-        Triple("teen", "কিশোর", 1.34f to 1.05f),
-        Triple("young", "তরুণ", 1.20f to 1.00f),
-        Triple("adult", "প্রাপ্তবয়স্ক", 1.08f to 0.96f),
-        Triple("senior", "বয়স্ক", 0.98f to 0.90f)
-    )
+    // Fixed voice profile requested: young female.
+    val voiceType = "female"
+    val voiceAge = "young"
+    val youngFemalePitch = 1.20f
+    val youngFemaleRate = 1.0f
+    LaunchedEffect(Unit) {
+        voicePrefs.edit().putString("voice_type", voiceType).putString("voice_age", voiceAge)
+            .putFloat("voice_pitch", youngFemalePitch).putFloat("voice_rate", youngFemaleRate)
+            .remove("tts_voice").apply()
+        onVoicePitchChange(youngFemalePitch)
+        onVoiceRateChange(youngFemaleRate)
+    }
     fun speakReply(text: String) {
         if (text.isBlank()) return
         scope.launch {
@@ -331,16 +332,6 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
             }
         }
     }
-    fun applyVoiceProfile(age: String, gender: String) {
-        val profile = ageProfiles.firstOrNull { it.first == age } ?: ageProfiles[2]
-        val pitch = if (gender == "female") profile.third.first else profile.third.first * 0.72f
-        val rate = profile.third.second
-        voiceAge = profile.first
-        voicePrefs.edit().putString("voice_type", gender).putString("voice_age", age)
-            .putFloat("voice_pitch", pitch).putFloat("voice_rate", rate).apply()
-        onVoicePitchChange(pitch)
-        onVoiceRateChange(rate)
-    }
     val messages = remember(accountEmail) {
         mutableStateListOf<ChatMessage>().apply {
             ChatHistoryStore.load(context, accountEmail).forEach { (text, fromUser) ->
@@ -365,15 +356,6 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
             }
         } catch (_: Exception) {
             // Keep the encrypted device copy available if the network is temporarily unavailable.
-        }
-    }
-    LaunchedEffect(Unit) {
-        onVoicePitchChange(voicePrefs.getFloat("voice_pitch", 1.20f))
-        onVoiceRateChange(voicePrefs.getFloat("voice_rate", 1.0f))
-    }
-    LaunchedEffect(installedVoices, selectedTtsVoice) {
-        if (selectedTtsVoice.isNotBlank() && selectedTtsVoice in installedVoices) {
-            onVoiceChange(selectedTtsVoice)
         }
     }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -424,16 +406,8 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = surface)) {
                         Column(Modifier.padding(12.dp)) {
                             Text("পরীর কণ্ঠ ও চরিত্র", color = Color(0xFF75FFF0), fontWeight = FontWeight.Bold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilterChip(selected = voiceType == "female", onClick = { voiceType = "female"; applyVoiceProfile(voiceAge, "female") }, label = { Text("নারী কণ্ঠ") })
-                                FilterChip(selected = voiceType == "male", onClick = { voiceType = "male"; applyVoiceProfile(voiceAge, "male") }, label = { Text("পুরুষ কণ্ঠ") })
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                ageProfiles.forEach { profile ->
-                                    FilterChip(selected = voiceAge == profile.first, onClick = { applyVoiceProfile(profile.first, voiceType) }, label = { Text(profile.second, fontSize = 9.sp) })
-                                }
-                            }
-                            Text("নির্বাচিত কণ্ঠ শুনে দেখার জন্য নিচের সেটিংসে যান।", color = muted, fontSize = 10.sp)
+                            Text("নির্বাচিত কণ্ঠ: তরুণ নারী", color = Color(0xFF75FFF0), fontSize = 12.sp)
+                            Text("পরীর কণ্ঠ সবসময় তরুণ নারীর প্রোফাইলে থাকবে।", color = muted, fontSize = 10.sp)
                         }
                     }
                 }
@@ -484,54 +458,11 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                                 Switch(checked = darkMode, onCheckedChange = { darkMode = it })
                             }
                             Spacer(Modifier.height(8.dp))
-                            Text("ফোনের ইনস্টল করা কণ্ঠ", color = fg, fontWeight = FontWeight.SemiBold)
-                            if (installedVoices.isNotEmpty()) {
-                                Box {
-                                    OutlinedButton(onClick = { voiceMenuExpanded = true }) {
-                                        Text(selectedTtsVoice.ifBlank { "কণ্ঠ বেছে নাও" })
-                                    }
-                                    DropdownMenu(
-                                        expanded = voiceMenuExpanded,
-                                        onDismissRequest = { voiceMenuExpanded = false }
-                                    ) {
-                                        installedVoices.forEach { voiceName ->
-                                            DropdownMenuItem(
-                                                text = { Text(voiceName) },
-                                                onClick = {
-                                                    selectedTtsVoice = voiceName
-                                                    voicePrefs.edit().putString("tts_voice", voiceName).apply()
-                                                    onVoiceChange(voiceName)
-                                                    voiceMenuExpanded = false
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
-                                Text("এই ফোনে আলাদা বাংলা/ইংরেজি TTS voice তালিকা পাওয়া যায়নি। ফোনের Text-to-Speech সেটিংসে voice ইনস্টল করলে এখানে দেখাবে।", color = muted, fontSize = 11.sp)
-                            }
                             Text("Neural TTS কণ্ঠ", color = fg, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                if (voiceType == "female") "বাংলা: Nabanita (নারী) • English: Jenny (নারী)"
-                                else "বাংলা: Pradeep (পুরুষ) • English: Guy (পুরুষ)",
-                                color = Color(0xFF75FFF0), fontSize = 11.sp
-                            )
-                            Text("PORI Neural TTS চালু থাকলে নির্বাচিত নারী/পুরুষ কণ্ঠে বাংলা ও ইংরেজি শোনাবে। নেটওয়ার্ক বা TTS সার্ভিস না থাকলে ফোনের voice-এ fallback হবে।",
+                            Text("বাংলা: Nabanita (তরুণ নারী) • English: Jenny (তরুণ নারী)",
+                                color = Color(0xFF75FFF0), fontSize = 12.sp)
+                            Text("PORI-এর জন্য শুধু তরুণ নারীর কণ্ঠ নির্ধারণ করা হয়েছে। Neural TTS সংযোগ না থাকলে ফোনের নিজস্ব TTS-এ fallback হবে; fallback কণ্ঠ ডিভাইসের ওপর নির্ভর করে।",
                                 color = muted, fontSize = 11.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = voiceType == "female", onClick = { voiceType = "female"; applyVoiceProfile(voiceAge, "female") }, label = { Text("নারী কণ্ঠ") })
-                                FilterChip(selected = voiceType == "male", onClick = { voiceType = "male"; applyVoiceProfile(voiceAge, "male") }, label = { Text("পুরুষ কণ্ঠ") })
-                            }
-                            Text("কণ্ঠের বয়সের ধরন", color = fg, fontWeight = FontWeight.Medium, fontSize = 12.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                ageProfiles.forEach { profile ->
-                                    FilterChip(
-                                        selected = voiceAge == profile.first,
-                                        onClick = { applyVoiceProfile(profile.first, voiceType) },
-                                        label = { Text(profile.second, fontSize = 10.sp) }
-                                    )
-                                }
-                            }
                             OutlinedButton(onClick = { speakReply("হ্যালো! আমি পরী AI। তোমার কী কাজে সাহায্য করতে পারি?") }) {
                                 Text("নির্বাচিত কণ্ঠ শুনে দেখো")
                             }
