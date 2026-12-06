@@ -70,3 +70,20 @@ internal fun poriVisemeWeights(text: String, positionMs: Int, durationMs: Int): 
     weights[11] = open * (0.72f + 0.28f * (1f - blend))
     return weights
 }
+
+
+/**
+ * Uses Android TTS onRangeStart character offsets to select the mouth pose for the
+ * currently spoken text segment. This is timing supplied by the TTS engine, not a
+ * duration-based guess. If the engine does not emit range callbacks, the caller
+ * falls back to the audio-clock approximation.
+ */
+internal fun poriVisemeWeightsForRange(text: String, start: Int, end: Int): FloatArray {
+    if (text.isEmpty()) return FloatArray(34)
+    val safeStart = start.coerceIn(0, text.length)
+    val safeEnd = end.coerceIn(safeStart, text.length)
+    val segment = text.substring(safeStart, safeEnd).ifBlank {
+        text.getOrNull(safeStart)?.toString().orEmpty()
+    }
+    return if (segment.isBlank()) FloatArray(34) else poriVisemeWeights(segment, 0, 1)
+}
