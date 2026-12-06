@@ -223,7 +223,7 @@ private fun PoriHeroFairy(isSpeaking: Boolean) {
                 .background(Color(0xFF075A68).copy(alpha = 0.24f), CircleShape)
         )
         // The character is a real rigged GLB rendered by Google Filament through SceneView.
-        // It is fetched from the model author's stable asset URL and cached by SceneView.
+        // It is bundled in app assets and loaded locally, so rendering does not depend on a third-party URL.
         SceneView(
             modifier = Modifier.fillMaxSize().graphicsLayer { translationY = floatY * 3.5f },
             cameraManipulator = null
