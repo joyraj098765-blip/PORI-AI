@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,12 +36,17 @@ private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
+    private var ttsReady: Boolean = false
     private var voicePitch: Float = 1.25f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) tts?.language = Locale("bn", "BD")
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                tts?.setLanguage(Locale("bn", "BD"))
+                tts?.setPitch(voicePitch)
+            }
         }
         setContent {
             PoriRoot(
@@ -51,8 +57,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun speak(text: String) {
-        tts?.setPitch(voicePitch)
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pori_reply")
+        val engine = tts ?: return
+        if (!ttsReady || text.isBlank()) return
+        val containsBangla = text.any { it.code in 0x0980..0x09FF }
+        val requestedLocale = if (containsBangla) Locale("bn", "BD") else Locale.US
+        val languageResult = engine.setLanguage(requestedLocale)
+        if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
+            languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+            engine.setLanguage(Locale.getDefault())
+        }
+        engine.setPitch(voicePitch)
+        engine.setSpeechRate(1.0f)
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pori_reply_${System.currentTimeMillis()}")
     }
 
     override fun onDestroy() {
@@ -156,6 +172,22 @@ fun PoriApp(onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, acce
                                 Text(if (message.fromUser) "তুমি" else "🧚‍♀️ পরী", color = if (message.fromUser) Color.White else accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(4.dp))
                                 Text(message.text, color = if (message.fromUser) Color.White else fg)
+                                if (!message.fromUser) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { onSpeak(message.text) },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.VolumeUp,
+                                                contentDescription = "Replay voice",
+                                                tint = accent
+                                            )
+                                        }
+                                        Text("আবার শুনুন", color = muted, fontSize = 11.sp)
+                                    }
+                                }
                             }
                         }
                     }
