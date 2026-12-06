@@ -1,6 +1,8 @@
 package com.poriai.app
 
 import android.content.Intent
+import android.media.MediaPlayer
+import java.io.File
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -47,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private data class ChatMessage(val text: String, val fromUser: Boolean)
 
@@ -260,6 +264,15 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
     var memorySavedNotice by remember { mutableStateOf(false) }
     var memorySaveError by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    var cloudSpeaking by remember { mutableStateOf(false) }
+    var audioPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            audioPlayer?.runCatching { stop() }
+            audioPlayer?.release()
+            audioPlayer = null
+        }
+    }
     var voiceType by remember { mutableStateOf(voicePrefs.getString("voice_type", "female") ?: "female") }
     var voiceAge by remember { mutableStateOf(voicePrefs.getString("voice_age", "young") ?: "young") }
     var selectedTtsVoice by remember { mutableStateOf(voicePrefs.getString("tts_voice", "") ?: "") }
@@ -271,6 +284,53 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
         Triple("adult", "প্রাপ্তবয়স্ক", 1.08f to 0.96f),
         Triple("senior", "বয়স্ক", 0.98f to 0.90f)
     )
+    fun speakReply(text: String) {
+        if (text.isBlank()) return
+        scope.launch {
+            var tempFile: File? = null
+            try {
+                audioPlayer?.runCatching { stop() }
+                audioPlayer?.release()
+                audioPlayer = null
+                cloudSpeaking = true
+                val audio = PoriTtsClient.synthesize(
+                    accessToken = accessToken,
+                    text = text,
+                    gender = voiceType,
+                    age = voiceAge
+                )
+                tempFile = File(context.cacheDir, "pori-tts-${System.currentTimeMillis()}.mp3")
+                withContext(Dispatchers.IO) { tempFile!!.writeBytes(audio) }
+                val player = MediaPlayer()
+                audioPlayer = player
+                player.setDataSource(tempFile!!.absolutePath)
+                val playbackFile = tempFile!!
+                player.setOnPreparedListener { media ->
+                    media.start()
+                    cloudSpeaking = true
+                }
+                player.setOnCompletionListener { media ->
+                    media.release()
+                    playbackFile.delete()
+                    if (audioPlayer === media) audioPlayer = null
+                    cloudSpeaking = false
+                }
+                player.setOnErrorListener { media, _, _ ->
+                    media.release()
+                    playbackFile.delete()
+                    if (audioPlayer === media) audioPlayer = null
+                    cloudSpeaking = false
+                    onSpeak(text)
+                    true
+                }
+                player.prepareAsync()
+            } catch (_: Exception) {
+                tempFile?.delete()
+                cloudSpeaking = false
+                onSpeak(text)
+            }
+        }
+    }
     fun applyVoiceProfile(age: String, gender: String) {
         val profile = ageProfiles.firstOrNull { it.first == age } ?: ageProfiles[2]
         val pitch = if (gender == "female") profile.third.first else profile.third.first * 0.72f
@@ -349,7 +409,7 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                     FilterChip(selected = selectedPanel == "settings", onClick = { selectedPanel = "settings" }, label = { Text("⚙ Settings", fontSize = 10.sp) })
                 }
                 Spacer(Modifier.height(8.dp))
-                PoriHeroFairy(isSpeaking)
+                PoriHeroFairy(isSpeaking || cloudSpeaking)
                 Spacer(Modifier.height(8.dp))
                 if (selectedPanel == "skills") {
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = surface)) {
@@ -450,8 +510,14 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                             } else {
                                 Text("এই ফোনে আলাদা বাংলা/ইংরেজি TTS voice তালিকা পাওয়া যায়নি। ফোনের Text-to-Speech সেটিংসে voice ইনস্টল করলে এখানে দেখাবে।", color = muted, fontSize = 11.sp)
                             }
-                            Text("কণ্ঠের ধরন", color = fg, fontWeight = FontWeight.SemiBold)
-                            Text("নিচের নারী/পুরুষ ও বয়স প্রোফাইল Pitch ও বলার গতি বদলায়। প্রকৃত কণ্ঠের পরিচয় বদলাতে উপরের ফোনে ইনস্টল করা voice বেছে নাও; নাম ও গুণমান ফোনের TTS ইঞ্জিনের ওপর নির্ভর করে।", color = muted, fontSize = 11.sp)
+                            Text("Neural TTS কণ্ঠ", color = fg, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (voiceType == "female") "বাংলা: Nabanita (নারী) • English: Jenny (নারী)"
+                                else "বাংলা: Pradeep (পুরুষ) • English: Guy (পুরুষ)",
+                                color = Color(0xFF75FFF0), fontSize = 11.sp
+                            )
+                            Text("PORI Neural TTS চালু থাকলে নির্বাচিত নারী/পুরুষ কণ্ঠে বাংলা ও ইংরেজি শোনাবে। নেটওয়ার্ক বা TTS সার্ভিস না থাকলে ফোনের voice-এ fallback হবে।",
+                                color = muted, fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(selected = voiceType == "female", onClick = { voiceType = "female"; applyVoiceProfile(voiceAge, "female") }, label = { Text("নারী কণ্ঠ") })
                                 FilterChip(selected = voiceType == "male", onClick = { voiceType = "male"; applyVoiceProfile(voiceAge, "male") }, label = { Text("পুরুষ কণ্ঠ") })
@@ -466,10 +532,10 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                                     )
                                 }
                             }
-                            OutlinedButton(onClick = { onSpeak("হ্যালো! আমি পরী AI। তোমার কী কাজে সাহায্য করতে পারি?") }) {
+                            OutlinedButton(onClick = { speakReply("হ্যালো! আমি পরী AI। তোমার কী কাজে সাহায্য করতে পারি?") }) {
                                 Text("নির্বাচিত কণ্ঠ শুনে দেখো")
                             }
-                            Text("বয়স অনুযায়ী Pitch ও বলার গতি বদলায়। প্রকৃত শিশুসুলভ/বয়স্ক কণ্ঠ এবং আলাদা নারী-পুরুষ কণ্ঠ পেতে ফোনে সেই Neural TTS voice ইনস্টল থাকতে হবে; শুধু Pitch বদলে বাস্তব বয়স তৈরি হয় না।", color = muted, fontSize = 11.sp)
+                            Text("শিশু/কিশোর/তরুণ/প্রাপ্তবয়স্ক/বয়স্ক প্রোফাইল Neural voice-এর pitch ও গতি সামঞ্জস্য করে; এগুলো আলাদা প্রশিক্ষিত বয়সের কণ্ঠ নয়।", color = muted, fontSize = 11.sp)
                         }
                     }
                 }
@@ -485,7 +551,7 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                                     Spacer(Modifier.height(4.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(
-                                            onClick = { onSpeak(message.text) },
+                                            onClick = { speakReply(message.text) },
                                             modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(
@@ -555,7 +621,7 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                                             val reply = PoriAiClient.sendMessage(accessToken, history, personalMemory)
                                         messages.add(ChatMessage(reply, false))
                                         saveChatHistory()
-                                        onSpeak(reply)
+                                        speakReply(reply)
                                         } catch (error: Exception) {
                                             val reply = "AI-তে সংযোগ করা যায়নি: ${error.message ?: "আবার চেষ্টা করো।"}"
                                             messages.add(ChatMessage(reply, false))
