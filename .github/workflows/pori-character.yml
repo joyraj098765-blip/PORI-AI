@@ -1,0 +1,48 @@
+name: Build PORI realistic fairy base character
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feature/gmail-otp-auth"]
+    paths:
+      - ".github/workflows/pori-character.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  character:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Generate realistic female character with facial blend shapes
+        run: |
+          npx --yes ara3d@latest export \
+            --preset "The Female Executive" \
+            --detail medium \
+            --animations idle,walk,emotes \
+            --formats glb,zip \
+            --out build/pori-character
+
+      - name: Verify generated files
+        run: |
+          find build/pori-character -maxdepth 2 -type f -printf '%p %s bytes\\n'
+          test -n "$(find build/pori-character -type f -name '*.glb' -print -quit)"
+
+      - name: Upload character model and licence bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: PORI-realistic-female-character
+          path: |
+            build/pori-character/**/*.glb
+            build/pori-character/**/*.zip
+          if-no-files-found: error
+          retention-days: 14
