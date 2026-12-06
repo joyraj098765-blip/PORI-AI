@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun PoriRoot(
     isSpeaking: Boolean,
+    installedVoices: List<String>,
+    onVoiceChange: (String) -> Unit,
     onSpeak: (String) -> Unit,
     onVoicePitchChange: (Float) -> Unit,
     onVoiceRateChange: (Float) -> Unit
@@ -53,6 +55,8 @@ fun PoriRoot(
         when {
             accessToken != null -> PoriApp(
                 isSpeaking = isSpeaking,
+                installedVoices = installedVoices,
+                onVoiceChange = onVoiceChange,
                 onSpeak = onSpeak,
                 onVoicePitchChange = onVoicePitchChange,
                 onVoiceRateChange = onVoiceRateChange,
