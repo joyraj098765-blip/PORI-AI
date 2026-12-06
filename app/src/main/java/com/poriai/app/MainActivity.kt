@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val speechState = mutableStateOf(false)
+        val speechRange = mutableStateOf(0 to 0)
         val installedVoices = mutableStateOf(emptyList<String>())
         tts = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
@@ -121,12 +122,21 @@ class MainActivity : ComponentActivity() {
                     override fun onStart(utteranceId: String?) {
                         runOnUiThread { speechState.value = true }
                     }
+                    override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                        runOnUiThread { speechRange.value = start.coerceAtLeast(0) to end.coerceAtLeast(start) }
+                    }
                     override fun onDone(utteranceId: String?) {
-                        runOnUiThread { speechState.value = false }
+                        runOnUiThread {
+                            speechState.value = false
+                            speechRange.value = 0 to 0
+                        }
                     }
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) {
-                        runOnUiThread { speechState.value = false }
+                        runOnUiThread {
+                            speechState.value = false
+                            speechRange.value = 0 to 0
+                        }
                     }
                 })
             }
@@ -134,6 +144,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             PoriRoot(
                 isSpeaking = speechState.value,
+                speechRange = speechRange.value,
                 installedVoices = installedVoices.value,
                 onVoiceChange = { name ->
                     selectedTtsVoiceName = name
@@ -196,7 +207,9 @@ private fun PoriHeroFairy(
     isSpeaking: Boolean,
     speechText: String,
     audioPositionMs: Int,
-    audioDurationMs: Int
+    audioDurationMs: Int,
+    speechCharStart: Int,
+    speechCharEnd: Int
 ) {
     val motion = rememberInfiniteTransition(label = "hero_fairy_3d")
     val floatY by motion.animateFloat(
@@ -242,8 +255,11 @@ private fun PoriHeroFairy(
             )
             fairy?.let { instance ->
                 val mouthWeights = remember(speechText, audioPositionMs, audioDurationMs, isSpeaking) {
-                    if (isSpeaking) poriVisemeWeights(speechText, audioPositionMs, audioDurationMs)
-                    else FloatArray(34)
+                    if (isSpeaking && speechCharEnd > speechCharStart) {
+                        poriVisemeWeightsForRange(speechText, speechCharStart, speechCharEnd)
+                    } else if (isSpeaking) {
+                        poriVisemeWeights(speechText, audioPositionMs, audioDurationMs)
+                    } else FloatArray(34)
                 }
                 LaunchedEffect(instance, mouthWeights) {
                     // SceneView 4.18's extension defaults offset incorrectly; pass 0 explicitly.
@@ -292,7 +308,7 @@ private fun PoriHeroFairy(
 }
 
 @Composable
-fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (String) -> Unit, onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onVoiceRateChange: (Float) -> Unit, accessToken: String, accountEmail: String) {
+fun PoriApp(isSpeaking: Boolean, speechRange: Pair<Int, Int>, installedVoices: List<String>, onVoiceChange: (String) -> Unit, onSpeak: (String) -> Unit, onVoicePitchChange: (Float) -> Unit, onVoiceRateChange: (Float) -> Unit, accessToken: String, accountEmail: String) {
     val context = LocalContext.current
     val voicePrefs = remember { context.getSharedPreferences("pori_voice_settings", android.content.Context.MODE_PRIVATE) }
     var darkMode by remember { mutableStateOf(true) }
@@ -476,7 +492,9 @@ fun PoriApp(isSpeaking: Boolean, installedVoices: List<String>, onVoiceChange: (
                     isSpeaking = isSpeaking || cloudSpeaking,
                     speechText = cloudSpeechText,
                     audioPositionMs = lipSyncPositionMs,
-                    audioDurationMs = lipSyncDurationMs
+                    audioDurationMs = lipSyncDurationMs,
+                    speechCharStart = if (fallbackLipSync) speechRange.first else 0,
+                    speechCharEnd = if (fallbackLipSync) speechRange.second else 0
                 )
                 Spacer(Modifier.height(8.dp))
                 if (selectedPanel == "skills") {
