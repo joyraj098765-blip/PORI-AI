@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.math.Rotation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -145,6 +146,11 @@ private fun PoriHeroFairy() {
         infiniteRepeatable(tween(1300), RepeatMode.Reverse),
         label = "hero_glow"
     )
+    val bodySway by motion.animateFloat(
+        -4f, 4f,
+        infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "hero_body_sway"
+    )
     val orbit by motion.animateFloat(
         0f, 360f,
         infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart),
@@ -175,6 +181,7 @@ private fun PoriHeroFairy() {
                 ModelNode(
                     modelInstance = instance,
                     scaleToUnits = 1.15f,
+                    rotation = Rotation(z = bodySway),
                     autoAnimate = false
                 )
             }
