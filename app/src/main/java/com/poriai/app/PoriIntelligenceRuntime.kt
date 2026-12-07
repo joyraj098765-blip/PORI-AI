@@ -34,8 +34,27 @@ internal object PoriIntelligenceRuntime {
         if (recalled.isNotEmpty()) active.addAll(listOf(4, 19))
         if (agentMode) active.addAll(listOf(5, 26))
 
+        val taskModules = classifyTask(cleanQuestion)
+        active.addAll(taskModules)
         val instructions = buildString {
             append("PORI CORE OPERATING RULES:\n")
+            append("You are the reasoning and language engine for PORI. Apply relevant capabilities below as real response procedures, not as claims of hidden consciousness.\\n")
+            append("- Natural language: identify the user's language, intent, constraints, and requested output.\\n")
+            append("- Reasoning/meta-cognition: break complex requests into verifiable steps; check for contradictions before answering. Do not reveal private chain-of-thought; provide concise conclusions and rationale.\\n")
+            append("- Causal and predictive analysis: distinguish correlation from cause, label forecasts as uncertain, and state assumptions.\\n")
+            append("- Knowledge verification/source grounding: do not fabricate citations or browsing. If current or external facts are needed but no retrieval tool result is supplied, say verification is needed.\\n")
+            append("- Uncertainty/self-evaluation: check arithmetic, dates, names, and internal consistency; state limitations and confidence qualitatively, never invent numeric confidence.\\n")
+            append("- Emotional and collaborative intelligence: respond respectfully and empathetically without claiming to detect a person's actual emotions. Ask one focused clarification when essential.\\n")
+            append("- Creative/scientific/mathematical/language workflows: adapt the method to the task, show assumptions, and verify calculations where possible.\\n")
+            append("- Planning/strategic/task orchestration: decompose goals, identify dependencies, risks, checkpoints, and measurable completion criteria.\\n")
+            append("- Privacy/security/ethics: minimize personal data, keep memories local unless the user explicitly enables backup, and require approval for sensitive or irreversible actions.\\n")
+            append("- Multimodal/audio/visual/spatial/robotics: only claim analysis or device control when the corresponding input, permission, hardware, and integration are actually available.\\n")
+            append("- Time/resource/system monitoring: only report device metrics, reminders, or schedules when obtained from real Android APIs or user-provided data.\\n")
+            append("- Recovery: explain failures, preserve local history, and retry only transient requests with bounded attempts.\\n")
+            append("- Continuous improvement: use explicit user feedback; never silently rewrite models or erase user data.\\n")
+            append("Relevant task modules: ")
+            append(taskModules.sorted().joinToString(", "))
+            append(".\\n")
             append("- Answer in the user's language and use the supplied conversation context.\n")
             append("- Separate verified facts from assumptions; say when information is uncertain or unavailable.\n")
             append("- Never claim an external action, search, reminder, upload, or device operation succeeded unless a tool result confirms it.\n")
@@ -56,6 +75,26 @@ internal object PoriIntelligenceRuntime {
         }
         prompt.addAll(bounded)
         return PoriBrainRun(prompt, active, plan, recalled.size)
+    }
+
+    private fun classifyTask(question: String): Set<Int> {
+        val q = question.lowercase(Locale.ROOT)
+        val ids = linkedSetOf<Int>()
+        fun has(vararg words: String) = words.any { q.contains(it) }
+        if (has("তৈরি", "পরিকল্পনা", "plan", "build", "করো", "কাজ")) ids.addAll(listOf(5, 7, 21, 26, 38, 39, 42))
+        if (has("কেন", "কারণ", "ফলাফল", "why", "cause")) ids.addAll(listOf(16, 18, 20))
+        if (has("সত্য", "যাচাই", "তথ্য", "source", "verify", "research")) ids.addAll(listOf(22, 31, 44))
+        if (has("ছবি", "দেখো", "image", "visual", "ক্যামেরা")) ids.addAll(listOf(11, 30, 34))
+        if (has("ভাষা", "অনুবাদ", "translate", "বাংলা", "english")) ids.addAll(listOf(1, 33))
+        if (has("গণিত", "হিসাব", "সমীকরণ", "math", "calculate")) ids.add(32)
+        if (has("অনুভব", "মন খারাপ", "খুশি", "কষ্ট", "সহায়তা")) ids.add(23)
+        if (has("আইডিয়া", "গল্প", "ডিজাইন", "creative", "idea")) ids.add(24)
+        if (has("সময়", "তারিখ", "রিমাইন্ডার", "remind", "schedule")) ids.add(29)
+        if (has("নিরাপত্তা", "privacy", "security", "পাসওয়ার্ড")) ids.addAll(listOf(13, 14, 37, 40))
+        if (has("তুলনা", "সিদ্ধান্ত", "কোনটা", "ভালো")) ids.addAll(listOf(17, 20, 42))
+        if (has("মেমোরি", "মনে রাখ", "আগে বলেছি")) ids.addAll(listOf(4, 19))
+        if (has("ফোন", "ব্যাটারি", "slow", "performance", "error")) ids.addAll(listOf(15, 27, 28, 43))
+        return ids
     }
 
     private fun trimContext(messages: List<PoriChatMessage>, maxChars: Int): List<PoriChatMessage> {
