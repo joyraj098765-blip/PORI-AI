@@ -203,25 +203,44 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
 
     MaterialTheme(colorScheme = if (darkMode) darkColorScheme() else lightColorScheme()) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
-            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    PoriFairyAvatar(state = avatarState, mouthOpen = mouthOpen, size = 124.dp)
-                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("PORI AI", color = fg, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                        Text("তোমার ব্যক্তিগত AI সহকারী", color = muted, fontSize = 12.sp)
-                        Text(
-                            when (avatarState) {
-                                PoriAvatarState.LISTENING -> "শুনছি…"
-                                PoriAvatarState.THINKING -> "ভাবছি…"
-                                PoriAvatarState.SPEAKING -> "কথা বলছি…"
-                                PoriAvatarState.IDLE -> "সবসময় তোমার পাশে ✨"
-                            }, color = accent, fontSize = 11.sp
-                        )
+                        Text("PORI AI", color = Color(0xFFE8FFFF), fontSize = 23.sp, fontWeight = FontWeight.Black)
+                        Text("HOLOGRAPHIC INTELLIGENCE", color = Color(0xFF70DDE0), fontSize = 9.sp, letterSpacing = 2.sp)
                     }
+                    Text("● ONLINE", color = Color(0xFF70F5D0), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     IconButton(onClick = { showSettings = !showSettings }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = fg)
+                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color(0xFF8AF7F0))
                     }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(228.dp).padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.width(94.dp).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PoriNavTile("◉", "MEMORY", Color(0xFF55E8F0))
+                        PoriNavTile("▣", "SKILLS", Color(0xFF69F5B1))
+                        PoriNavTile("◇", "CHARACTER", Color(0xFFFF739C))
+                        PoriNavTile("⚙", "SETTING", Color(0xFF8FCBFF), onClick = { showSettings = !showSettings })
+                    }
+                    PoriHologramVisual(
+                        state = avatarState,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("• VISUAL HUB  READY", color = Color(0xFF70DDE0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("◉ GESTURE  •  VOICE", color = Color(0xFF8AA9B9), fontSize = 9.sp)
                 }
 
                 if (showSettings) {
