@@ -118,21 +118,61 @@ internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Mod
                 val p = Offset(cx + cos(angle).toFloat() * r, cy + sin(angle).toFloat() * r)
                 drawCircle(cyan.copy(alpha = 0.35f + (i % 4) * 0.12f), radius = (1.1f + (i % 3) * 0.5f).dp.toPx(), center = p)
             }
-            // Abstract living hologram silhouette, built from luminous flowing contours.
-            val silhouette = Path().apply {
-                moveTo(cx - unit * 0.22f, cy + unit * 0.19f)
-                cubicTo(cx - unit * 0.31f, cy + unit * 0.02f, cx - unit * 0.16f, cy - unit * 0.12f, cx - unit * 0.10f, cy - unit * 0.22f)
-                cubicTo(cx - unit * 0.03f, cy - unit * 0.36f, cx + unit * 0.12f, cy - unit * 0.31f, cx + unit * 0.19f, cy - unit * 0.18f)
-                cubicTo(cx + unit * 0.32f, cy - unit * 0.02f, cx + unit * 0.29f, cy + unit * 0.12f, cx + unit * 0.20f, cy + unit * 0.21f)
-                cubicTo(cx + unit * 0.08f, cy + unit * 0.29f, cx - unit * 0.10f, cy + unit * 0.29f, cx - unit * 0.22f, cy + unit * 0.19f)
+            // Human-shaped particle hologram: sampled head, shoulders, torso, arms and legs.
+            val particleColor = Color(0xFFBFFFFF)
+            fun particle(x: Float, y: Float, seed: Int, scale: Float = 1f) {
+                val shimmer = 0.35f + 0.45f * (0.5f + 0.5f * sin(seed * 12.73f + spin / 24f))
+                drawCircle(
+                    color = cyan.copy(alpha = shimmer),
+                    radius = (0.65f + (seed % 4) * 0.38f).dp.toPx() * scale,
+                    center = Offset(x, y)
+                )
             }
-            drawPath(silhouette, cyan.copy(alpha = 0.15f), style = Stroke(width = unit * 0.12f, cap = StrokeCap.Round))
-            drawPath(silhouette, Color(0xFFBFFFFF).copy(alpha = 0.75f), style = Stroke(width = unit * 0.018f, cap = StrokeCap.Round))
-            for (layer in 0..8) {
-                val y = cy - unit * 0.22f + layer * unit * 0.052f
-                val width = unit * (0.17f + 0.055f * sin(layer * 0.55f + spin / 40f))
-                drawLine(cyan.copy(alpha = 0.15f + 0.055f * (layer % 3)), Offset(cx - width, y), Offset(cx + width, y), strokeWidth = 0.7.dp.toPx())
+            // Head cloud.
+            for (i in 0 until 150) {
+                val angle = i * 2.39996f
+                val radius = unit * (0.018f + (i % 17) / 17f * 0.073f)
+                particle(cx + cos(angle).toFloat() * radius, cy - unit * 0.255f + sin(angle).toFloat() * radius, i)
             }
+            // Shoulder/torso/hip cloud sampled as nested ellipses.
+            for (i in 0 until 330) {
+                val t = i / 330f
+                val y = cy - unit * 0.145f + t * unit * 0.47f
+                val halfWidth = when {
+                    t < 0.18f -> unit * (0.105f + t * 0.62f)
+                    t < 0.67f -> unit * (0.205f - (t - 0.18f) * 0.09f)
+                    else -> unit * (0.16f - (t - 0.67f) * 0.20f)
+                }.coerceAtLeast(unit * 0.07f)
+                val phase = i * 2.39996f + spin / 90f
+                val x = cx + cos(phase).toFloat() * halfWidth * (0.35f + (i % 7) / 9f)
+                val yy = y + sin(phase).toFloat() * unit * 0.012f
+                particle(x, yy, i + 170)
+            }
+            // Arms and legs as tapered particle streams.
+            for (i in 0 until 130) {
+                val t = i / 130f
+                val spread = unit * (0.13f + t * 0.12f)
+                val armY = cy - unit * 0.12f + t * unit * 0.30f
+                val legY = cy + unit * 0.24f + t * unit * 0.20f
+                val jitter = sin(i * 4.1f + spin / 50f) * unit * 0.012f
+                particle(cx - spread + jitter, armY, i + 510, 0.9f)
+                particle(cx + spread - jitter, armY, i + 650, 0.9f)
+                val legSpread = unit * (0.045f + t * 0.085f)
+                particle(cx - legSpread + jitter, legY, i + 790, 1.05f)
+                particle(cx + legSpread - jitter, legY, i + 930, 1.05f)
+            }
+            // Fine luminous contour around the particle body.
+            val outline = Path().apply {
+                moveTo(cx - unit * 0.22f, cy + unit * 0.20f)
+                cubicTo(cx - unit * 0.32f, cy + unit * 0.02f, cx - unit * 0.20f, cy - unit * 0.12f, cx - unit * 0.11f, cy - unit * 0.19f)
+                cubicTo(cx - unit * 0.07f, cy - unit * 0.34f, cx + unit * 0.09f, cy - unit * 0.34f, cx + unit * 0.12f, cy - unit * 0.19f)
+                cubicTo(cx + unit * 0.20f, cy - unit * 0.12f, cx + unit * 0.32f, cy + unit * 0.02f, cx + unit * 0.22f, cy + unit * 0.20f)
+                moveTo(cx, cy + unit * 0.19f)
+                lineTo(cx - unit * 0.075f, cy + unit * 0.43f)
+                moveTo(cx, cy + unit * 0.19f)
+                lineTo(cx + unit * 0.075f, cy + unit * 0.43f)
+            }
+            drawPath(outline, particleColor.copy(alpha = 0.42f), style = Stroke(width = 0.8.dp.toPx()))
             drawCircle(Color.White.copy(alpha = 0.85f), radius = 2.dp.toPx(), center = Offset(cx + unit * 0.07f, cy - unit * 0.07f))
         }
         Text(status, color = cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
