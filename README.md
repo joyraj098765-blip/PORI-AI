@@ -1,35 +1,58 @@
 # PORI AI 🧚‍♀️
 
-Your Personal Universal AI Assistant.
+A Bengali-first Android AI assistant, built with Jetpack Compose.
 
-PORI AI is an Android-first, modular AI assistant project. The goal is to start with free and open-source tools wherever practical, then add capabilities through future updates.
+## Current implementation
 
-## Current starter version: 0.1.0
-
-Included:
 - Bengali-first chat interface
-- Online / Offline mode selector (visual selection only)
-- Android speech-to-text intent for voice input
-- Android Text-to-Speech reply playback
-- Dark theme toggle
-- GitHub Actions workflow for building a debug APK
+- Android speech-to-text input and Bengali Text-to-Speech replies
+- Gemini API integration
+- OpenAI-compatible Chat Completions API integration (custom base URL and model ID)
+- API key encrypted locally with Android Keystore (AES-GCM)
+- Bounded network retry for transient failures (up to 3 attempts)
+- Dark / light theme toggle
+- GitHub Actions debug APK build
 
-Not yet included:
-- Real online AI provider/API integration
-- Local/offline language model runtime
-- Image, video, audio generation tools
-- Phone automation or plugin execution
-- Persistent chat history
+## Configure an AI provider
 
-The current replies are demonstration messages, not responses from an AI model.
+1. Open PORI AI and tap the settings gear.
+2. Select **Gemini** or **OpenAI-compatible**.
+3. Enter your own API key and model ID.
+4. Check the Base URL, then tap **Save Settings**.
+
+Gemini defaults to `https://generativelanguage.googleapis.com/v1beta` and `gemini-2.5-flash`.
+OpenAI-compatible defaults to `https://api.openai.com/v1` and `gpt-4o-mini`; change the model to one enabled for your account.
+
+The app stores the API key encrypted using an AES key held by Android Keystore. The key is not committed to source control or printed to app logs. Chat messages are sent to the provider selected in settings so it can generate replies. Do not submit passwords or other sensitive information.
+
+API usage may incur charges or be subject to provider quotas. PORI does not supply API credits or keys.
+
+## Current limitations
+
+This is the first real-AI integration milestone, not a complete agentic assistant yet.
+
+Not implemented yet:
+- Tool planning and Android action execution
+- Instagram / WhatsApp automation
+- Camera vision and OCR
+- Termux / coding agent integration
+- Persistent chat history and user-controlled memory
+- 3D animated Fairy avatar
+- Remote PC control, Smart Home, SOS, and advanced security features
+- Offline local language model
+
+The retry loop currently retries transient network/server errors only. It does not repeat device actions or bypass provider errors such as invalid keys or unsupported models. Future tool execution must use an allowlist, explicit user approval for sensitive actions, bounded retries, and an audit trail.
 
 ## Build
 
-Open this project in Android Studio or use the GitHub Actions workflow. The workflow uses JDK 17 and Gradle 8.9 to build `app:assembleDebug`.
+Open the project in Android Studio or use the GitHub Actions workflow. The workflow uses JDK 17 and Gradle 8.9 to build `app:assembleDebug`.
 
 ## Security
 
-Never commit API keys, passwords, signing keys, or private tokens. Future providers should use a secure backend or user-managed secrets rather than embedding shared secrets in the APK.
+- Never commit API keys, passwords, signing keys, or private tokens.
+- Keep Google Play Protect enabled.
+- Request Android permissions only when the related feature is used.
+- Sensitive actions must require clear user confirmation.
 
 ## License
 
