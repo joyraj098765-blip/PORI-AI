@@ -123,7 +123,16 @@ internal fun PoriGesturePanel(onGesture: (String) -> Unit) {
                             lifecycleOwner = lifecycleOwner,
                             executor = executor,
                             recognizer = recognizer,
-                            onStatus = { status = it }
+                            onStatus = { status = it },
+                            onDetected = { detected = it },
+                            onGesture = { name ->
+                                val now = SystemClock.elapsedRealtime()
+                                if (name != lastGesture.get() && now - lastActionAt.get() > 900L) {
+                                    lastGesture.set(name)
+                                    lastActionAt.set(now)
+                                    latestOnGesture(name)
+                                }
+                            }
                         )
                         previewView
                     },
@@ -165,7 +174,9 @@ private fun bindGestureCamera(
     lifecycleOwner: androidx.lifecycle.LifecycleOwner,
     executor: java.util.concurrent.ExecutorService,
     recognizer: GestureRecognizer?,
-    onStatus: (String) -> Unit
+    onStatus: (String) -> Unit,
+    onDetected: (String) -> Unit,
+    onGesture: (String) -> Unit
 ) {
     val providerFuture = ProcessCameraProvider.getInstance(context)
     providerFuture.addListener({
@@ -183,17 +194,11 @@ private fun bindGestureCamera(
                     val mpImage = BitmapImageBuilder(bitmap).build()
                     val top = recognizer?.recognize(mpImage)?.gestures()?.firstOrNull()?.firstOrNull()
                     if (top == null) {
-                        lastGesture.set("")
-                        detected = "হাত দেখা যাচ্ছে না"
+                        onDetected("হাত দেখা যাচ্ছে না")
                     } else {
                         val name = top.categoryName()
-                        val now = SystemClock.elapsedRealtime()
-                        if (name != lastGesture.get() && now - lastActionAt.get() > 900L) {
-                            lastGesture.set(name)
-                            lastActionAt.set(now)
-                            latestOnGesture(name)
-                        }
-                        detected = name + " • " + (top.score() * 100).toInt() + "%"
+                        onDetected(name + " • " + (top.score() * 100).toInt() + "%")
+                        onGesture(name)
                     }
                     mpImage.close()
                     bitmap.recycle()
