@@ -1,0 +1,71 @@
+package com.poriai.app
+
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+
+@Composable
+internal fun PoriVisionPanel(onSceneQuestion: (String) -> Unit) {
+    val context = LocalContext.current
+    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var status by remember { mutableStateOf("ছবি বেছে OCR চালাও অথবা AI-কে দৃশ্য বিশ্লেষণ করতে বলো।") }
+    var extractedText by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri))
+            else @Suppress("DEPRECATION") MediaStore.Images.Media.getBitmap(context.contentResolver, uri)
+        }.onSuccess { image ->
+            bitmap = image.copy(Bitmap.Config.ARGB_8888, false)
+            extractedText = ""
+            status = "ছবি প্রস্তুত। OCR বা দৃশ্য বিশ্লেষণ নির্বাচন করো।"
+        }.onFailure { status = "ছবি খোলা যায়নি: ${it.message}" }
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("PORI VISION • OCR + SCENE", color = androidx.compose.ui.graphics.Color(0xFF78F3EC), fontSize = 13.sp)
+        Text(status, fontSize = 11.sp)
+        Button(onClick = { picker.launch("image/*") }, enabled = !busy) { Text("ফোন থেকে ছবি নির্বাচন") }
+        bitmap?.let { image ->
+            Image(image.asImageBitmap(), contentDescription = "নির্বাচিত ছবি", modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = !busy, onClick = {
+                    busy = true
+                    status = "ছবি থেকে লেখা পড়ছি…"
+                    TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                        .process(InputImage.fromBitmap(image, 0))
+                        .addOnSuccessListener { result ->
+                            extractedText = result.text
+                            status = if (result.text.isBlank()) "কোনো লেখা পাওয়া যায়নি।" else "OCR সম্পন্ন — ${result.textBlocks.size}টি text block পাওয়া গেছে।"
+                            busy = false
+                        }
+                        .addOnFailureListener { status = "OCR ব্যর্থ: ${it.message}"; busy = false }
+                }) { Text("OCR চালাও") }
+                Button(enabled = !busy, onClick = {
+                    onSceneQuestion("এই ছবিটি বিশ্লেষণ করো। দৃশ্যের বস্তু, পরিবেশ, দৃশ্যমান লেখা, সম্ভাব্য কার্যকর তথ্য এবং অনিশ্চয়তা বাংলায় বর্ণনা করো।")
+                }) { Text("AI দৃশ্য বিশ্লেষণ") }
+            }
+            if (extractedText.isNotBlank()) {
+                Text("পড়া লেখা:", fontSize = 12.sp)
+                Text(extractedText, fontSize = 12.sp)
+            }
+            Text("দ্রষ্টব্য: OCR এই ডিভাইসে হয়। AI দৃশ্য বিশ্লেষণের জন্য ছবির কনটেন্ট AI provider-এ পাঠানোর আগে নিশ্চিত হওয়া প্রয়োজন।", fontSize = 10.sp)
+        }
+    }
+}
