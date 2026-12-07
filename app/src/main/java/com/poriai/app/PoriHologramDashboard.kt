@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.sin
-import android.content.Context
 import android.graphics.BitmapFactory
 import java.io.File
 import kotlinx.coroutines.Dispatchers
