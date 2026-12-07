@@ -102,6 +102,12 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var liveVoiceStatus by remember { mutableStateOf("লাইভ ভয়েস বন্ধ") }
     var liveVoiceActive by remember { mutableStateOf(false) }
     fun startLiveVoiceService() {
+        if (!PoriNetworkGate.isOnline(context)) {
+            liveVoiceActive = false
+            liveVoiceStatus = "ইন্টারনেট নেই — নিরাপত্তার জন্য মাইক্রোফোন বন্ধ"
+            avatarState = PoriAvatarState.IDLE
+            return
+        }
         val key = settingsStore.load().apiKey
         if (key.isBlank()) {
             liveVoiceStatus = "আগে Settings-এ Gemini API Key সেভ করো"
@@ -641,6 +647,11 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = {
+                        if (!PoriNetworkGate.isOnline(context)) {
+                            avatarState = PoriAvatarState.IDLE
+                            messages.add(ChatMessage("ইন্টারনেট সংযোগ নেই। PORI অফলাইনে কোনো কথা শুনবে না।", false))
+                            return@IconButton
+                        }
                         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
