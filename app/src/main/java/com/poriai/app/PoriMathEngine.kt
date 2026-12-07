@@ -65,7 +65,7 @@ internal object PoriMathEngine {
                         value / divisor
                     }
                     take('%') -> {
-                        val divisor = power()
+                        val divisor = unary()
                         require(divisor != 0.0) { "Division by zero" }
                         value % divisor
                     }
@@ -88,7 +88,7 @@ internal object PoriMathEngine {
             return when {
                 take('+') -> unary()
                 take('-') -> -unary()
-                else -> primary()
+                else -> power()
             }
         }
 
