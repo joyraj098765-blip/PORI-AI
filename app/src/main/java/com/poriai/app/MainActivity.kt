@@ -217,8 +217,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         if (question == "সব স্মৃতি মুছে ফেলো") {
             memoryStore.clear()
             messages.add(ChatMessage(question, true))
-            messages.add(ChatMessage("এই ফোনে সংরক্ষিত সব স্মৃতি মুছে দিয়েছি।", false))
-            input = ""
+            messages.add(ChatMessage("এই ফোনে সংরক্ষিত সব স্মৃতি মুছে দিয়েছি।", false))            input = ""
             return
         }
         messages.add(ChatMessage(question, true))
@@ -315,6 +314,9 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         TextButton(onClick = { activePanel = "AWARENESS"; showSettings = false }) {
                             Text("AWARENESS", color = Color(0xFF8AA9B9), fontSize = 9.sp)
                         }
+                        TextButton(onClick = { activePanel = "BRAIN"; showSettings = false }) {
+                            Text("BRAIN", color = Color(0xFF65E6FF), fontSize = 9.sp)
+                        }
                         TextButton(onClick = { activePanel = "HISTORY"; showSettings = false }) {
                             Text("HISTORY", color = Color(0xFF8AA9B9), fontSize = 9.sp)
                         }
@@ -329,6 +331,12 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 TextButton(onClick = { activePanel = "CHAT" }) { Text("CLOSE", color = Color(0xFF80F4EF), fontSize = 10.sp) }
                             }
                             when (activePanel) {
+                                "BRAIN" -> PoriBrainPanel(
+                                    state = avatarState,
+                                    isOnline = PoriNetworkGate.isOnline(context),
+                                    memoryCount = memoryStore.all().size,
+                                    agentMode = agentMode
+                                )
                                 "MEMORY" -> {
                                     memoryRevision
                                     val savedMemories = memoryStore.all()
@@ -437,8 +445,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 420.dp)
-                                .verticalScroll(rememberScrollState())
-                                .padding(14.dp),
+                                .verticalScroll(rememberScrollState())                                .padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
                             Text("AI সেটিংস", color = fg, fontWeight = FontWeight.Bold)
