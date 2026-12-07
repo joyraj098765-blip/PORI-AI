@@ -1,6 +1,5 @@
 package com.poriai.app
 
-import android.content.Context
 import android.opengl.GLSurfaceView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -22,16 +21,14 @@ internal fun PoriFairyAvatar(
     size: Dp = 124.dp
 ) {
     val context = LocalContext.current
-    val surface = remember(context) {
+    val renderer = remember(context) { PoriFairy3DRenderer() }
+    val surface = remember(context, renderer) {
         GLSurfaceView(context).apply {
             setEGLContextClientVersion(2)
-            val fairyRenderer = PoriFairy3DRenderer()
-            setRenderer(fairyRenderer)
+            setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
-            renderer = fairyRenderer
         }
     }
-    val renderer = remember(surface) { surface.renderer }
     renderer.setState(state)
     renderer.setMouthOpen(mouthOpen)
     DisposableEffect(surface) {
@@ -40,7 +37,7 @@ internal fun PoriFairyAvatar(
     }
     AndroidView(
         factory = { surface },
-        modifier = modifier,
+        modifier = modifier.size(size),
         update = {
             renderer.setState(state)
             renderer.setMouthOpen(mouthOpen)
