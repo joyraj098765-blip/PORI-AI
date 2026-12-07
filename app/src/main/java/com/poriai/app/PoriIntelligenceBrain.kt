@@ -58,7 +58,7 @@ private object PoriBrainRegistry {
         BrainModule(36, "Robotics Intelligence", "Robot hardware control integration", BrainReadiness.PLANNED),
         BrainModule(37, "Cybersecurity Intelligence", "Threat analysis and security scanning", BrainReadiness.PLANNED),
         BrainModule(38, "Autonomous Workflow", "Permissioned automation with audit", BrainReadiness.PLANNED),
-        BrainModule(39, "Long-Term Goal Management", "Persistent goal tracking", BrainReadiness.PLANNED),
+        BrainModule(39, "Long-Term Goal Management", "Local goal creation, completion and AI context", BrainReadiness.PARTIAL),
         BrainModule(40, "Ethical Decision Intelligence", "Structured policy and harm review", BrainReadiness.PLANNED),
         BrainModule(41, "Explainable Intelligence", "Human-readable explanation of outputs", BrainReadiness.PLANNED),
         BrainModule(42, "Decision Intelligence", "Trade-off analysis across options", BrainReadiness.PLANNED),
