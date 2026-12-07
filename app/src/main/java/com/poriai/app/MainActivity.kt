@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -36,13 +37,39 @@ private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
+    private var mouthOpen by mutableFloatStateOf(0f)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) tts?.language = Locale("bn", "BD")
+            if (status == TextToSpeech.SUCCESS) {
+                tts?.language = Locale("bn", "BD")
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {
+                        runOnUiThread { mouthOpen = 0.22f }
+                    }
+                    override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                        val spokenChunk = tts?.let { engine ->
+                            runCatching {
+                                // TTS range callbacks provide character offsets for the active utterance.
+                                end - start
+                            }.getOrDefault(1)
+                        } ?: 1
+                        runOnUiThread {
+                            mouthOpen = (0.18f + spokenChunk * 0.055f).coerceIn(0.18f, 0.82f)
+                        }
+                    }
+                    override fun onDone(utteranceId: String?) {
+                        runOnUiThread { mouthOpen = 0f }
+                    }
+                    @Deprecated("Deprecated by Android")
+                    override fun onError(utteranceId: String?) {
+                        runOnUiThread { mouthOpen = 0f }
+                    }
+                })
+            }
         }
-        setContent { PoriApp(onSpeak = { speak(it) }) }
+        setContent { PoriApp(onSpeak = { speak(it) }, mouthOpen = mouthOpen) }
     }
 
     private fun speak(text: String) {
@@ -57,16 +84,30 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PoriApp(onSpeak: (String) -> Unit) {
+private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var darkMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
-    val messages = remember {
-        mutableStateListOf(ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false))
-    }
+    var avatarState by remember { mutableStateOf(PoriAvatarState.IDLE) }
     val context = LocalContext.current
     val settingsStore = remember { PoriSettingsStore(context) }
+    val chatStore = remember { PoriChatStore(context) }
+    val memoryStore = remember { PoriMemoryStore(context) }
+    var agentMode by remember { mutableStateOf(false) }
+    var voiceOutputEnabled by remember { mutableStateOf(true) }
+    val messages = remember {
+        mutableStateListOf<ChatMessage>().apply {
+            addAll(chatStore.load().map { ChatMessage(it.text, it.fromUser) })
+            if (isEmpty()) {
+                add(ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false))
+            }
+        }
+    }
+
+    LaunchedEffect(messages.size) {
+        chatStore.save(messages.map { StoredChatMessage(it.text, it.fromUser) })
+    }
     var provider by remember { mutableStateOf(PoriProvider.GEMINI) }
     var apiKey by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("gemini-2.5-flash") }
@@ -87,6 +128,7 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        avatarState = PoriAvatarState.IDLE
         if (!spoken.isNullOrBlank()) input = spoken
     }
 
@@ -105,18 +147,52 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
     fun sendMessage() {
         val question = input.trim()
         if (question.isEmpty() || isLoading) return
+        if (question.startsWith("মনে রাখো:")) {
+            val saved = memoryStore.remember(question.substringAfter(":").trim())
+            messages.add(ChatMessage(question, true))
+            messages.add(ChatMessage(if (saved) "ঠিক আছে, এই তথ্যটি এই ফোনে মনে রাখলাম।" else "তথ্যটি ফাঁকা অথবা আগে থেকেই মনে রাখা আছে।", false))
+            input = ""
+            return
+        }
+        if (question.startsWith("ভুলে যাও:")) {
+            val removed = memoryStore.forget(question.substringAfter(":").trim())
+            messages.add(ChatMessage(question, true))
+            messages.add(ChatMessage(if (removed) "তথ্যটি মুছে দিয়েছি।" else "এই তথ্যটি মেমোরিতে খুঁজে পেলাম না।", false))
+            input = ""
+            return
+        }
+        if (question == "সব স্মৃতি মুছে ফেলো") {
+            memoryStore.clear()
+            messages.add(ChatMessage(question, true))
+            messages.add(ChatMessage("এই ফোনে সংরক্ষিত সব স্মৃতি মুছে দিয়েছি।", false))
+            input = ""
+            return
+        }
         messages.add(ChatMessage(question, true))
         input = ""
         isLoading = true
+        avatarState = PoriAvatarState.THINKING
         scope.launch {
             try {
                 val history = messages.map {
                     PoriChatMessage(if (it.fromUser) "user" else "assistant", it.text)
+                }.toMutableList()
+                val memoryContext = memoryStore.asPromptContext()
+                if (memoryContext.isNotBlank()) history.add(0, PoriChatMessage("user", "প্রাসঙ্গিক সংরক্ষিত স্মৃতি:\\n$memoryContext"))
+                if (agentMode) {
+                    val plan = PoriAgentPlanner.plan(question)
+                    history.add(PoriChatMessage("user", "Agent planning mode: কোনো বাহ্যিক কাজ করবে না। বাংলায় পরিকল্পনা, ঝুঁকি ও প্রয়োজনীয় অনুমতি জানিয়ে ব্যবহারকারীর অনুমতির জন্য অপেক্ষা করো। ধাপ: ${plan.joinToString("; ")}"))
                 }
                 val reply = PoriAiClient.chat(history, settingsStore.load())
                 messages.add(ChatMessage(reply, false))
-                onSpeak(reply)
+                if (voiceOutputEnabled) {
+                    avatarState = PoriAvatarState.SPEAKING
+                    onSpeak(reply)
+                    kotlinx.coroutines.delay((reply.length * 42L).coerceIn(1200L, 9000L))
+                }
+                avatarState = PoriAvatarState.IDLE
             } catch (error: Exception) {
+                avatarState = PoriAvatarState.IDLE
                 val message = error.message ?: "AI সার্ভিসে সংযোগ করা যায়নি।"
                 messages.add(ChatMessage("দুঃখিত, $message", false))
             } finally {
@@ -129,14 +205,19 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(46.dp).background(Color(0xFF30215F), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) { Text("🧚‍♀️", fontSize = 25.sp) }
+                    PoriFairyAvatar(state = avatarState, mouthOpen = mouthOpen, size = 124.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("PORI AI", color = fg, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Text("তোমার ব্যক্তিগত AI সহকারী", color = muted, fontSize = 12.sp)
+                        Text(
+                            when (avatarState) {
+                                PoriAvatarState.LISTENING -> "শুনছি…"
+                                PoriAvatarState.THINKING -> "ভাবছি…"
+                                PoriAvatarState.SPEAKING -> "কথা বলছি…"
+                                PoriAvatarState.IDLE -> "সবসময় তোমার পাশে ✨"
+                            }, color = accent, fontSize = 11.sp
+                        )
                     }
                     IconButton(onClick = { showSettings = !showSettings }) {
                         Icon(Icons.Default.Settings, contentDescription = "Settings", tint = fg)
@@ -201,6 +282,8 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                                 color = muted,
                                 fontSize = 11.sp
                             )
+                            Text("স্মৃতি: ${memoryStore.all().size}টি — ‘মনে রাখো:’ লিখে সংরক্ষণ করুন", color = muted, fontSize = 11.sp)
+                            TextButton(onClick = { memoryStore.clear(); messages.add(ChatMessage("সব স্মৃতি মুছে ফেলা হয়েছে।", false)) }) { Text("সব স্মৃতি মুছুন") }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { saveSettings() }, enabled = settingsLoaded) {
                                     Text("Save Settings")
@@ -226,6 +309,8 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                             modifier = Modifier.weight(1f)
                         )
                         Text(if (darkMode) "Dark" else "Light", color = muted, fontSize = 11.sp)
+                        TextButton(onClick = { agentMode = !agentMode }) { Text(if (agentMode) "Agent: ON" else "Agent: OFF", color = accent, fontSize = 10.sp) }
+                        TextButton(onClick = { voiceOutputEnabled = !voiceOutputEnabled }) { Text(if (voiceOutputEnabled) "Voice: ON" else "Voice: OFF", color = accent, fontSize = 10.sp) }
                     }
                 }
 
@@ -275,8 +360,10 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                             putExtra(RecognizerIntent.EXTRA_PROMPT, "পরীকে বলো কী করতে হবে")
                         }
                         try {
+                            avatarState = PoriAvatarState.LISTENING
                             speechLauncher.launch(intent)
                         } catch (_: Exception) {
+                            avatarState = PoriAvatarState.IDLE
                             messages.add(ChatMessage("এই ফোনে Speech Recognition অ্যাপ পাওয়া যায়নি।", false))
                         }
                     }) {
@@ -300,7 +387,7 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "PORI AI • Bengali Voice Chat • AI API",
+                    "PORI AI • Bengali Voice Chat • Memory • Agent Plan",
                     color = muted,
                     fontSize = 10.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
