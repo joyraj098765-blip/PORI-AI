@@ -152,7 +152,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     }
     var provider by remember { mutableStateOf(PoriProvider.GEMINI) }
     var apiKey by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf("gemini-2.5-flash") }
+    var model by remember { mutableStateOf("gemini-3.5-flash-lite") }
     var baseUrl by remember { mutableStateOf("https://generativelanguage.googleapis.com/v1beta") }
     var settingsLoaded by remember { mutableStateOf(false) }
     var connectionTestStatus by remember { mutableStateOf("") }
@@ -457,7 +457,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     selected = provider == PoriProvider.GEMINI,
                                     onClick = {
                                         provider = PoriProvider.GEMINI
-                                        model = "gemini-2.5-flash"
+                                        model = "gemini-3.5-flash-lite"
                                         baseUrl = "https://generativelanguage.googleapis.com/v1beta"
                                     },
                                     label = { Text("Gemini") }
@@ -471,6 +471,29 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     },
                                     label = { Text("OpenAI-compatible") }
                                 )
+                            }
+                            if (provider == PoriProvider.GEMINI) {
+                                Text("Gemini model shortcut", color = muted, fontSize = 12.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(
+                                        selected = model == "gemini-3.5-flash-lite",
+                                        onClick = { model = "gemini-3.5-flash-lite"; connectionTestStatus = "" },
+                                        label = { Text("3.5 Flash-Lite") }
+                                    )
+                                    FilterChip(
+                                        selected = model == "gemini-3.1-flash-lite",
+                                        onClick = { model = "gemini-3.1-flash-lite"; connectionTestStatus = "" },
+                                        label = { Text("3.1 Flash-Lite") }
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(
+                                        selected = model == "gemini-2.5-flash-lite",
+                                        onClick = { model = "gemini-2.5-flash-lite"; connectionTestStatus = "" },
+                                        label = { Text("2.5 Flash-Lite (legacy)") }
+                                    )
+                                }
+                                Text("নতুন ব্যবহারের জন্য 3.5 Flash-Lite বেছে নাও। Flash-Lite মডেল Gemini Live অডিও সেশনের বিকল্প নয়।", color = muted, fontSize = 10.sp)
                             }
                             OutlinedTextField(
                                 value = apiKey,
