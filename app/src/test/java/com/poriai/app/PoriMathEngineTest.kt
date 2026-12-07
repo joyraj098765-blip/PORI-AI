@@ -12,6 +12,8 @@ class PoriMathEngineTest {
     @Test fun evaluatesParenthesesAndExponent() {
         assertEquals("হিসাবের ফলাফল: 20", PoriMathEngine.evaluate("(2 + 3) * 4"))
         assertEquals("হিসাবের ফলাফল: 512", PoriMathEngine.evaluate("2^3^2"))
+        assertEquals("হিসাবের ফলাফল: -4", PoriMathEngine.evaluate("-2^2"))
+        assertEquals("হিসাবের ফলাফল: 0.25", PoriMathEngine.evaluate("2^-2"))
     }
 
     @Test fun supportsBengaliDigitsAndDivision() {
