@@ -70,7 +70,7 @@ private object PoriBrainRegistry {
 
 @Composable
 internal fun PoriBrainPanel(state: PoriAvatarState, isOnline: Boolean, memoryCount: Int, activeModuleIds: Set<Int>, systemSnapshot: PoriSystemSnapshot) {
-    val activeIds = activeModuleIds + when (state) {
+    val activeIds = activeModuleIds + setOf(28, 43) + when (state) {
         PoriAvatarState.LISTENING -> setOf(1, 3, 35)
         PoriAvatarState.THINKING -> setOf(1, 2, 3, 5, 8)
         PoriAvatarState.SPEAKING -> setOf(33, 35)
