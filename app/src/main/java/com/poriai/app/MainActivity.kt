@@ -218,7 +218,8 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         if (question == "সব স্মৃতি মুছে ফেলো") {
             memoryStore.clear()
             messages.add(ChatMessage(question, true))
-            messages.add(ChatMessage("এই ফোনে সংরক্ষিত সব স্মৃতি মুছে দিয়েছি।", false))            input = ""
+            messages.add(ChatMessage("এই ফোনে সংরক্ষিত সব স্মৃতি মুছে দিয়েছি।", false))
+            input = ""
             return
         }
         messages.add(ChatMessage(question, true))
