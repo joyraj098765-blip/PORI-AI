@@ -1,5 +1,8 @@
 package com.poriai.app
 
+import android.graphics.Bitmap
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -45,6 +48,42 @@ object PoriAiClient {
             )
         }
 
+    suspend fun analyzeImage(bitmap: Bitmap, settings: PoriSettings): String = withContext(Dispatchers.IO) {
+        require(settings.apiKey.isNotBlank()) { "সেটিংসে API Key যোগ করো।" }
+        val scaled = if (bitmap.width > 1600 || bitmap.height > 1600) {
+            val ratio = minOf(1600f / bitmap.width, 1600f / bitmap.height)
+            Bitmap.createScaledBitmap(bitmap, (bitmap.width * ratio).toInt(), (bitmap.height * ratio).toInt(), true)
+        } else bitmap
+        val bytes = ByteArrayOutputStream().use { out ->
+            scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+            out.toByteArray()
+        }
+        val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        val prompt = "ছবিটি বিশ্লেষণ করো। দৃশ্যের বস্তু, পরিবেশ, দৃশ্যমান লেখা, সম্ভাব্য কার্যকর তথ্য এবং অনিশ্চয়তা বাংলায় বর্ণনা করো। যা নিশ্চিত নও তা অনুমান হিসেবে চিহ্নিত করো।"
+        val response = when (settings.provider) {
+            PoriProvider.GEMINI -> {
+                val parts = JSONArray()
+                    .put(JSONObject().put("text", prompt))
+                    .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", encoded)))
+                val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
+                request("${settings.baseUrl.trimEnd('/')}/models/${settings.model}:generateContent", body, "x-goog-api-key", settings.apiKey)
+            }
+            PoriProvider.OPENAI_COMPATIBLE -> {
+                val content = JSONArray()
+                    .put(JSONObject().put("type", "text").put("text", prompt))
+                    .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$encoded")))
+                val body = JSONObject().put("model", settings.model).put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+                request("${settings.baseUrl.trimEnd('/')}/chat/completions", body, "Authorization", "Bearer ${settings.apiKey}")
+            }
+        }
+        when (settings.provider) {
+            PoriProvider.GEMINI -> response.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.let { parts ->
+                (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text")?.takeIf(String::isNotBlank) }.joinToString("\\n")
+            }.orEmpty()
+            PoriProvider.OPENAI_COMPATIBLE -> response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+        }.ifBlank { throw IOException("ছবি বিশ্লেষণের উত্তর পাওয়া যায়নি।") }
+    }
+
     private fun callGemini(messages: List<PoriChatMessage>, settings: PoriSettings): String {
         val contents = JSONArray()
         messages.forEach { message ->
@@ -55,9 +94,8 @@ object PoriAiClient {
                     .put("parts", JSONArray().put(JSONObject().put("text", message.text)))
             )
         }
-        val body = JSONObject()
-            .put("contents", contents)
-            .put("generationConfig", JSONObject().put("temperature", 0.7))
+        // Avoid legacy sampling parameters so current Gemini 3.x models accept the request.
+        val body = JSONObject().put("contents", contents)
         val endpoint = "${settings.baseUrl.trimEnd('/')}/models/${settings.model}:generateContent"
         val response = request(endpoint, body, "x-goog-api-key", settings.apiKey)
         val candidates = response.optJSONArray("candidates")
@@ -106,7 +144,7 @@ object PoriAiClient {
             readTimeout = 45_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            if (!authHeader.isNullOrBlank() && !authValue.isNullOrBlank()) setRequestProperty(authHeader, authValue)
+            if (!authHeader.isNullOrBlank() && !authValue.isNullOrBlank()) setRequestProperty(authHeader, authValue.trim())
         }
         try {
             connection.outputStream.use { output ->
@@ -116,7 +154,15 @@ object PoriAiClient {
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
-                throw ApiResponseException(status, "API error ($status). Key, model ও provider settings যাচাই করো।")
+                val providerMessage = runCatching {
+                    JSONObject(responseText).optJSONObject("error")?.optString("message").orEmpty()
+                }.getOrDefault("")
+                val safeMessage = providerMessage.take(240)
+                throw ApiResponseException(
+                    status,
+                    if (safeMessage.isNotBlank()) "API error ($status): $safeMessage"
+                    else "API error ($status). Key, model ও provider settings যাচাই করো।"
+                )
             }
             return JSONObject(responseText)
         } finally {

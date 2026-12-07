@@ -11,6 +11,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -99,33 +101,41 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     val settingsStore = remember { PoriSettingsStore(context) }
     var liveVoiceStatus by remember { mutableStateOf("লাইভ ভয়েস বন্ধ") }
     var liveVoiceActive by remember { mutableStateOf(false) }
-    val liveVoiceController = remember {
-        PoriLiveVoiceController(
-            onStatus = {
-                liveVoiceStatus = it
-                avatarState = when {
-                    it.contains("শুনছি") -> PoriAvatarState.LISTENING
-                    it.contains("কথা বলছে") -> PoriAvatarState.SPEAKING
-                    it.contains("সংযোগ") -> PoriAvatarState.THINKING
-                    else -> PoriAvatarState.IDLE
-                }
-            },
-            onError = { liveVoiceStatus = it; liveVoiceActive = false }
-        )
-    }
-    val liveMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
+    fun startLiveVoiceService() {
+        val key = settingsStore.load().apiKey
+        if (key.isBlank()) {
+            liveVoiceStatus = "আগে Settings-এ Gemini API Key সেভ করো"
+            return
+        }
+        runCatching {
+            val serviceIntent = Intent(context, PoriLiveVoiceService::class.java)
+                .setAction(PoriLiveVoiceService.ACTION_START)
+                .putExtra(PoriLiveVoiceService.EXTRA_API_KEY, key)
+            ContextCompat.startForegroundService(context, serviceIntent)
             liveVoiceActive = true
-            liveVoiceController.start(settingsStore.load().apiKey)
-        } else {
-            liveVoiceStatus = "মাইক্রোফোনের অনুমতি দরকার"
+            liveVoiceStatus = "লাইভ ভয়েস চালু — অন্য অ্যাপেও চলবে"
+        }.onFailure {
+            liveVoiceActive = false
+            liveVoiceStatus = "লাইভ ভয়েস চালু করা যায়নি: ${it.message}"
         }
     }
-    DisposableEffect(liveVoiceController) {
-        onDispose { liveVoiceController.stop() }
+    fun stopLiveVoiceService() {
+        context.startService(Intent(context, PoriLiveVoiceService::class.java).setAction(PoriLiveVoiceService.ACTION_STOP))
+        liveVoiceActive = false
+        liveVoiceStatus = "লাইভ সেশন বন্ধ"
+        avatarState = PoriAvatarState.IDLE
+    }
+    val liveMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startLiveVoiceService()
+        else liveVoiceStatus = "মাইক্রোফোনের অনুমতি দরকার"
     }
     val chatStore = remember { PoriChatStore(context) }
     val memoryStore = remember { PoriMemoryStore(context) }
+    val notesStore = remember { PoriNotesStore(context) }
+    var noteDraft by remember { mutableStateOf("") }
+    var notesRevision by remember { mutableIntStateOf(0) }
+    var memoryDraft by remember { mutableStateOf("") }
+    var memoryRevision by remember { mutableIntStateOf(0) }
     var agentMode by remember { mutableStateOf(false) }
     var voiceOutputEnabled by remember { mutableStateOf(true) }
     val messages = remember {
@@ -142,9 +152,11 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     }
     var provider by remember { mutableStateOf(PoriProvider.GEMINI) }
     var apiKey by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf("gemini-2.5-flash") }
+    var model by remember { mutableStateOf("gemini-3.5-flash-lite") }
     var baseUrl by remember { mutableStateOf("https://generativelanguage.googleapis.com/v1beta") }
     var settingsLoaded by remember { mutableStateOf(false) }
+    var connectionTestStatus by remember { mutableStateOf("") }
+    var isTestingConnection by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -289,6 +301,18 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         TextButton(onClick = { activePanel = "VOICE"; showSettings = false }) {
                             Text("VOICE", color = Color(0xFF8AA9B9), fontSize = 9.sp)
                         }
+                        TextButton(onClick = { activePanel = "NOTES"; showSettings = false }) {
+                            Text("NOTES", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                        }
+                        TextButton(onClick = { activePanel = "AGENT"; showSettings = false }) {
+                            Text("AGENT", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                        }
+                        TextButton(onClick = { activePanel = "AWARENESS"; showSettings = false }) {
+                            Text("AWARENESS", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                        }
+                        TextButton(onClick = { activePanel = "HISTORY"; showSettings = false }) {
+                            Text("HISTORY", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                        }
                     }
                 }
 
@@ -301,17 +325,84 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                             }
                             when (activePanel) {
                                 "MEMORY" -> {
+                                    memoryRevision
                                     val savedMemories = memoryStore.all()
                                     Text("এই ডিভাইসে " + savedMemories.size + "টি স্মৃতি সংরক্ষিত", color = Color(0xFFDAE9F0), fontSize = 12.sp)
-                                    savedMemories.takeLast(4).forEach { Text("• " + it, color = Color(0xFFB6C8D2), fontSize = 11.sp) }
+                                    OutlinedTextField(value = memoryDraft, onValueChange = { memoryDraft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("যে তথ্য মনে রাখতে বলবে") }, singleLine = true)
+                                    Button(onClick = { if (memoryStore.remember(memoryDraft)) { memoryDraft = ""; memoryRevision++ } }, enabled = memoryDraft.isNotBlank()) { Text("স্মৃতি সংরক্ষণ") }
+                                    savedMemories.takeLast(8).reversed().forEach { memory ->
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("• " + memory, color = Color(0xFFB6C8D2), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                            TextButton(onClick = { memoryStore.forget(memory); memoryRevision++ }) { Text("মুছুন") }
+                                        }
+                                    }
                                     if (savedMemories.isEmpty()) Text("চ্যাটে ‘মনে রাখো: ...’ লিখে স্মৃতি যোগ করতে পারো।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
-                                    if (savedMemories.isNotEmpty()) TextButton(onClick = { memoryStore.clear() }) { Text("CLEAR MEMORY", color = Color(0xFFFF8EAA), fontSize = 10.sp) }
+                                    if (savedMemories.isNotEmpty()) TextButton(onClick = { memoryStore.clear(); memoryRevision++ }) { Text("সব স্মৃতি মুছুন", color = Color(0xFFFF8EAA), fontSize = 10.sp) }
                                 }
-                                "SKILLS" -> listOf("Bengali / multilingual AI chat", "Voice input & spoken replies", "On-device explicit memory", "Safe agent planning", "Gemini & OpenAI-compatible APIs").forEach { Text("• " + it, color = Color(0xFFB6C8D2), fontSize = 11.sp) }
+                                "SKILLS" -> {
+                                    listOf(
+                                        "AI Chat — Gemini / OpenAI-compatible API",
+                                        "Speech — Android speech recognition ও Bengali TTS",
+                                        "Live Voice — Gemini Live audio session",
+                                        "Memory — explicit local memory",
+                                        "Notes / History — on-device storage",
+                                        "Gesture — Camera + MediaPipe",
+                                        "OCR — on-device ML Kit text recognition",
+                                        "Android Skills — browser, dialer, SMS/email composer, Maps (confirmation required)"
+                                    ).forEach { Text("• " + it, color = Color(0xFFB6C8D2), fontSize = 11.sp) }
+                                    Divider(color = Color(0xFF29475A))
+                                    PoriAndroidSkillsPanel()
+                                }
                                 "CHARACTER" -> {
                                     Text("PORI • Holographic AI", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text("Current state: " + avatarState.name, color = Color(0xFFB6C8D2), fontSize = 11.sp)
-                                    Text("Voice output: " + if (voiceOutputEnabled) "ON" else "OFF", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Text("বর্তমান অবস্থা: " + avatarState.name, color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("বাংলা ভয়েস উত্তর", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                        Switch(checked = voiceOutputEnabled, onCheckedChange = { voiceOutputEnabled = it })
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Dark interface", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                        Switch(checked = darkMode, onCheckedChange = { darkMode = it })
+                                    }
+                                    Text("ব্যক্তিত্ব ও ভয়েসের উন্নত কাস্টমাইজেশন ভবিষ্যৎ সংস্করণে যোগ হবে।", color = Color(0xFFB6C8D2), fontSize = 10.sp)
+                                }
+                                "NOTES" -> {
+                                    notesRevision
+                                    Text("এই ডিভাইসে ব্যক্তিগত নোট", color = Color(0xFFDAE9F0), fontSize = 12.sp)
+                                    OutlinedTextField(value = noteDraft, onValueChange = { noteDraft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("নতুন নোট") }, minLines = 2)
+                                    Button(onClick = { if (notesStore.add(noteDraft)) { noteDraft = ""; notesRevision++ } }, enabled = noteDraft.isNotBlank()) { Text("নোট সংরক্ষণ") }
+                                    notesStore.all().takeLast(30).reversed().forEach { note ->
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(note, color = Color(0xFFB6C8D2), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                            TextButton(onClick = { notesStore.remove(note); notesRevision++ }) { Text("মুছুন") }
+                                        }
+                                    }
+                                    if (notesStore.all().isEmpty()) Text("এখনো কোনো নোট নেই।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                }
+                                "HISTORY" -> {
+                                    Text("সাম্প্রতিক কথোপকথন: ${messages.size}", color = Color(0xFFDAE9F0), fontSize = 12.sp)
+                                    Text("সর্বোচ্চ ৫০০টি মেসেজ এই ফোনে রাখা হয়।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Button(onClick = { messages.clear(); chatStore.clear(); messages.add(ChatMessage("চ্যাট ইতিহাস পরিষ্কার করা হয়েছে।", false)) }) { Text("চ্যাট ইতিহাস মুছুন") }
+                                }
+                                "AGENT" -> {
+                                    Text("নিরাপদ Agent Planner", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Agent এখন কাজকে ধাপে ভাগ করে, ঝুঁকি জানায় এবং অনুমতি চায়। বাহ্যিক অ্যাপ নিয়ন্ত্রণ বা নিজে থেকে মেসেজ পাঠানো এখনো চালু নয়।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Button(onClick = { agentMode = !agentMode }) { Text(if (agentMode) "Agent Mode বন্ধ" else "Agent Mode চালু") }
+                                }
+                                "AWARENESS" -> {
+                                    PoriVisionPanel { image ->
+                                        activePanel = "CHAT"
+                                        isLoading = true
+                                        scope.launch {
+                                            try {
+                                                val answer = PoriAiClient.analyzeImage(image, settingsStore.load())
+                                                messages.add(ChatMessage("ছবি বিশ্লেষণ: $answer", false))
+                                            } catch (error: Exception) {
+                                                messages.add(ChatMessage("ছবি বিশ্লেষণ করা যায়নি: ${error.message}", false))
+                                            } finally { isLoading = false }
+                                        }
+                                    }
+                                    TextButton(onClick = { activePanel = "GESTURE" }) { Text("Gesture Camera খুলুন") }
                                 }
                                 "GESTURE" -> PoriGesturePanel { gesture ->
                                     when (gesture) {
@@ -319,8 +410,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                         "Closed_Fist" -> { voiceOutputEnabled = false; liveVoiceStatus = "Gesture: Voice output OFF" }
                                         "Open_Palm" -> {
                                             if (liveVoiceActive) {
-                                                liveVoiceController.stop()
-                                                liveVoiceActive = false
+                                                stopLiveVoiceService()
                                                 liveVoiceStatus = "Gesture: Live voice stopped"
                                             }
                                         }
@@ -330,14 +420,13 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 "VOICE" -> {
                                     Text("GEMINI LIVE • BIDIRECTIONAL AUDIO", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text(liveVoiceStatus, color = Color(0xFF78F3EC), fontSize = 12.sp)
-                                    Text("একই সংযোগে অডিও পাঠানো ও শোনা হবে। এই স্ক্রিন খোলা থাকলেই মাইক্রোফোন সক্রিয় থাকবে।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Text("একবার চালু করলে PORI নিজে থেকেই শুনবে ও উত্তর দেবে। Voice panel বন্ধ করে অন্য অ্যাপেও যেতে পারবে; স্থায়ী notification দেখাবে।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
                                     if (liveVoiceActive) {
-                                        Button(onClick = { liveVoiceController.stop(); liveVoiceActive = false; liveVoiceStatus = "লাইভ সেশন বন্ধ" }) { Text("লাইভ ভয়েস বন্ধ করো") }
+                                        Button(onClick = { stopLiveVoiceService() }) { Text("লাইভ ভয়েস বন্ধ করো") }
                                     } else {
                                         Button(onClick = {
                                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                                liveVoiceActive = true
-                                                liveVoiceController.start(settingsStore.load().apiKey)
+                                                startLiveVoiceService()
                                             } else liveMicPermission.launch(Manifest.permission.RECORD_AUDIO)
                                         }) { Text("লাইভ ভয়েস শুরু করো") }
                                     }
@@ -353,17 +442,22 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         colors = CardDefaults.cardColors(containerColor = surface)
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 420.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
                             Text("AI সেটিংস", color = fg, fontWeight = FontWeight.Bold)
+                            Text("API Key সেভ করতে নিচের Save API Key চাপুন।", color = muted, fontSize = 11.sp)
                             Text("Provider", color = muted, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(
                                     selected = provider == PoriProvider.GEMINI,
                                     onClick = {
                                         provider = PoriProvider.GEMINI
-                                        model = "gemini-2.5-flash"
+                                        model = "gemini-3.5-flash-lite"
                                         baseUrl = "https://generativelanguage.googleapis.com/v1beta"
                                     },
                                     label = { Text("Gemini") }
@@ -378,14 +472,89 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     label = { Text("OpenAI-compatible") }
                                 )
                             }
+                            if (provider == PoriProvider.GEMINI) {
+                                Text("Gemini model shortcut", color = muted, fontSize = 12.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(
+                                        selected = model == "gemini-3.5-flash-lite",
+                                        onClick = { model = "gemini-3.5-flash-lite"; connectionTestStatus = "" },
+                                        label = { Text("3.5 Flash-Lite") }
+                                    )
+                                    FilterChip(
+                                        selected = model == "gemini-3.1-flash-lite",
+                                        onClick = { model = "gemini-3.1-flash-lite"; connectionTestStatus = "" },
+                                        label = { Text("3.1 Flash-Lite") }
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(
+                                        selected = model == "gemini-2.5-flash-lite",
+                                        onClick = { model = "gemini-2.5-flash-lite"; connectionTestStatus = "" },
+                                        label = { Text("2.5 Flash-Lite (legacy)") }
+                                    )
+                                }
+                                Text("নতুন ব্যবহারের জন্য 3.5 Flash-Lite বেছে নাও। Flash-Lite মডেল Gemini Live অডিও সেশনের বিকল্প নয়।", color = muted, fontSize = 10.sp)
+                            }
                             OutlinedTextField(
                                 value = apiKey,
-                                onValueChange = { apiKey = it },
+                                onValueChange = { apiKey = it; connectionTestStatus = "" },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("API Key") },
+                                placeholder = { Text(if (apiKey.isBlank()) "Gemini API Key এখানে Paste করো" else "Key সেট করা আছে — পরিবর্তন করতে নতুন Key লিখো") },
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation()
                             )
+                            Text(
+                                if (apiKey.isNotBlank()) "API Key: CONFIGURED • নিরাপদে সংরক্ষিত"
+                                else "API Key: NOT SET • Gemini Key প্রয়োজন",
+                                color = if (apiKey.isNotBlank()) Color(0xFF70F5D0) else Color(0xFFFFC477),
+                                fontSize = 11.sp
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = {
+                                        runCatching {
+                                            settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
+                                        }.onSuccess {
+                                            connectionTestStatus = "API Key নিরাপদে সেভ হয়েছে।"
+                                        }.onFailure {
+                                            connectionTestStatus = "সেভ করা যায়নি: ${it.message ?: "অজানা সমস্যা"}"
+                                        }
+                                    },
+                                    enabled = settingsLoaded && apiKey.isNotBlank()
+                                ) { Text("Save API Key") }
+                                OutlinedButton(
+                                    onClick = {
+                                        isTestingConnection = true
+                                        connectionTestStatus = "Gemini সংযোগ পরীক্ষা হচ্ছে…"
+                                        scope.launch {
+                                            try {
+                                                settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
+                                                val reply = PoriAiClient.chat(
+                                                    listOf(PoriChatMessage("user", "Reply with only OK.")),
+                                                    PoriSettings(provider, apiKey, model, baseUrl)
+                                                )
+                                                connectionTestStatus = "সংযোগ সফল: ${reply.take(80)}"
+                                            } catch (error: Exception) {
+                                                connectionTestStatus = "সংযোগ ব্যর্থ: ${error.message ?: "অজানা সমস্যা"}"
+                                            } finally {
+                                                isTestingConnection = false
+                                            }
+                                        }
+                                    },
+                                    enabled = settingsLoaded && apiKey.isNotBlank() && model.isNotBlank() && !isTestingConnection
+                                ) {
+                                    if (isTestingConnection) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    else Text("Test Connection")
+                                }
+                            }
+                            if (connectionTestStatus.isNotBlank()) {
+                                Text(connectionTestStatus, color = muted, fontSize = 11.sp)
+                            }
                             OutlinedTextField(
                                 value = model,
                                 onValueChange = { model = it },
