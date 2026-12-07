@@ -9,11 +9,14 @@ A Bengali-first Android AI assistant built with Jetpack Compose.
 - Scrollable provider settings, Save API Key, and Test Connection controls
 - Android speech recognition input and Bengali Text-to-Speech replies
 - Gemini Live bidirectional audio session (requires microphone permission and compatible model/API access; physical-device validation is still required)
-- CameraX + MediaPipe gesture recognition with explicit camera permission\n- On-device OCR using ML Kit for user-selected images\n- Gemini / OpenAI-compatible image scene analysis for user-selected images\n- Confirm-before-launch Android skill runtime for HTTPS browser, dialer, SMS composer, email composer, and Maps
+- CameraX + MediaPipe gesture recognition with explicit camera permission
+- On-device OCR using ML Kit for user-selected images
+- Gemini / OpenAI-compatible image scene analysis for user-selected images
+- Confirm-before-launch Android skill runtime for HTTPS browser, dialer, SMS composer, email composer, and Maps
 - Local chat history (up to 500 messages)
 - Explicit, user-controlled local memory (up to 100 entries)
 - Local notes (up to 200 entries)
-- Holographic Compose dashboard and procedural 3D avatar
+- Holographic Compose dashboard and animated particle-human hologram
 - Memory, Skills, Character, Settings, Voice, Gesture, Notes, Agent, Awareness, and History panels
 - GitHub Actions debug APK workflow
 
