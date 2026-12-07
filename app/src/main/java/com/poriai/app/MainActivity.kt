@@ -88,6 +88,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var darkMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
+    var activePanel by remember { mutableStateOf("CHAT") }
     var isLoading by remember { mutableStateOf(false) }
     var avatarState by remember { mutableStateOf(PoriAvatarState.IDLE) }
     val context = LocalContext.current
@@ -223,10 +224,10 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         modifier = Modifier.width(94.dp).fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PoriNavTile("◉", "MEMORY", Color(0xFF55E8F0))
-                        PoriNavTile("▣", "SKILLS", Color(0xFF69F5B1))
-                        PoriNavTile("◇", "CHARACTER", Color(0xFFFF739C))
-                        PoriNavTile("⚙", "SETTING", Color(0xFF8FCBFF), onClick = { showSettings = !showSettings })
+                        PoriNavTile("◉", "MEMORY", Color(0xFF55E8F0), onClick = { activePanel = "MEMORY"; showSettings = false })
+                        PoriNavTile("▣", "SKILLS", Color(0xFF69F5B1), onClick = { activePanel = "SKILLS"; showSettings = false })
+                        PoriNavTile("◇", "CHARACTER", Color(0xFFFF739C), onClick = { activePanel = "CHARACTER"; showSettings = false })
+                        PoriNavTile("⚙", "SETTING", Color(0xFF8FCBFF), onClick = { showSettings = !showSettings; activePanel = "CHAT" })
                     }
                     PoriHologramVisual(
                         state = avatarState,
@@ -241,6 +242,32 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                 ) {
                     Text("• VISUAL HUB  READY", color = Color(0xFF70DDE0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Text("◉ GESTURE  •  VOICE", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                }
+
+                if (!showSettings && activePanel != "CHAT") {
+                    Card(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1725)), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(activePanel, color = Color(0xFF80F4EF), fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.sp)
+                                TextButton(onClick = { activePanel = "CHAT" }) { Text("CLOSE", color = Color(0xFF80F4EF), fontSize = 10.sp) }
+                            }
+                            when (activePanel) {
+                                "MEMORY" -> {
+                                    val savedMemories = memoryStore.all()
+                                    Text("এই ডিভাইসে " + savedMemories.size + "টি স্মৃতি সংরক্ষিত", color = Color(0xFFDAE9F0), fontSize = 12.sp)
+                                    savedMemories.takeLast(4).forEach { Text("• " + it, color = Color(0xFFB6C8D2), fontSize = 11.sp) }
+                                    if (savedMemories.isEmpty()) Text("চ্যাটে ‘মনে রাখো: ...’ লিখে স্মৃতি যোগ করতে পারো।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    if (savedMemories.isNotEmpty()) TextButton(onClick = { memoryStore.clear() }) { Text("CLEAR MEMORY", color = Color(0xFFFF8EAA), fontSize = 10.sp) }
+                                }
+                                "SKILLS" -> listOf("Bengali / multilingual AI chat", "Voice input & spoken replies", "On-device explicit memory", "Safe agent planning", "Gemini & OpenAI-compatible APIs").forEach { Text("• " + it, color = Color(0xFFB6C8D2), fontSize = 11.sp) }
+                                "CHARACTER" -> {
+                                    Text("PORI • Holographic AI", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Current state: " + avatarState.name, color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Text("Voice output: " + if (voiceOutputEnabled) "ON" else "OFF", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if (showSettings) {
@@ -351,7 +378,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     ).padding(13.dp)
                             ) {
                                 Text(
-                                    if (message.fromUser) "তুমি" else "🧚‍♀️ পরী",
+                                    if (message.fromUser) "তুমি" else "PORI AI",
                                     color = if (message.fromUser) Color.White else accent,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
