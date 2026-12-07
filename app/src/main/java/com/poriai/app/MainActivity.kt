@@ -237,6 +237,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     val chatStore = remember { PoriChatStore(context) }
     val memoryStore = remember { PoriMemoryStore(context) }
     val notesStore = remember { PoriNotesStore(context) }
+    val goalStore = remember { PoriGoalStore(context) }
     var noteDraft by remember { mutableStateOf("") }
     var notesRevision by remember { mutableIntStateOf(0) }
     var memoryDraft by remember { mutableStateOf("") }
@@ -349,7 +350,8 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                     question = question,
                     conversation = conversation,
                     memories = memoryStore.all(),
-                    agentMode = agentMode
+                    agentMode = agentMode,
+                    goals = goalStore.all().filter { it.completedAt == null }.map { it.title }
                 )
                 activeBrainModuleIds = brainRun.activeModuleIds
                 val reply = if (agentMode) {
@@ -435,6 +437,9 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         TextButton(onClick = { activePanel = "REMINDER"; showSettings = false }) {
                             Text("REMIND", color = Color(0xFF8AA9B9), fontSize = 9.sp)
                         }
+                        TextButton(onClick = { activePanel = "GOALS"; showSettings = false }) {
+                            Text("GOALS", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                        }
                         TextButton(onClick = { activePanel = "AWARENESS"; showSettings = false }) {
                             Text("AWARENESS", color = Color(0xFF8AA9B9), fontSize = 9.sp)
                         }
@@ -510,6 +515,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     Button(onClick = { messages.clear(); chatStore.clear(); messages.add(ChatMessage("চ্যাট ইতিহাস পরিষ্কার করা হয়েছে।", false)) }) { Text("চ্যাট ইতিহাস মুছুন") }
                                 }
                                 "REMINDER" -> PoriReminderPanel()
+                                "GOALS" -> PoriGoalPanel()
                                 "AGENT" -> {
                                     Text("নিরাপদ Agent Planner", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text("Agent Mode চালু করলে একই AI মডেলের Planner, Specialist ও Reviewer আলাদা ধাপে কাজ করে। এটি একাধিক স্বতন্ত্র AI মডেল নয়; বাহ্যিক কাজের আগে অনুমতি প্রয়োজন।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
