@@ -143,6 +143,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var memoryDraft by remember { mutableStateOf("") }
     var memoryRevision by remember { mutableIntStateOf(0) }
     var agentMode by remember { mutableStateOf(false) }
+    var activeBrainModuleIds by remember { mutableStateOf(setOf<Int>()) }
     var voiceOutputEnabled by remember { mutableStateOf(true) }
     val messages = remember {
         mutableStateListOf<ChatMessage>().apply {
@@ -235,6 +236,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                     memories = memoryStore.all(),
                     agentMode = agentMode
                 )
+                activeBrainModuleIds = brainRun.activeModuleIds
                 val reply = PoriAiClient.chat(brainRun.promptMessages, settingsStore.load())
                 messages.add(ChatMessage(reply, false))
                 if (voiceOutputEnabled) {
@@ -334,7 +336,8 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 "BRAIN" -> PoriBrainPanel(
                                     state = avatarState,
                                     isOnline = PoriNetworkGate.isOnline(context),
-                                    memoryCount = memoryStore.all().size
+                                    memoryCount = memoryStore.all().size,
+                                    activeModuleIds = activeBrainModuleIds
                                 )
                                 "MEMORY" -> {
                                     memoryRevision
