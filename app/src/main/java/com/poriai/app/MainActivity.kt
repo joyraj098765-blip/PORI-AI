@@ -130,6 +130,9 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     val memoryStore = remember { PoriMemoryStore(context) }
     val notesStore = remember { PoriNotesStore(context) }
     var noteDraft by remember { mutableStateOf("") }
+    var notesRevision by remember { mutableIntStateOf(0) }
+    var memoryDraft by remember { mutableStateOf("") }
+    var memoryRevision by remember { mutableIntStateOf(0) }
     var agentMode by remember { mutableStateOf(false) }
     var voiceOutputEnabled by remember { mutableStateOf(true) }
     val messages = remember {
@@ -319,26 +322,53 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                             }
                             when (activePanel) {
                                 "MEMORY" -> {
+                                    memoryRevision
                                     val savedMemories = memoryStore.all()
                                     Text("এই ডিভাইসে " + savedMemories.size + "টি স্মৃতি সংরক্ষিত", color = Color(0xFFDAE9F0), fontSize = 12.sp)
-                                    savedMemories.takeLast(4).forEach { Text("• " + it, color = Color(0xFFB6C8D2), fontSize = 11.sp) }
+                                    OutlinedTextField(value = memoryDraft, onValueChange = { memoryDraft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("যে তথ্য মনে রাখতে বলবে") }, singleLine = true)
+                                    Button(onClick = { if (memoryStore.remember(memoryDraft)) { memoryDraft = ""; memoryRevision++ } }, enabled = memoryDraft.isNotBlank()) { Text("স্মৃতি সংরক্ষণ") }
+                                    savedMemories.takeLast(8).reversed().forEach { memory ->
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("• " + memory, color = Color(0xFFB6C8D2), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                            TextButton(onClick = { memoryStore.forget(memory); memoryRevision++ }) { Text("মুছুন") }
+                                        }
+                                    }
                                     if (savedMemories.isEmpty()) Text("চ্যাটে ‘মনে রাখো: ...’ লিখে স্মৃতি যোগ করতে পারো।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
-                                    if (savedMemories.isNotEmpty()) TextButton(onClick = { memoryStore.clear() }) { Text("CLEAR MEMORY", color = Color(0xFFFF8EAA), fontSize = 10.sp) }
+                                    if (savedMemories.isNotEmpty()) TextButton(onClick = { memoryStore.clear(); memoryRevision++ }) { Text("সব স্মৃতি মুছুন", color = Color(0xFFFF8EAA), fontSize = 10.sp) }
                                 }
-                                "SKILLS" -> listOf("Bengali / multilingual AI chat", "Voice input & spoken replies", "On-device explicit memory", "Safe agent planning", "Gemini & OpenAI-compatible APIs").forEach { Text("• " + it, color = Color(0xFFB6C8D2), fontSize = 11.sp) }
+                                "SKILLS" -> {
+                                    listOf(
+                                        "AI Chat — Gemini / OpenAI-compatible API",
+                                        "Speech — Android speech recognition ও Bengali TTS",
+                                        "Live Voice — Gemini Live audio session (device test বাকি)",
+                                        "Memory — স্পষ্ট নির্দেশে লোকাল স্মৃতি সংরক্ষণ",
+                                        "Notes / History — ডিভাইসে লোকাল ডেটা",
+                                        "Gesture — Camera ও MediaPipe gesture recognition",
+                                        "Agent — পরিকল্পনা ও অনুমতি-ভিত্তিক workflow; স্বয়ংক্রিয় external action নয়"
+                                    ).forEach { Text("• " + it, color = Color(0xFFB6C8D2), fontSize = 11.sp) }
+                                }
                                 "CHARACTER" -> {
                                     Text("PORI • Holographic AI", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text("Current state: " + avatarState.name, color = Color(0xFFB6C8D2), fontSize = 11.sp)
-                                    Text("Voice output: " + if (voiceOutputEnabled) "ON" else "OFF", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Text("বর্তমান অবস্থা: " + avatarState.name, color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("বাংলা ভয়েস উত্তর", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                        Switch(checked = voiceOutputEnabled, onCheckedChange = { voiceOutputEnabled = it })
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Dark interface", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                        Switch(checked = darkMode, onCheckedChange = { darkMode = it })
+                                    }
+                                    Text("ব্যক্তিত্ব ও ভয়েসের উন্নত কাস্টমাইজেশন ভবিষ্যৎ সংস্করণে যোগ হবে।", color = Color(0xFFB6C8D2), fontSize = 10.sp)
                                 }
                                 "NOTES" -> {
+                                    notesRevision
                                     Text("এই ডিভাইসে ব্যক্তিগত নোট", color = Color(0xFFDAE9F0), fontSize = 12.sp)
                                     OutlinedTextField(value = noteDraft, onValueChange = { noteDraft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("নতুন নোট") }, minLines = 2)
-                                    Button(onClick = { if (notesStore.add(noteDraft)) noteDraft = "" }, enabled = noteDraft.isNotBlank()) { Text("নোট সংরক্ষণ") }
+                                    Button(onClick = { if (notesStore.add(noteDraft)) { noteDraft = ""; notesRevision++ } }, enabled = noteDraft.isNotBlank()) { Text("নোট সংরক্ষণ") }
                                     notesStore.all().takeLast(30).reversed().forEach { note ->
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                             Text(note, color = Color(0xFFB6C8D2), fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                            TextButton(onClick = { notesStore.remove(note) }) { Text("মুছুন") }
+                                            TextButton(onClick = { notesStore.remove(note); notesRevision++ }) { Text("মুছুন") }
                                         }
                                     }
                                     if (notesStore.all().isEmpty()) Text("এখনো কোনো নোট নেই।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
