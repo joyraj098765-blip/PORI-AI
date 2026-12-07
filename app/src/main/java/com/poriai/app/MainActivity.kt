@@ -222,6 +222,14 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
             input = ""
             return
         }
+        val localMathAnswer = PoriMathEngine.evaluate(question)
+        if (localMathAnswer != null) {
+            messages.add(ChatMessage(question, true))
+            messages.add(ChatMessage(localMathAnswer, false))
+            activeBrainModuleIds = setOf(1, 2, 32)
+            input = ""
+            return
+        }
         messages.add(ChatMessage(question, true))
         input = ""
         isLoading = true
@@ -338,7 +346,8 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     state = avatarState,
                                     isOnline = PoriNetworkGate.isOnline(context),
                                     memoryCount = memoryStore.all().size,
-                                    activeModuleIds = activeBrainModuleIds
+                                    activeModuleIds = activeBrainModuleIds,
+                                    systemSnapshot = PoriSystemDiagnostics.read(context)
                                 )
                                 "MEMORY" -> {
                                     memoryRevision
