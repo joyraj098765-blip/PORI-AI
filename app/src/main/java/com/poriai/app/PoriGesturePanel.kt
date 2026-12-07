@@ -39,13 +39,14 @@ import java.io.File
 import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 private const val PORI_GESTURE_MODEL_URL =
     "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task"
 
 /** Camera is only bound while this panel is visible and permission is granted. */
 @Composable
-internal fun PoriGesturePanel() {
+internal fun PoriGesturePanel(onGesture: (String) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var cameraGranted by remember {
@@ -57,6 +58,9 @@ internal fun PoriGesturePanel() {
     var recognizer by remember { mutableStateOf<GestureRecognizer?>(null) }
     var modelReady by remember { mutableStateOf(false) }
     val executor = remember { Executors.newSingleThreadExecutor() }
+    val latestOnGesture by rememberUpdatedState(onGesture)
+    val lastGesture = remember { AtomicReference("") }
+    val lastActionAt = remember { AtomicLong(0L) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         cameraGranted = it
         if (!it) status = "ক্যামেরার অনুমতি দেওয়া হয়নি"
@@ -72,8 +76,19 @@ internal fun PoriGesturePanel() {
                     .setRunningMode(RunningMode.LIVE_STREAM)
                     .setResultListener { result: GestureRecognizerResult, _ ->
                         val top = result.gestures().firstOrNull()?.firstOrNull()
-                        detected = if (top == null) "হাত দেখা যাচ্ছে না" else
-                            "${top.categoryName()} • ${(top.score() * 100).toInt()}%"
+                        detected = if (top == null) {
+                            lastGesture.set("")
+                            "হাত দেখা যাচ্ছে না"
+                        } else {
+                            val name = top.categoryName()
+                            val now = SystemClock.elapsedRealtime()
+                            if (name != lastGesture.get() && now - lastActionAt.get() > 900L) {
+                                lastGesture.set(name)
+                                lastActionAt.set(now)
+                                latestOnGesture(name)
+                            }
+                            "${name} • ${(top.score() * 100).toInt()}%"
+                        }
                     }
                     .setErrorListener { error -> status = "Gesture error: ${error.message}" }
                     .build()
@@ -103,6 +118,8 @@ internal fun PoriGesturePanel() {
             Text("GESTURE VISION", color = Color(0xFF78F3EC), fontSize = 13.sp)
             Text(status, color = Color(0xFFCADDE5), fontSize = 11.sp)
             Text("Detected: $detected", color = Color(0xFF78F3EC), fontSize = 14.sp)
+            Text("Thumbs up: voice ON • Fist: voice OFF • Open palm: stop Live • Victory: back to chat",
+                color = Color(0xFF91A9B8), fontSize = 10.sp)
             if (!enabled) {
                 Button(onClick = {
                     if (!cameraGranted) permissionLauncher.launch(Manifest.permission.CAMERA)
