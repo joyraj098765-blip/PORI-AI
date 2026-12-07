@@ -246,7 +246,11 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                     agentMode = agentMode
                 )
                 activeBrainModuleIds = brainRun.activeModuleIds
-                val reply = PoriAiClient.chat(brainRun.promptMessages, settingsStore.load())
+                val reply = if (agentMode) {
+                    PoriMultiAgentOrchestrator.execute(brainRun, settingsStore.load())
+                } else {
+                    PoriAiClient.chat(brainRun.promptMessages, settingsStore.load())
+                }
                 messages.add(ChatMessage(reply, false))
                 if (voiceOutputEnabled) {
                     avatarState = PoriAvatarState.SPEAKING
@@ -398,7 +402,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 }
                                 "AGENT" -> {
                                     Text("নিরাপদ Agent Planner", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text("Agent এখন কাজকে ধাপে ভাগ করে, ঝুঁকি জানায় এবং অনুমতি চায়। বাহ্যিক অ্যাপ নিয়ন্ত্রণ বা নিজে থেকে মেসেজ পাঠানো এখনো চালু নয়।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Text("Agent Mode চালু করলে একই AI মডেলের Planner, Specialist ও Reviewer আলাদা ধাপে কাজ করে। এটি একাধিক স্বতন্ত্র AI মডেল নয়; বাহ্যিক কাজের আগে অনুমতি প্রয়োজন।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
                                     Button(onClick = { agentMode = !agentMode }) { Text(if (agentMode) "Agent Mode বন্ধ" else "Agent Mode চালু") }
                                 }
                                 "AWARENESS" -> {
