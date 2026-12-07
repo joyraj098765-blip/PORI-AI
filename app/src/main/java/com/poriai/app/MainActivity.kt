@@ -101,7 +101,15 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var liveVoiceActive by remember { mutableStateOf(false) }
     val liveVoiceController = remember {
         PoriLiveVoiceController(
-            onStatus = { liveVoiceStatus = it },
+            onStatus = {
+                liveVoiceStatus = it
+                avatarState = when {
+                    it.contains("শুনছি") -> PoriAvatarState.LISTENING
+                    it.contains("কথা বলছে") -> PoriAvatarState.SPEAKING
+                    it.contains("সংযোগ") -> PoriAvatarState.THINKING
+                    else -> PoriAvatarState.IDLE
+                }
+            },
             onError = { liveVoiceStatus = it; liveVoiceActive = false }
         )
     }
@@ -273,7 +281,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("• VISUAL HUB  READY", color = Color(0xFF70DDE0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("• VISUAL HUB  " + avatarState.name, color = Color(0xFF70DDE0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { activePanel = "GESTURE"; showSettings = false }) {
                             Text("GESTURE", color = Color(0xFF8AA9B9), fontSize = 9.sp)
