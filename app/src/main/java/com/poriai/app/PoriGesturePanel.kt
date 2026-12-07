@@ -85,10 +85,11 @@ internal fun PoriGesturePanel() {
         }
     }
 
-    DisposableEffect(recognizer) {
+    val latestRecognizer by rememberUpdatedState(recognizer)
+    DisposableEffect(Unit) {
         onDispose {
             unbindGestureCamera(context)
-            recognizer?.close()
+            latestRecognizer?.close()
             executor.shutdown()
         }
     }
