@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,8 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 private data class ChatMessage(val text: String, val fromUser: Boolean)
@@ -39,9 +40,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale("bn", "BD")
-            }
+            if (status == TextToSpeech.SUCCESS) tts?.language = Locale("bn", "BD")
         }
         setContent { PoriApp(onSpeak = { speak(it) }) }
     }
@@ -60,21 +59,34 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PoriApp(onSpeak: (String) -> Unit) {
     var darkMode by remember { mutableStateOf(true) }
-    var onlineMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(false) }
     val messages = remember {
-        mutableStateListOf(
-            ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false)
-        )
+        mutableStateListOf(ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false))
     }
     val context = LocalContext.current
+    val settingsStore = remember { PoriSettingsStore(context) }
+    var provider by remember { mutableStateOf(PoriProvider.GEMINI) }
+    var apiKey by remember { mutableStateOf("") }
+    var model by remember { mutableStateOf("gemini-2.5-flash") }
+    var baseUrl by remember { mutableStateOf("https://generativelanguage.googleapis.com/v1beta") }
+    var settingsLoaded by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        val saved = settingsStore.load()
+        provider = saved.provider
+        apiKey = saved.apiKey
+        model = saved.model
+        baseUrl = saved.baseUrl
+        settingsLoaded = true
+    }
+
     val speechLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        val spoken = result.data
-            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull()
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) input = spoken
     }
 
@@ -84,18 +96,43 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
     val muted = if (darkMode) Color(0xFFB8B5D0) else Color(0xFF655D78)
     val accent = Color(0xFF9B69F5)
 
+    fun saveSettings() {
+        settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
+        showSettings = false
+        messages.add(ChatMessage("সেটিংস সেভ হয়েছে। এখন AI-এর সঙ্গে কথা বলতে পারো।", false))
+    }
+
+    fun sendMessage() {
+        val question = input.trim()
+        if (question.isEmpty() || isLoading) return
+        messages.add(ChatMessage(question, true))
+        input = ""
+        isLoading = true
+        scope.launch {
+            try {
+                val history = messages.map {
+                    PoriChatMessage(if (it.fromUser) "user" else "assistant", it.text)
+                }
+                val reply = PoriAiClient.chat(history, settingsStore.load())
+                messages.add(ChatMessage(reply, false))
+                onSpeak(reply)
+            } catch (error: Exception) {
+                val message = error.message ?: "AI সার্ভিসে সংযোগ করা যায়নি।"
+                messages.add(ChatMessage("দুঃখিত, $message", false))
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
     MaterialTheme(colorScheme = if (darkMode) darkColorScheme() else lightColorScheme()) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        modifier = Modifier.size(46.dp).background(
-                            Color(0xFF30215F), CircleShape
-                        ),
+                        modifier = Modifier.size(46.dp).background(Color(0xFF30215F), CircleShape),
                         contentAlignment = Alignment.Center
-                    ) {
-                        Text("🧚‍♀️", fontSize = 25.sp)
-                    }
+                    ) { Text("🧚‍♀️", fontSize = 25.sp) }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("PORI AI", color = fg, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -106,32 +143,89 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .background(surface, RoundedCornerShape(14.dp)).padding(5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    ModeChip("Online", onlineMode, Modifier.weight(1f)) { onlineMode = true }
-                    ModeChip("Offline", !onlineMode, Modifier.weight(1f)) { onlineMode = false }
-                }
-
                 if (showSettings) {
                     Card(
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                         colors = CardDefaults.cardColors(containerColor = surface)
                     ) {
-                        Column(Modifier.padding(14.dp)) {
-                            Text("সেটিংস", color = fg, fontWeight = FontWeight.Bold)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Dark theme", color = fg, modifier = Modifier.weight(1f))
-                                Switch(checked = darkMode, onCheckedChange = { darkMode = it })
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Text("AI সেটিংস", color = fg, fontWeight = FontWeight.Bold)
+                            Text("Provider", color = muted, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = provider == PoriProvider.GEMINI,
+                                    onClick = {
+                                        provider = PoriProvider.GEMINI
+                                        model = "gemini-2.5-flash"
+                                        baseUrl = "https://generativelanguage.googleapis.com/v1beta"
+                                    },
+                                    label = { Text("Gemini") }
+                                )
+                                FilterChip(
+                                    selected = provider == PoriProvider.OPENAI_COMPATIBLE,
+                                    onClick = {
+                                        provider = PoriProvider.OPENAI_COMPATIBLE
+                                        model = "gpt-4o-mini"
+                                        baseUrl = "https://api.openai.com/v1"
+                                    },
+                                    label = { Text("OpenAI-compatible") }
+                                )
                             }
-                            Text(
-                                "এটি প্রাথমিক UI সংস্করণ। Online/Offline বাটন এখন শুধু মোড নির্বাচন দেখায়; AI ইঞ্জিন ও অনলাইন টুল এখনো সংযুক্ত হয়নি।",
-                                color = muted, fontSize = 12.sp
+                            OutlinedTextField(
+                                value = apiKey,
+                                onValueChange = { apiKey = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("API Key") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation()
                             )
+                            OutlinedTextField(
+                                value = model,
+                                onValueChange = { model = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Model ID") },
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = baseUrl,
+                                onValueChange = { baseUrl = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Base URL") },
+                                singleLine = true
+                            )
+                            Text(
+                                "API Key Android Keystore দিয়ে এনক্রিপ্ট করে রাখা হয়। Key চ্যাটে বা লগে দেখানো হয় না।",
+                                color = muted,
+                                fontSize = 11.sp
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { saveSettings() }, enabled = settingsLoaded) {
+                                    Text("Save Settings")
+                                }
+                                TextButton(onClick = { darkMode = !darkMode }) {
+                                    Text(if (darkMode) "Light theme" else "Dark theme")
+                                }
+                            }
                         }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(top = 12.dp)
+                            .background(surface, RoundedCornerShape(14.dp)).padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (settingsLoaded && apiKey.isNotBlank()) "AI: $model"
+                            else "AI API Key সেট করতে ⚙ চাপো",
+                            color = muted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(if (darkMode) "Dark" else "Light", color = muted, fontSize = 11.sp)
                     }
                 }
 
@@ -163,11 +257,15 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                             }
                         }
                     }
+                    if (isLoading) {
+                        item { Text("পরী উত্তর তৈরি করছে…", color = muted, fontSize = 12.sp) }
+                    }
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth()
-                        .background(surface, RoundedCornerShape(24.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                        .background(surface, RoundedCornerShape(24.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = {
@@ -196,48 +294,18 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                             }
                         }
                     )
-                    IconButton(onClick = {
-                        val question = input.trim()
-                        if (question.isNotEmpty()) {
-                            messages.add(ChatMessage(question, true))
-                            input = ""
-                            val reply = if (onlineMode) {
-                                "তোমার নির্দেশ পেয়েছি! 😊 এটি এখন PORI AI-এর প্রাথমিক সংস্করণ। অনলাইন AI সার্ভিস যুক্ত হলে আমি এই কাজটি সম্পন্ন করতে পারব।"
-                            } else {
-                                "আমি অফলাইন মোডে আছি। এই সংস্করণে এখনো লোকাল AI মডেল যুক্ত করা হয়নি।"
-                            }
-                            messages.add(ChatMessage(reply, false))
-                            onSpeak(reply)
-                        }
-                    }) {
+                    IconButton(onClick = { sendMessage() }, enabled = !isLoading) {
                         Icon(Icons.Default.Send, contentDescription = "Send", tint = accent)
                     }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "প্রাথমিক সংস্করণ • AI Tools এখনো সংযুক্ত নয়",
-                    color = muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally)
+                    "PORI AI • Bengali Voice Chat • AI API",
+                    color = muted,
+                    fontSize = 10.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ModeChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val color = if (selected) Color(0xFF9B69F5) else Color.Transparent
-    Surface(
-        modifier = modifier,
-        color = color,
-        shape = RoundedCornerShape(10.dp),
-        onClick = onClick
-    ) {
-        Text(
-            label,
-            modifier = Modifier.padding(vertical = 10.dp),
-            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
     }
 }
