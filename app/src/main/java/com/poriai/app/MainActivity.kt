@@ -94,6 +94,9 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var activePanel by remember { mutableStateOf("CHAT") }
     var isLoading by remember { mutableStateOf(false) }
     var autoSendVoice by remember { mutableStateOf(false) }
+    var avatarState by remember { mutableStateOf(PoriAvatarState.IDLE) }
+    val context = LocalContext.current
+    val settingsStore = remember { PoriSettingsStore(context) }
     var liveVoiceStatus by remember { mutableStateOf("লাইভ ভয়েস বন্ধ") }
     var liveVoiceActive by remember { mutableStateOf(false) }
     val liveVoiceController = remember {
@@ -113,9 +116,6 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     DisposableEffect(liveVoiceController) {
         onDispose { liveVoiceController.stop() }
     }
-    var avatarState by remember { mutableStateOf(PoriAvatarState.IDLE) }
-    val context = LocalContext.current
-    val settingsStore = remember { PoriSettingsStore(context) }
     val chatStore = remember { PoriChatStore(context) }
     val memoryStore = remember { PoriMemoryStore(context) }
     var agentMode by remember { mutableStateOf(false) }
