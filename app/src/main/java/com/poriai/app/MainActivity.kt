@@ -334,8 +334,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 "BRAIN" -> PoriBrainPanel(
                                     state = avatarState,
                                     isOnline = PoriNetworkGate.isOnline(context),
-                                    memoryCount = memoryStore.all().size,
-                                    agentMode = agentMode
+                                    memoryCount = memoryStore.all().size
                                 )
                                 "MEMORY" -> {
                                     memoryRevision
