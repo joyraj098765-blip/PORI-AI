@@ -432,6 +432,9 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         TextButton(onClick = { activePanel = "AGENT"; showSettings = false }) {
                             Text("AGENT", color = Color(0xFF8AA9B9), fontSize = 9.sp)
                         }
+                        TextButton(onClick = { activePanel = "REMINDER"; showSettings = false }) {
+                            Text("REMIND", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                        }
                         TextButton(onClick = { activePanel = "AWARENESS"; showSettings = false }) {
                             Text("AWARENESS", color = Color(0xFF8AA9B9), fontSize = 9.sp)
                         }
@@ -506,6 +509,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     Text("সর্বোচ্চ ৫০০টি মেসেজ এই ফোনে রাখা হয়।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
                                     Button(onClick = { messages.clear(); chatStore.clear(); messages.add(ChatMessage("চ্যাট ইতিহাস পরিষ্কার করা হয়েছে।", false)) }) { Text("চ্যাট ইতিহাস মুছুন") }
                                 }
+                                "REMINDER" -> PoriReminderPanel()
                                 "AGENT" -> {
                                     Text("নিরাপদ Agent Planner", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text("Agent Mode চালু করলে একই AI মডেলের Planner, Specialist ও Reviewer আলাদা ধাপে কাজ করে। এটি একাধিক স্বতন্ত্র AI মডেল নয়; বাহ্যিক কাজের আগে অনুমতি প্রয়োজন।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
