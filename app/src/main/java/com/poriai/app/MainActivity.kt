@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
         val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         speechRecognizer = recognizer
         speechStateListener = onState
+        val errorCallback = onError
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { onState(true) }
             override fun onBeginningOfSpeech() { onState(true) }
@@ -82,9 +83,9 @@ class MainActivity : ComponentActivity() {
                 releaseSpeechRecognizer()
                 onState(false)
                 if (PoriNetworkGate.isOnline(this@MainActivity)) {
-                    onError("ভয়েস শনাক্ত করা যায়নি (কোড $error)। আবার চেষ্টা করো।")
+                    errorCallback("ভয়েস শনাক্ত করা যায়নি (কোড $error)। আবার চেষ্টা করো।")
                 } else {
-                    onError("ইন্টারনেট বিচ্ছিন্ন — মাইক্রোফোন বন্ধ করা হয়েছে।")
+                    errorCallback("ইন্টারনেট বিচ্ছিন্ন — মাইক্রোফোন বন্ধ করা হয়েছে।")
                 }
             }
             override fun onResults(results: Bundle?) {
