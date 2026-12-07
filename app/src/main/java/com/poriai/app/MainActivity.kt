@@ -6,9 +6,6 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.RecognitionListener
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -53,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
     private var mouthOpen by mutableFloatStateOf(0f)
     private var speechRecognizer: SpeechRecognizer? = null
+    private var speechStateListener: ((Boolean) -> Unit)? = null
     private var speechNetworkCallback: ConnectivityManager.NetworkCallback? = null
 
     internal fun startSpeechRecognition(
@@ -73,6 +71,7 @@ class MainActivity : ComponentActivity() {
         stopSpeechRecognition(onState)
         val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         speechRecognizer = recognizer
+        speechStateListener = onState
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { onState(true) }
             override fun onBeginningOfSpeech() { onState(true) }
@@ -110,18 +109,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    internal fun stopSpeechRecognition(onState: (Boolean) -> Unit = {}) {
-        val current = speechRecognizer ?: return
+    internal fun stopSpeechRecognition(onState: ((Boolean) -> Unit)? = null) {
+        val current = speechRecognizer
         speechRecognizer = null
-        runCatching { current.cancel() }
-        runCatching { current.destroy() }
-        onState(false)
+        runCatching { current?.cancel() }
+        runCatching { current?.destroy() }
+        (onState ?: speechStateListener)?.invoke(false)
+        speechStateListener = null
     }
 
     private fun releaseSpeechRecognizer() {
-        val current = speechRecognizer ?: return
+        val current = speechRecognizer
         speechRecognizer = null
-        runCatching { current.destroy() }
+        runCatching { current?.destroy() }
+        speechStateListener = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
