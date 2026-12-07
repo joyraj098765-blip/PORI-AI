@@ -69,12 +69,12 @@ private object PoriBrainRegistry {
 }
 
 @Composable
-internal fun PoriBrainPanel(state: PoriAvatarState, isOnline: Boolean, memoryCount: Int, agentMode: Boolean) {
+internal fun PoriBrainPanel(state: PoriAvatarState, isOnline: Boolean, memoryCount: Int) {
     val activeIds = when (state) {
         PoriAvatarState.LISTENING -> setOf(1, 3, 35)
         PoriAvatarState.THINKING -> setOf(1, 2, 3, 5, 8)
         PoriAvatarState.SPEAKING -> setOf(33, 35)
-        PoriAvatarState.IDLE -> if (agentMode) setOf(5, 26) else emptySet()
+        PoriAvatarState.IDLE -> emptySet()
     }
     val ready = PoriBrainRegistry.modules.count { it.readiness == BrainReadiness.READY }
     val partial = PoriBrainRegistry.modules.count { it.readiness == BrainReadiness.PARTIAL }
