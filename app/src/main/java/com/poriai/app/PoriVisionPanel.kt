@@ -27,6 +27,7 @@ internal fun PoriVisionPanel(onSceneQuestion: (Bitmap) -> Unit) {
     var status by remember { mutableStateOf("ছবি বেছে OCR চালাও অথবা AI-কে দৃশ্য বিশ্লেষণ করতে বলো।") }
     var extractedText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var confirmSceneUpload by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching {
@@ -37,6 +38,15 @@ internal fun PoriVisionPanel(onSceneQuestion: (Bitmap) -> Unit) {
             extractedText = ""
             status = "ছবি প্রস্তুত। OCR বা দৃশ্য বিশ্লেষণ নির্বাচন করো।"
         }.onFailure { status = "ছবি খোলা যায়নি: ${it.message}" }
+    }
+    if (confirmSceneUpload) {
+        AlertDialog(
+            onDismissRequest = { confirmSceneUpload = false },
+            title = { Text("ছবি AI-তে পাঠাবে?") },
+            text = { Text("দৃশ্য বিশ্লেষণের জন্য নির্বাচিত ছবিটি তোমার নির্বাচিত AI provider-এ পাঠানো হবে। সংবেদনশীল ছবি হলে বাতিল করো।") },
+            confirmButton = { TextButton(onClick = { confirmSceneUpload = false; bitmap?.let(onSceneQuestion) }) { Text("পাঠাও ও বিশ্লেষণ করো") } },
+            dismissButton = { TextButton(onClick = { confirmSceneUpload = false }) { Text("বাতিল") } }
+        )
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("PORI VISION • OCR + SCENE", color = androidx.compose.ui.graphics.Color(0xFF78F3EC), fontSize = 13.sp)
@@ -57,9 +67,7 @@ internal fun PoriVisionPanel(onSceneQuestion: (Bitmap) -> Unit) {
                         }
                         .addOnFailureListener { status = "OCR ব্যর্থ: ${it.message}"; busy = false }
                 }) { Text("OCR চালাও") }
-                Button(enabled = !busy, onClick = {
-                    onSceneQuestion(image)
-                }) { Text("AI দৃশ্য বিশ্লেষণ") }
+                Button(enabled = !busy, onClick = { confirmSceneUpload = true }) { Text("AI দৃশ্য বিশ্লেষণ") }
             }
             if (extractedText.isNotBlank()) {
                 Text("পড়া লেখা:", fontSize = 12.sp)
