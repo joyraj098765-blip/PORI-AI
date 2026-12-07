@@ -31,7 +31,7 @@ class PoriSettingsStore(context: Context) {
         }.getOrDefault(PoriProvider.GEMINI)
         return PoriSettings(
             provider = provider,
-            apiKey = runCatching { decrypt(prefs.getString("api_key", null)) }.getOrDefault(""),
+            apiKey = runCatching { decrypt(prefs.getString("api_key", null)).trim() }.getOrDefault(""),
             model = prefs.getString("model", null) ?: if (provider == PoriProvider.GEMINI) "gemini-3.5-flash-lite" else "",
             baseUrl = prefs.getString("base_url", null) ?: if (provider == PoriProvider.GEMINI) {
                 "https://generativelanguage.googleapis.com/v1beta"
