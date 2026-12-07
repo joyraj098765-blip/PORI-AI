@@ -47,11 +47,11 @@ private object PoriBrainRegistry {
         BrainModule(25, "Simulation Intelligence", "Sandboxed what-if simulation", BrainReadiness.PLANNED),
         BrainModule(26, "Human Collaboration", "Approval checkpoints and collaborative workflows", BrainReadiness.PARTIAL),
         BrainModule(27, "Continuous Improvement", "Measured feedback-driven improvement", BrainReadiness.PLANNED),
-        BrainModule(28, "System Self-Monitoring", "Runtime health and performance telemetry", BrainReadiness.PLANNED),
+        BrainModule(28, "System Self-Monitoring", "Android battery, RAM and thermal telemetry", BrainReadiness.PARTIAL),
         BrainModule(29, "Time Intelligence", "Time-aware reminders and schedules", BrainReadiness.PLANNED),
         BrainModule(30, "Spatial Intelligence", "Spatial and 3D scene understanding", BrainReadiness.PLANNED),
         BrainModule(31, "Scientific Intelligence", "Research and scientific workflows", BrainReadiness.PLANNED),
-        BrainModule(32, "Mathematical Intelligence", "Symbolic math and proof tools", BrainReadiness.PLANNED),
+        BrainModule(32, "Mathematical Intelligence", "Offline arithmetic expression evaluator", BrainReadiness.READY),
         BrainModule(33, "Language Intelligence", "Dedicated translation and language workflows", BrainReadiness.PLANNED),
         BrainModule(34, "Visual Intelligence", "Camera and image understanding", BrainReadiness.PARTIAL),
         BrainModule(35, "Audio Intelligence", "Speech input and text-to-speech", BrainReadiness.PARTIAL),
@@ -62,14 +62,14 @@ private object PoriBrainRegistry {
         BrainModule(40, "Ethical Decision Intelligence", "Structured policy and harm review", BrainReadiness.PLANNED),
         BrainModule(41, "Explainable Intelligence", "Human-readable explanation of outputs", BrainReadiness.PLANNED),
         BrainModule(42, "Decision Intelligence", "Trade-off analysis across options", BrainReadiness.PLANNED),
-        BrainModule(43, "Resource Optimization", "Battery, CPU, RAM and thermal optimization", BrainReadiness.PLANNED),
+        BrainModule(43, "Resource Optimization", "Battery saver and memory pressure visibility", BrainReadiness.PARTIAL),
         BrainModule(44, "Source Grounding Intelligence", "Citations and source traceability", BrainReadiness.PLANNED),
         BrainModule(45, "Conversation Management", "Conversation organization and topic lifecycle", BrainReadiness.PARTIAL)
     )
 }
 
 @Composable
-internal fun PoriBrainPanel(state: PoriAvatarState, isOnline: Boolean, memoryCount: Int, activeModuleIds: Set<Int>) {
+internal fun PoriBrainPanel(state: PoriAvatarState, isOnline: Boolean, memoryCount: Int, activeModuleIds: Set<Int>, systemSnapshot: PoriSystemSnapshot) {
     val activeIds = activeModuleIds + when (state) {
         PoriAvatarState.LISTENING -> setOf(1, 3, 35)
         PoriAvatarState.THINKING -> setOf(1, 2, 3, 5, 8)
@@ -92,6 +92,14 @@ internal fun PoriBrainPanel(state: PoriAvatarState, isOnline: Boolean, memoryCou
             Text(if (isOnline) "VALIDATED ONLINE" else "OFFLINE • VOICE LOCKED", color = if (isOnline) Color(0xFF70F5D0) else Color(0xFFFF8EAA), fontSize = 10.sp)
         }
         Text("LOCAL SMART MEMORY: $memoryCount", color = Color(0xFF80F4EF), fontSize = 10.sp)
+        Text(
+            "DEVICE • Battery: ${systemSnapshot.batteryPercent?.let { "$it%" } ?: "N/A"} • RAM free: ${systemSnapshot.availableMemoryMb} MB / ${systemSnapshot.totalMemoryMb} MB",
+            color = Color(0xFFB6C8D2), fontSize = 9.sp
+        )
+        Text(
+            "Power saver: ${if (systemSnapshot.powerSaveMode) "ON" else "OFF"} • Low memory: ${if (systemSnapshot.lowMemory) "YES" else "NO"} • Thermal: ${systemSnapshot.thermalStatus}${systemSnapshot.batteryTemperatureC?.let { " • Battery temp: $it°C" } ?: ""}",
+            color = Color(0xFF9DB8C9), fontSize = 9.sp
+        )
         Divider(color = Color(0xFF29475A))
         PoriBrainRegistry.modules.forEach { module ->
             val active = module.id in activeIds && module.readiness != BrainReadiness.PLANNED
