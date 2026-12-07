@@ -90,6 +90,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var showSettings by remember { mutableStateOf(false) }
     var activePanel by remember { mutableStateOf("CHAT") }
     var isLoading by remember { mutableStateOf(false) }
+    var autoSendVoice by remember { mutableStateOf(false) }
     var avatarState by remember { mutableStateOf(PoriAvatarState.IDLE) }
     val context = LocalContext.current
     val settingsStore = remember { PoriSettingsStore(context) }
@@ -130,7 +131,10 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     ) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         avatarState = PoriAvatarState.IDLE
-        if (!spoken.isNullOrBlank()) input = spoken
+        if (!spoken.isNullOrBlank()) {
+            input = spoken
+            autoSendVoice = true
+        }
     }
 
     val bg = if (darkMode) Color(0xFF090D22) else Color(0xFFF7F4FF)
@@ -199,6 +203,13 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
             } finally {
                 isLoading = false
             }
+        }
+    }
+
+    LaunchedEffect(autoSendVoice) {
+        if (autoSendVoice) {
+            autoSendVoice = false
+            sendMessage()
         }
     }
 
