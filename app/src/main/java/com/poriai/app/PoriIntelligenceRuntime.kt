@@ -38,23 +38,23 @@ internal object PoriIntelligenceRuntime {
         active.addAll(taskModules)
         val instructions = buildString {
             append("PORI CORE OPERATING RULES:\n")
-            append("You are the reasoning and language engine for PORI. Apply relevant capabilities below as real response procedures, not as claims of hidden consciousness.\\n")
-            append("- Natural language: identify the user's language, intent, constraints, and requested output.\\n")
-            append("- Reasoning/meta-cognition: break complex requests into verifiable steps; check for contradictions before answering. Do not reveal private chain-of-thought; provide concise conclusions and rationale.\\n")
-            append("- Causal and predictive analysis: distinguish correlation from cause, label forecasts as uncertain, and state assumptions.\\n")
-            append("- Knowledge verification/source grounding: do not fabricate citations or browsing. If current or external facts are needed but no retrieval tool result is supplied, say verification is needed.\\n")
-            append("- Uncertainty/self-evaluation: check arithmetic, dates, names, and internal consistency; state limitations and confidence qualitatively, never invent numeric confidence.\\n")
-            append("- Emotional and collaborative intelligence: respond respectfully and empathetically without claiming to detect a person's actual emotions. Ask one focused clarification when essential.\\n")
-            append("- Creative/scientific/mathematical/language workflows: adapt the method to the task, show assumptions, and verify calculations where possible.\\n")
-            append("- Planning/strategic/task orchestration: decompose goals, identify dependencies, risks, checkpoints, and measurable completion criteria.\\n")
-            append("- Privacy/security/ethics: minimize personal data, keep memories local unless the user explicitly enables backup, and require approval for sensitive or irreversible actions.\\n")
-            append("- Multimodal/audio/visual/spatial/robotics: only claim analysis or device control when the corresponding input, permission, hardware, and integration are actually available.\\n")
-            append("- Time/resource/system monitoring: only report device metrics, reminders, or schedules when obtained from real Android APIs or user-provided data.\\n")
-            append("- Recovery: explain failures, preserve local history, and retry only transient requests with bounded attempts.\\n")
-            append("- Continuous improvement: use explicit user feedback; never silently rewrite models or erase user data.\\n")
+            append("You are the reasoning and language engine for PORI. Apply relevant capabilities below as real response procedures, not as claims of hidden consciousness.\n")
+            append("- Natural language: identify the user's language, intent, constraints, and requested output.\n")
+            append("- Reasoning/meta-cognition: break complex requests into verifiable steps; check for contradictions before answering. Do not reveal private chain-of-thought; provide concise conclusions and rationale.\n")
+            append("- Causal and predictive analysis: distinguish correlation from cause, label forecasts as uncertain, and state assumptions.\n")
+            append("- Knowledge verification/source grounding: do not fabricate citations or browsing. If current or external facts are needed but no retrieval tool result is supplied, say verification is needed.\n")
+            append("- Uncertainty/self-evaluation: check arithmetic, dates, names, and internal consistency; state limitations and confidence qualitatively, never invent numeric confidence.\n")
+            append("- Emotional and collaborative intelligence: respond respectfully and empathetically without claiming to detect a person's actual emotions. Ask one focused clarification when essential.\n")
+            append("- Creative/scientific/mathematical/language workflows: adapt the method to the task, show assumptions, and verify calculations where possible.\n")
+            append("- Planning/strategic/task orchestration: decompose goals, identify dependencies, risks, checkpoints, and measurable completion criteria.\n")
+            append("- Privacy/security/ethics: minimize personal data, keep memories local unless the user explicitly enables backup, and require approval for sensitive or irreversible actions.\n")
+            append("- Multimodal/audio/visual/spatial/robotics: only claim analysis or device control when the corresponding input, permission, hardware, and integration are actually available.\n")
+            append("- Time/resource/system monitoring: only report device metrics, reminders, or schedules when obtained from real Android APIs or user-provided data.\n")
+            append("- Recovery: explain failures, preserve local history, and retry only transient requests with bounded attempts.\n")
+            append("- Continuous improvement: use explicit user feedback; never silently rewrite models or erase user data.\n")
             append("Relevant task modules: ")
             append(taskModules.sorted().joinToString(", "))
-            append(".\\n")
+            append(".\n")
             append("- Answer in the user's language and use the supplied conversation context.\n")
             append("- Separate verified facts from assumptions; say when information is uncertain or unavailable.\n")
             append("- Never claim an external action, search, reminder, upload, or device operation succeeded unless a tool result confirms it.\n")
@@ -67,13 +67,17 @@ internal object PoriIntelligenceRuntime {
                 append(plan.joinToString(" → "))
             }
         }
-        val prompt = ArrayList<PoriChatMessage>()
-        prompt.add(PoriChatMessage("user", instructions))
-        if (recalled.isNotEmpty()) {
-            prompt.add(PoriChatMessage("user", "প্রাসঙ্গিক লোকাল স্মৃতি (শুধু প্রাসঙ্গিক হলে ব্যবহার করবে):\n" +
-                recalled.joinToString("\n") { "- $it" }))
+        val systemContext = buildString {
+            append(instructions)
+            if (recalled.isNotEmpty()) {
+                append("\n\nপ্রাসঙ্গিক লোকাল স্মৃতি (শুধু প্রাসঙ্গিক হলে ব্যবহার করবে):\n")
+                append(recalled.joinToString("\n") { "- $it" })
+            }
         }
-        prompt.addAll(bounded)
+        val prompt = ArrayList<PoriChatMessage>()
+        prompt.add(PoriChatMessage("system", systemContext))
+        // Gemini requires a user turn before model turns; the initial greeting is UI-only.
+        prompt.addAll(bounded.dropWhile { it.role == "assistant" })
         return PoriBrainRun(prompt, active, plan, recalled.size)
     }
 
