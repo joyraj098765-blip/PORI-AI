@@ -48,7 +48,7 @@ private object PoriBrainRegistry {
         BrainModule(26, "Human Collaboration", "Approval checkpoints and collaborative workflows", BrainReadiness.PARTIAL),
         BrainModule(27, "Continuous Improvement", "Measured feedback-driven improvement", BrainReadiness.PLANNED),
         BrainModule(28, "System Self-Monitoring", "Android battery, RAM and thermal telemetry", BrainReadiness.PARTIAL),
-        BrainModule(29, "Time Intelligence", "Time-aware reminders and schedules", BrainReadiness.PLANNED),
+        BrainModule(29, "Time Intelligence", "Local Android reminders and scheduled notifications", BrainReadiness.PARTIAL),
         BrainModule(30, "Spatial Intelligence", "Spatial and 3D scene understanding", BrainReadiness.PLANNED),
         BrainModule(31, "Scientific Intelligence", "Research and scientific workflows", BrainReadiness.PLANNED),
         BrainModule(32, "Mathematical Intelligence", "Offline arithmetic expression evaluator", BrainReadiness.READY),
