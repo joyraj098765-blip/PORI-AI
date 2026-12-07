@@ -144,7 +144,7 @@ object PoriAiClient {
             readTimeout = 45_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            if (!authHeader.isNullOrBlank() && !authValue.isNullOrBlank()) setRequestProperty(authHeader, authValue)
+            if (!authHeader.isNullOrBlank() && !authValue.isNullOrBlank()) setRequestProperty(authHeader, authValue.trim())
         }
         try {
             connection.outputStream.use { output ->
@@ -154,7 +154,15 @@ object PoriAiClient {
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
-                throw ApiResponseException(status, "API error ($status). Key, model ও provider settings যাচাই করো।")
+                val providerMessage = runCatching {
+                    JSONObject(responseText).optJSONObject("error")?.optString("message").orEmpty()
+                }.getOrDefault("")
+                val safeMessage = providerMessage.take(240)
+                throw ApiResponseException(
+                    status,
+                    if (safeMessage.isNotBlank()) "API error ($status): $safeMessage"
+                    else "API error ($status). Key, model ও provider settings যাচাই করো।"
+                )
             }
             return JSONObject(responseText)
         } finally {
