@@ -340,12 +340,15 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     listOf(
                                         "AI Chat — Gemini / OpenAI-compatible API",
                                         "Speech — Android speech recognition ও Bengali TTS",
-                                        "Live Voice — Gemini Live audio session (device test বাকি)",
-                                        "Memory — স্পষ্ট নির্দেশে লোকাল স্মৃতি সংরক্ষণ",
-                                        "Notes / History — ডিভাইসে লোকাল ডেটা",
-                                        "Gesture — Camera ও MediaPipe gesture recognition",
-                                        "Agent — পরিকল্পনা ও অনুমতি-ভিত্তিক workflow; স্বয়ংক্রিয় external action নয়"
+                                        "Live Voice — Gemini Live audio session",
+                                        "Memory — explicit local memory",
+                                        "Notes / History — on-device storage",
+                                        "Gesture — Camera + MediaPipe",
+                                        "OCR — on-device ML Kit text recognition",
+                                        "Android Skills — browser, dialer, SMS/email composer, Maps (confirmation required)"
                                     ).forEach { Text("• " + it, color = Color(0xFFB6C8D2), fontSize = 11.sp) }
+                                    Divider(color = Color(0xFF29475A))
+                                    PoriAndroidSkillsPanel()
                                 }
                                 "CHARACTER" -> {
                                     Text("PORI • Holographic AI", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -384,9 +387,12 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     Button(onClick = { agentMode = !agentMode }) { Text(if (agentMode) "Agent Mode বন্ধ" else "Agent Mode চালু") }
                                 }
                                 "AWARENESS" -> {
-                                    Text("Awareness / Vision", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text("ক্যামেরা-ভিত্তিক Gesture Recognition Gesture প্যানেলে আছে। ছবির OCR ও পরিবেশ বিশ্লেষণ এখনো যুক্ত হয়নি।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
-                                    Button(onClick = { activePanel = "GESTURE" }) { Text("Gesture Camera খুলুন") }
+                                    PoriVisionPanel { question ->
+                                        messages.add(ChatMessage(question, true))
+                                        activePanel = "CHAT"
+                                        input = question
+                                    }
+                                    TextButton(onClick = { activePanel = "GESTURE" }) { Text("Gesture Camera খুলুন") }
                                 }
                                 "GESTURE" -> PoriGesturePanel { gesture ->
                                     when (gesture) {
