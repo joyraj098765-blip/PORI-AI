@@ -62,11 +62,21 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
-    val messages = remember {
-        mutableStateListOf(ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false))
-    }
     val context = LocalContext.current
     val settingsStore = remember { PoriSettingsStore(context) }
+    val chatStore = remember { PoriChatStore(context) }
+    val messages = remember {
+        mutableStateListOf<ChatMessage>().apply {
+            addAll(chatStore.load().map { ChatMessage(it.text, it.fromUser) })
+            if (isEmpty()) {
+                add(ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false))
+            }
+        }
+    }
+
+    LaunchedEffect(messages.size) {
+        chatStore.save(messages.map { StoredChatMessage(it.text, it.fromUser) })
+    }
     var provider by remember { mutableStateOf(PoriProvider.GEMINI) }
     var apiKey by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("gemini-2.5-flash") }
