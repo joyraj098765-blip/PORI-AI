@@ -305,7 +305,20 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     Text("Current state: " + avatarState.name, color = Color(0xFFB6C8D2), fontSize = 11.sp)
                                     Text("Voice output: " + if (voiceOutputEnabled) "ON" else "OFF", color = Color(0xFFB6C8D2), fontSize = 11.sp)
                                 }
-                                "GESTURE" -> PoriGesturePanel()
+                                "GESTURE" -> PoriGesturePanel { gesture ->
+                                    when (gesture) {
+                                        "Thumb_Up" -> { voiceOutputEnabled = true; liveVoiceStatus = "Gesture: Voice output ON" }
+                                        "Closed_Fist" -> { voiceOutputEnabled = false; liveVoiceStatus = "Gesture: Voice output OFF" }
+                                        "Open_Palm" -> {
+                                            if (liveVoiceActive) {
+                                                liveVoiceController.stop()
+                                                liveVoiceActive = false
+                                                liveVoiceStatus = "Gesture: Live voice stopped"
+                                            }
+                                        }
+                                        "Victory" -> activePanel = "CHAT"
+                                    }
+                                }
                                 "VOICE" -> {
                                     Text("GEMINI LIVE • BIDIRECTIONAL AUDIO", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text(liveVoiceStatus, color = Color(0xFF78F3EC), fontSize = 12.sp)
