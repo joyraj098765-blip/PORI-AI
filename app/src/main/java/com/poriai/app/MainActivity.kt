@@ -2,7 +2,6 @@ package com.poriai.app
 
 import android.Manifest
 import android.content.Intent
-import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.RecognitionListener
@@ -523,6 +522,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                         scope.launch {
                                             try {
                                                 val answer = PoriAiClient.analyzeImage(image, settingsStore.load())
+                                                activeBrainModuleIds = setOf(11, 34)
                                                 messages.add(ChatMessage("ছবি বিশ্লেষণ: $answer", false))
                                             } catch (error: Exception) {
                                                 messages.add(ChatMessage("ছবি বিশ্লেষণ করা যায়নি: ${error.message}", false))
