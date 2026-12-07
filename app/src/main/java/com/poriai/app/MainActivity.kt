@@ -147,6 +147,8 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var model by remember { mutableStateOf("gemini-2.5-flash") }
     var baseUrl by remember { mutableStateOf("https://generativelanguage.googleapis.com/v1beta") }
     var settingsLoaded by remember { mutableStateOf(false) }
+    var connectionTestStatus by remember { mutableStateOf("") }
+    var isTestingConnection by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -290,11 +292,19 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         }
                         TextButton(onClick = { activePanel = "VOICE"; showSettings = false }) {
                             Text("VOICE", color = Color(0xFF8AA9B9), fontSize = 9.sp)
-                            TextButton(onClick = { activePanel = "NOTES"; showSettings = false }) { Text("NOTES", color = Color(0xFF8AA9B9), fontSize = 9.sp) }
-                        TextButton(onClick = { activePanel = "AGENT"; showSettings = false }) { Text("AGENT", color = Color(0xFF8AA9B9), fontSize = 9.sp) }
-                        TextButton(onClick = { activePanel = "AWARENESS"; showSettings = false }) { Text("AWARENESS", color = Color(0xFF8AA9B9), fontSize = 9.sp) }
-                        TextButton(onClick = { activePanel = "HISTORY"; showSettings = false }) { Text("HISTORY", color = Color(0xFF8AA9B9), fontSize = 9.sp) }
-                    }
+                        }
+                        TextButton(onClick = { activePanel = "NOTES"; showSettings = false }) {
+                            Text("NOTES", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                        }
+                        TextButton(onClick = { activePanel = "AGENT"; showSettings = false }) {
+                            Text("AGENT", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                        }
+                        TextButton(onClick = { activePanel = "AWARENESS"; showSettings = false }) {
+                            Text("AWARENESS", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                        }
+                        TextButton(onClick = { activePanel = "HISTORY"; showSettings = false }) {
+                            Text("HISTORY", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                        }
                     }
                 }
 
@@ -413,12 +423,64 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                             }
                             OutlinedTextField(
                                 value = apiKey,
-                                onValueChange = { apiKey = it },
+                                onValueChange = { apiKey = it; connectionTestStatus = "" },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("API Key") },
+                                placeholder = { Text(if (apiKey.isBlank()) "Gemini API Key এখানে Paste করো" else "Key সেট করা আছে — পরিবর্তন করতে নতুন Key লিখো") },
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation()
                             )
+                            Text(
+                                if (apiKey.isNotBlank()) "API Key: CONFIGURED • নিরাপদে সংরক্ষিত"
+                                else "API Key: NOT SET • Gemini Key প্রয়োজন",
+                                color = if (apiKey.isNotBlank()) Color(0xFF70F5D0) else Color(0xFFFFC477),
+                                fontSize = 11.sp
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = {
+                                        runCatching {
+                                            settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
+                                        }.onSuccess {
+                                            connectionTestStatus = "API Key নিরাপদে সেভ হয়েছে।"
+                                        }.onFailure {
+                                            connectionTestStatus = "সেভ করা যায়নি: ${it.message ?: "অজানা সমস্যা"}"
+                                        }
+                                    },
+                                    enabled = settingsLoaded && apiKey.isNotBlank()
+                                ) { Text("Save API Key") }
+                                OutlinedButton(
+                                    onClick = {
+                                        isTestingConnection = true
+                                        connectionTestStatus = "Gemini সংযোগ পরীক্ষা হচ্ছে…"
+                                        scope.launch {
+                                            try {
+                                                settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
+                                                val reply = PoriAiClient.chat(
+                                                    listOf(PoriChatMessage("user", "Reply with only OK.")),
+                                                    PoriSettings(provider, apiKey, model, baseUrl)
+                                                )
+                                                connectionTestStatus = "সংযোগ সফল: ${reply.take(80)}"
+                                            } catch (error: Exception) {
+                                                connectionTestStatus = "সংযোগ ব্যর্থ: ${error.message ?: "অজানা সমস্যা"}"
+                                            } finally {
+                                                isTestingConnection = false
+                                            }
+                                        }
+                                    },
+                                    enabled = settingsLoaded && apiKey.isNotBlank() && model.isNotBlank() && !isTestingConnection
+                                ) {
+                                    if (isTestingConnection) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    else Text("Test Connection")
+                                }
+                            }
+                            if (connectionTestStatus.isNotBlank()) {
+                                Text(connectionTestStatus, color = muted, fontSize = 11.sp)
+                            }
                             OutlinedTextField(
                                 value = model,
                                 onValueChange = { model = it },
