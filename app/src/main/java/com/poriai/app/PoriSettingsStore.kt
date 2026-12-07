@@ -18,7 +18,7 @@ enum class PoriProvider(val label: String) {
 data class PoriSettings(
     val provider: PoriProvider = PoriProvider.GEMINI,
     val apiKey: String = "",
-    val model: String = "gemini-2.5-flash",
+    val model: String = "gemini-3.5-flash-lite",
     val baseUrl: String = "https://generativelanguage.googleapis.com/v1beta"
 )
 
@@ -32,7 +32,7 @@ class PoriSettingsStore(context: Context) {
         return PoriSettings(
             provider = provider,
             apiKey = runCatching { decrypt(prefs.getString("api_key", null)) }.getOrDefault(""),
-            model = prefs.getString("model", null) ?: if (provider == PoriProvider.GEMINI) "gemini-2.5-flash" else "",
+            model = prefs.getString("model", null) ?: if (provider == PoriProvider.GEMINI) "gemini-3.5-flash-lite" else "",
             baseUrl = prefs.getString("base_url", null) ?: if (provider == PoriProvider.GEMINI) {
                 "https://generativelanguage.googleapis.com/v1beta"
             } else {
