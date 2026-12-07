@@ -43,11 +43,13 @@ alter table public.pori_conversations enable row level security;
 alter table public.pori_messages enable row level security;
 alter table public.pori_memories enable row level security;
 
+drop policy if exists "Users manage their PORI conversations" on public.pori_conversations;
 create policy "Users manage their PORI conversations"
 on public.pori_conversations for all to authenticated
 using ((select auth.uid()) = user_id)
 with check ((select auth.uid()) = user_id);
 
+drop policy if exists "Users manage their PORI messages" on public.pori_messages;
 create policy "Users manage their PORI messages"
 on public.pori_messages for all to authenticated
 using (
@@ -65,6 +67,7 @@ with check (
   )
 );
 
+drop policy if exists "Users manage their PORI memories" on public.pori_memories;
 create policy "Users manage their PORI memories"
 on public.pori_memories for all to authenticated
 using ((select auth.uid()) = user_id)
