@@ -62,6 +62,7 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
+    var avatarState by remember { mutableStateOf(PoriAvatarState.IDLE) }
     val context = LocalContext.current
     val settingsStore = remember { PoriSettingsStore(context) }
     val chatStore = remember { PoriChatStore(context) }
@@ -100,6 +101,7 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        avatarState = PoriAvatarState.IDLE
         if (!spoken.isNullOrBlank()) input = spoken
     }
 
@@ -142,6 +144,7 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
         messages.add(ChatMessage(question, true))
         input = ""
         isLoading = true
+        avatarState = PoriAvatarState.THINKING
         scope.launch {
             try {
                 val history = messages.map {
@@ -155,8 +158,14 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                 }
                 val reply = PoriAiClient.chat(history, settingsStore.load())
                 messages.add(ChatMessage(reply, false))
-                if (voiceOutputEnabled) onSpeak(reply)
+                if (voiceOutputEnabled) {
+                    avatarState = PoriAvatarState.SPEAKING
+                    onSpeak(reply)
+                    kotlinx.coroutines.delay((reply.length * 42L).coerceIn(1200L, 9000L))
+                }
+                avatarState = PoriAvatarState.IDLE
             } catch (error: Exception) {
+                avatarState = PoriAvatarState.IDLE
                 val message = error.message ?: "AI সার্ভিসে সংযোগ করা যায়নি।"
                 messages.add(ChatMessage("দুঃখিত, $message", false))
             } finally {
@@ -169,11 +178,19 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    PoriFairyAvatar()
+                    PoriFairyAvatar(state = avatarState, size = 76.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("PORI AI", color = fg, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         Text("তোমার ব্যক্তিগত AI সহকারী", color = muted, fontSize = 12.sp)
+                        Text(
+                            when (avatarState) {
+                                PoriAvatarState.LISTENING -> "শুনছি…"
+                                PoriAvatarState.THINKING -> "ভাবছি…"
+                                PoriAvatarState.SPEAKING -> "কথা বলছি…"
+                                PoriAvatarState.IDLE -> "সবসময় তোমার পাশে ✨"
+                            }, color = accent, fontSize = 11.sp
+                        )
                     }
                     IconButton(onClick = { showSettings = !showSettings }) {
                         Icon(Icons.Default.Settings, contentDescription = "Settings", tint = fg)
@@ -316,8 +333,10 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                             putExtra(RecognizerIntent.EXTRA_PROMPT, "পরীকে বলো কী করতে হবে")
                         }
                         try {
+                            avatarState = PoriAvatarState.LISTENING
                             speechLauncher.launch(intent)
                         } catch (_: Exception) {
+                            avatarState = PoriAvatarState.IDLE
                             messages.add(ChatMessage("এই ফোনে Speech Recognition অ্যাপ পাওয়া যায়নি।", false))
                         }
                     }) {
