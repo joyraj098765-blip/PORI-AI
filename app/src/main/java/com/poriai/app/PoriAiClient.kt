@@ -94,9 +94,8 @@ object PoriAiClient {
                     .put("parts", JSONArray().put(JSONObject().put("text", message.text)))
             )
         }
-        val body = JSONObject()
-            .put("contents", contents)
-            .put("generationConfig", JSONObject().put("temperature", 0.7))
+        // Avoid legacy sampling parameters so current Gemini 3.x models accept the request.
+        val body = JSONObject().put("contents", contents)
         val endpoint = "${settings.baseUrl.trimEnd('/')}/models/${settings.model}:generateContent"
         val response = request(endpoint, body, "x-goog-api-key", settings.apiKey)
         val candidates = response.optJSONArray("candidates")
