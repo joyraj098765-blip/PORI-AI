@@ -1,6 +1,8 @@
 package com.poriai.app
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,13 +29,15 @@ object PoriAiClient {
                         PoriProvider.GEMINI -> callGemini(messages, settings)
                         PoriProvider.OPENAI_COMPATIBLE -> callOpenAiCompatible(messages, settings)
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     lastError = error
                     val retryable = error !is ApiResponseException ||
                         error.statusCode == 408 || error.statusCode == 409 ||
                         error.statusCode == 429 || error.statusCode in 500..599
                     if (!retryable || attempt == MAX_ATTEMPTS) break
-                    Thread.sleep(700L * attempt)
+                    delay(700L * attempt)
                 }
             }
             throw IOException(
