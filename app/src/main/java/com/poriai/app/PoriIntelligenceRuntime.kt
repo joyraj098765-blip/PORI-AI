@@ -31,11 +31,10 @@ internal object PoriIntelligenceRuntime {
         val recalled = retrieveRelevantMemories(cleanQuestion, memories)
         val plan = createPlan(cleanQuestion)
         val active = linkedSetOf(1, 2, 3, 8, 15, 45)
-        if (recalled.isNotEmpty()) active.addAll(listOf(4, 19))
+        if (recalled.isNotEmpty()) active.add(4)
         if (agentMode) active.addAll(listOf(5, 9, 20, 26))
 
         val taskModules = classifyTask(cleanQuestion)
-        active.addAll(taskModules)
         val instructions = buildString {
             append("PORI CORE OPERATING RULES:\n")
             append("You are the reasoning and language engine for PORI. Apply relevant capabilities below as real response procedures, not as claims of hidden consciousness.\n")
