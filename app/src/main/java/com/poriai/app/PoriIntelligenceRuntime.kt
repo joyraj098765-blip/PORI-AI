@@ -32,7 +32,7 @@ internal object PoriIntelligenceRuntime {
         val plan = createPlan(cleanQuestion)
         val active = linkedSetOf(1, 2, 3, 8, 15, 45)
         if (recalled.isNotEmpty()) active.addAll(listOf(4, 19))
-        if (agentMode) active.addAll(listOf(5, 26))
+        if (agentMode) active.addAll(listOf(5, 9, 20, 26))
 
         val taskModules = classifyTask(cleanQuestion)
         active.addAll(taskModules)
