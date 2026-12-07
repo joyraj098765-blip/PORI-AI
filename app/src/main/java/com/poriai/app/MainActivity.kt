@@ -387,10 +387,17 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     Button(onClick = { agentMode = !agentMode }) { Text(if (agentMode) "Agent Mode বন্ধ" else "Agent Mode চালু") }
                                 }
                                 "AWARENESS" -> {
-                                    PoriVisionPanel { question ->
-                                        messages.add(ChatMessage(question, true))
+                                    PoriVisionPanel { image ->
                                         activePanel = "CHAT"
-                                        input = question
+                                        isLoading = true
+                                        scope.launch {
+                                            try {
+                                                val answer = PoriAiClient.analyzeImage(image, settingsStore.load())
+                                                messages.add(ChatMessage("ছবি বিশ্লেষণ: $answer", false))
+                                            } catch (error: Exception) {
+                                                messages.add(ChatMessage("ছবি বিশ্লেষণ করা যায়নি: ${error.message}", false))
+                                            } finally { isLoading = false }
+                                        }
                                     }
                                     TextButton(onClick = { activePanel = "GESTURE" }) { Text("Gesture Camera খুলুন") }
                                 }
