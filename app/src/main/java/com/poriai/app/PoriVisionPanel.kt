@@ -21,7 +21,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 
 @Composable
-internal fun PoriVisionPanel(onSceneQuestion: (String) -> Unit) {
+internal fun PoriVisionPanel(onSceneQuestion: (Bitmap) -> Unit) {
     val context = LocalContext.current
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var status by remember { mutableStateOf("ছবি বেছে OCR চালাও অথবা AI-কে দৃশ্য বিশ্লেষণ করতে বলো।") }
@@ -58,7 +58,7 @@ internal fun PoriVisionPanel(onSceneQuestion: (String) -> Unit) {
                         .addOnFailureListener { status = "OCR ব্যর্থ: ${it.message}"; busy = false }
                 }) { Text("OCR চালাও") }
                 Button(enabled = !busy, onClick = {
-                    onSceneQuestion("এই ছবিটি বিশ্লেষণ করো। দৃশ্যের বস্তু, পরিবেশ, দৃশ্যমান লেখা, সম্ভাব্য কার্যকর তথ্য এবং অনিশ্চয়তা বাংলায় বর্ণনা করো।")
+                    onSceneQuestion(image)
                 }) { Text("AI দৃশ্য বিশ্লেষণ") }
             }
             if (extractedText.isNotBlank()) {
