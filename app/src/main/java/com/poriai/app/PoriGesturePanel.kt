@@ -85,11 +85,10 @@ internal fun PoriGesturePanel() {
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(recognizer) {
         onDispose {
-            enabled = false
+            unbindGestureCamera(context)
             recognizer?.close()
-            recognizer = null
             executor.shutdown()
         }
     }
@@ -129,7 +128,7 @@ internal fun PoriGesturePanel() {
                     },
                     update = { }
                 )
-                Button(onClick = { enabled = false; status = "ক্যামেরা বন্ধ" }) { Text("ক্যামেরা বন্ধ করো") }
+                Button(onClick = { enabled = false; unbindGestureCamera(context); status = "ক্যামেরা বন্ধ" }) { Text("ক্যামেরা বন্ধ করো") }
             }
             Text("ক্যামেরা শুধু এই প্যানেল চালু করলে কাজ করে। শনাক্তকরণ ফোনেই হয়; কোনো ছবি সংরক্ষণ বা আপলোড করা হয় না।",
                 color = Color(0xFF91A9B8), fontSize = 10.sp)
@@ -198,4 +197,11 @@ private fun bindGestureCamera(
             onStatus("ক্যামেরা চালু করা যায়নি: ${error.message ?: "unknown"}")
         }
     }, ContextCompat.getMainExecutor(context))
+}
+
+private fun unbindGestureCamera(context: Context) {
+    runCatching {
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({ runCatching { future.get().unbindAll() } }, ContextCompat.getMainExecutor(context))
+    }
 }
