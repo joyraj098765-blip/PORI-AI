@@ -142,7 +142,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         mutableStateListOf<ChatMessage>().apply {
             addAll(chatStore.load().map { ChatMessage(it.text, it.fromUser) })
             if (isEmpty()) {
-                add(ChatMessage("হ্যালো! আমি পরী AI 🧚‍♀️ তোমার কী কাজে সাহায্য করতে পারি?", false))
+                add(ChatMessage("হ্যালো! আমি PORI AI। কীভাবে সাহায্য করতে পারি?", false))
             }
         }
     }
@@ -279,7 +279,6 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                     ) {
                         PoriNavTile("◉", "MEMORY", Color(0xFF55E8F0), onClick = { activePanel = "MEMORY"; showSettings = false })
                         PoriNavTile("▣", "SKILLS", Color(0xFF69F5B1), onClick = { activePanel = "SKILLS"; showSettings = false })
-                        PoriNavTile("◇", "CHARACTER", Color(0xFFFF739C), onClick = { activePanel = "CHARACTER"; showSettings = false })
                         PoriNavTile("⚙", "SETTING", Color(0xFF8FCBFF), onClick = { showSettings = !showSettings; activePanel = "CHAT" })
                     }
                     PoriHologramVisual(
@@ -352,19 +351,6 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     ).forEach { Text("• " + it, color = Color(0xFFB6C8D2), fontSize = 11.sp) }
                                     Divider(color = Color(0xFF29475A))
                                     PoriAndroidSkillsPanel()
-                                }
-                                "CHARACTER" -> {
-                                    Text("PORI • Holographic AI", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text("বর্তমান অবস্থা: " + avatarState.name, color = Color(0xFFB6C8D2), fontSize = 11.sp)
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text("বাংলা ভয়েস উত্তর", color = Color(0xFFB6C8D2), fontSize = 11.sp)
-                                        Switch(checked = voiceOutputEnabled, onCheckedChange = { voiceOutputEnabled = it })
-                                    }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Dark interface", color = Color(0xFFB6C8D2), fontSize = 11.sp)
-                                        Switch(checked = darkMode, onCheckedChange = { darkMode = it })
-                                    }
-                                    Text("ব্যক্তিত্ব ও ভয়েসের উন্নত কাস্টমাইজেশন ভবিষ্যৎ সংস্করণে যোগ হবে।", color = Color(0xFFB6C8D2), fontSize = 10.sp)
                                 }
                                 "NOTES" -> {
                                     notesRevision
@@ -450,6 +436,15 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
                             Text("AI সেটিংস", color = fg, fontWeight = FontWeight.Bold)
+                            Text("Particle Hologram-ই PORI-এর মূল ভিজ্যুয়াল। কোনো আলাদা character/avatar নেই।", color = muted, fontSize = 11.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("বাংলা ভয়েস উত্তর", color = muted, fontSize = 12.sp)
+                                Switch(checked = voiceOutputEnabled, onCheckedChange = { voiceOutputEnabled = it })
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Dark interface", color = muted, fontSize = 12.sp)
+                                Switch(checked = darkMode, onCheckedChange = { darkMode = it })
+                            }
                             Text("API Key সেভ করতে নিচের Save API Key চাপুন।", color = muted, fontSize = 11.sp)
                             Text("Provider", color = muted, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -635,7 +630,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         }
                     }
                     if (isLoading) {
-                        item { Text("পরী উত্তর তৈরি করছে…", color = muted, fontSize = 12.sp) }
+                        item { Text("PORI উত্তর তৈরি করছে…", color = muted, fontSize = 12.sp) }
                     }
                 }
 
@@ -649,7 +644,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, "পরীকে বলো কী করতে হবে")
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "PORI-কে বলো কী করতে হবে")
                         }
                         try {
                             avatarState = PoriAvatarState.LISTENING
@@ -668,7 +663,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 15.sp),
                         decorationBox = { inner ->
                             Box {
-                                if (input.isEmpty()) Text("পরীকে কিছু বলো...", color = muted)
+                                if (input.isEmpty()) Text("PORI-কে কিছু বলো...", color = muted)
                                 inner()
                             }
                         }
