@@ -51,7 +51,7 @@ internal class PoriLiveVoiceController(
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 val setup = JSONObject()
                     .put("setup", JSONObject()
-                        .put("model", "models/gemini-2.5-flash-native-audio-preview-12-2025")
+                        .put("model", "models/gemini-3.8-live")
                         .put("generationConfig", JSONObject().put("responseModalities", org.json.JSONArray().put("AUDIO")))
                         .put("systemInstruction", JSONObject().put("parts", org.json.JSONArray().put(
                             JSONObject().put("text", "You are PORI, a warm, helpful multilingual voice assistant. Speak naturally and reply in the language the user uses.")
