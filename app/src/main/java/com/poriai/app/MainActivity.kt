@@ -126,6 +126,8 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     }
     val chatStore = remember { PoriChatStore(context) }
     val memoryStore = remember { PoriMemoryStore(context) }
+    val notesStore = remember { PoriNotesStore(context) }
+    var noteDraft by remember { mutableStateOf("") }
     var agentMode by remember { mutableStateOf(false) }
     var voiceOutputEnabled by remember { mutableStateOf(true) }
     val messages = remember {
@@ -288,7 +290,11 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         }
                         TextButton(onClick = { activePanel = "VOICE"; showSettings = false }) {
                             Text("VOICE", color = Color(0xFF8AA9B9), fontSize = 9.sp)
-                        }
+                            TextButton(onClick = { activePanel = "NOTES"; showSettings = false }) { Text("NOTES", color = Color(0xFF8AA9B9), fontSize = 9.sp) }
+                        TextButton(onClick = { activePanel = "AGENT"; showSettings = false }) { Text("AGENT", color = Color(0xFF8AA9B9), fontSize = 9.sp) }
+                        TextButton(onClick = { activePanel = "AWARENESS"; showSettings = false }) { Text("AWARENESS", color = Color(0xFF8AA9B9), fontSize = 9.sp) }
+                        TextButton(onClick = { activePanel = "HISTORY"; showSettings = false }) { Text("HISTORY", color = Color(0xFF8AA9B9), fontSize = 9.sp) }
+                    }
                     }
                 }
 
@@ -312,6 +318,33 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     Text("PORI • Holographic AI", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text("Current state: " + avatarState.name, color = Color(0xFFB6C8D2), fontSize = 11.sp)
                                     Text("Voice output: " + if (voiceOutputEnabled) "ON" else "OFF", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                }
+                                "NOTES" -> {
+                                    Text("এই ডিভাইসে ব্যক্তিগত নোট", color = Color(0xFFDAE9F0), fontSize = 12.sp)
+                                    OutlinedTextField(value = noteDraft, onValueChange = { noteDraft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("নতুন নোট") }, minLines = 2)
+                                    Button(onClick = { if (notesStore.add(noteDraft)) noteDraft = "" }, enabled = noteDraft.isNotBlank()) { Text("নোট সংরক্ষণ") }
+                                    notesStore.all().takeLast(30).reversed().forEach { note ->
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(note, color = Color(0xFFB6C8D2), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                            TextButton(onClick = { notesStore.remove(note) }) { Text("মুছুন") }
+                                        }
+                                    }
+                                    if (notesStore.all().isEmpty()) Text("এখনো কোনো নোট নেই।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                }
+                                "HISTORY" -> {
+                                    Text("সাম্প্রতিক কথোপকথন: ${messages.size}", color = Color(0xFFDAE9F0), fontSize = 12.sp)
+                                    Text("সর্বোচ্চ ৫০০টি মেসেজ এই ফোনে রাখা হয়।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Button(onClick = { messages.clear(); chatStore.clear(); messages.add(ChatMessage("চ্যাট ইতিহাস পরিষ্কার করা হয়েছে।", false)) }) { Text("চ্যাট ইতিহাস মুছুন") }
+                                }
+                                "AGENT" -> {
+                                    Text("নিরাপদ Agent Planner", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Agent এখন কাজকে ধাপে ভাগ করে, ঝুঁকি জানায় এবং অনুমতি চায়। বাহ্যিক অ্যাপ নিয়ন্ত্রণ বা নিজে থেকে মেসেজ পাঠানো এখনো চালু নয়।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Button(onClick = { agentMode = !agentMode }) { Text(if (agentMode) "Agent Mode বন্ধ" else "Agent Mode চালু") }
+                                }
+                                "AWARENESS" -> {
+                                    Text("Awareness / Vision", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("ক্যামেরা-ভিত্তিক Gesture Recognition Gesture প্যানেলে আছে। ছবির OCR ও পরিবেশ বিশ্লেষণ এখনো যুক্ত হয়নি।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Button(onClick = { activePanel = "GESTURE" }) { Text("Gesture Camera খুলুন") }
                                 }
                                 "GESTURE" -> PoriGesturePanel { gesture ->
                                     when (gesture) {
