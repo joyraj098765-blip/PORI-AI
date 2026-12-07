@@ -39,7 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.sin
+import android.content.Context
 import android.graphics.BitmapFactory
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -94,22 +96,51 @@ internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Mod
         PoriAvatarState.SPEAKING -> "● PORI IS SPEAKING"
         PoriAvatarState.IDLE -> "● PORI IS READY"
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var emiliaImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     LaunchedEffect(Unit) {
-        emiliaImage = withContext(Dispatchers.IO) {
+        // Show the last successfully downloaded artwork immediately, even when offline.
+        val cachedArtwork = withContext(Dispatchers.IO) {
             runCatching {
+                val cacheFile = File(context.filesDir, "emilia_hologram_cache.webp")
+                if (cacheFile.exists() && cacheFile.length() > 0L) {
+                    BitmapFactory.decodeFile(cacheFile.absolutePath)?.asImageBitmap()
+                } else null
+            }.getOrNull()
+        }
+        if (cachedArtwork != null) emiliaImage = cachedArtwork
+
+        // Refresh the cache only after a complete, valid image download.
+        // Any network failure leaves the previous cached artwork untouched.
+        val refreshedArtwork = withContext(Dispatchers.IO) {
+            runCatching {
+                val client = OkHttpClient.Builder()
+                    .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+                    .callTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
                 val request = Request.Builder()
                     .url("https://re-zero-anime.jp/tv/assets/character/c/2a.webp?v2=")
                     .header("User-Agent", "PORI-AI-Android")
                     .build()
-                OkHttpClient().newCall(request).execute().use { response ->
+                client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) error("Emilia artwork unavailable")
-                    val bitmap = response.body?.byteStream()?.use { BitmapFactory.decodeStream(it) }
-                        ?: error("Empty Emilia artwork")
+                    val bytes = response.body?.bytes() ?: error("Empty Emilia artwork")
+                    if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) error("Invalid Emilia artwork size")
+                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: error("Downloaded Emilia artwork is not a valid image")
+                    val cacheFile = File(context.filesDir, "emilia_hologram_cache.webp")
+                    val tempFile = File(context.filesDir, "emilia_hologram_cache.tmp")
+                    tempFile.writeBytes(bytes)
+                    if (!tempFile.renameTo(cacheFile)) {
+                        tempFile.copyTo(cacheFile, overwrite = true)
+                        tempFile.delete()
+                    }
                     bitmap.asImageBitmap()
                 }
             }.getOrNull()
         }
+        if (refreshedArtwork != null) emiliaImage = refreshedArtwork
     }
 
     Column(
