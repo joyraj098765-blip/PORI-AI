@@ -54,13 +54,13 @@ internal object PoriMathEngine {
         }
 
         private fun term(): Double {
-            var value = power()
+            var value = unary()
             while (true) {
                 spaces()
                 value = when {
-                    take('*') -> value * power()
+                    take('*') -> value * unary()
                     take('/') -> {
-                        val divisor = power()
+                        val divisor = unary()
                         require(divisor != 0.0) { "Division by zero" }
                         value / divisor
                     }
@@ -75,10 +75,10 @@ internal object PoriMathEngine {
         }
 
         private fun power(): Double {
-            val base = unary()
+            val base = primary()
             spaces()
             if (!take('^')) return base
-            val exponent = power()
+            val exponent = unary()
             require(kotlin.math.abs(exponent) <= 12.0) { "Exponent too large" }
             return base.powSafe(exponent)
         }
