@@ -30,9 +30,9 @@ internal object PoriIntelligenceRuntime {
         val bounded = trimContext(recent, MAX_CONTEXT_CHARS)
         val recalled = retrieveRelevantMemories(cleanQuestion, memories)
         val plan = createPlan(cleanQuestion)
-        val active = linkedSetOf(1, 2, 3, 8, 9, 10, 15, 41, 44, 45)
+        val active = linkedSetOf(1, 2, 3, 8, 15, 45)
         if (recalled.isNotEmpty()) active.addAll(listOf(4, 19))
-        if (agentMode) active.addAll(listOf(5, 6, 7, 20, 21, 26, 38, 42))
+        if (agentMode) active.addAll(listOf(5, 26))
 
         val instructions = buildString {
             append("PORI CORE OPERATING RULES:\n")
