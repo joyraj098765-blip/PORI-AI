@@ -1,6 +1,7 @@
 package com.poriai.app
 
 import java.math.BigDecimal
+import kotlin.math.pow
 
 /**
  * Small, deterministic offline arithmetic evaluator.
@@ -117,6 +118,6 @@ internal object PoriMathEngine {
             return false
         }
 
-        private fun Double.powSafe(exponent: Double): Double = kotlin.math.pow(this, exponent)
+        private fun Double.powSafe(exponent: Double): Double = this.pow(exponent)
     }
 }
