@@ -21,7 +21,7 @@ internal object PoriMultiAgentOrchestrator {
         val plan = PoriAiClient.chat(plannerMessages, settings)
 
         val specialistMessages = run.promptMessages + PoriChatMessage(
-            "user",
+            "system",
             "Planner Agent-এর প্রস্তাবিত পরিকল্পনা:\n$plan\n" +
                 "এখন উপলব্ধ তথ্য ও সীমার মধ্যে কাজটি সম্পন্ন করে উত্তর দাও।"
         )
