@@ -12,7 +12,7 @@ import javax.microedition.khronos.opengles.GL10
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Procedural low-poly 3D fairy rendered locally with OpenGL ES 2.0. */
+/** Procedural low-poly 3D fairy rendered locally with OpenGL ES 2.0. All geometry is generated on-device. */
 internal class PoriFairy3DRenderer : GLSurfaceView.Renderer {
     @Volatile private var avatarState = PoriAvatarState.IDLE
     @Volatile private var mouth = 0f
