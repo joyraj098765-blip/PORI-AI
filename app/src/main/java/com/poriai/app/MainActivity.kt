@@ -4,6 +4,15 @@ import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
@@ -43,9 +52,93 @@ private data class ChatMessage(val text: String, val fromUser: Boolean)
 class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
     private var mouthOpen by mutableFloatStateOf(0f)
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var speechNetworkCallback: ConnectivityManager.NetworkCallback? = null
+
+    internal fun startSpeechRecognition(
+        onResult: (String) -> Unit,
+        onState: (Boolean) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (!PoriNetworkGate.isOnline(this)) {
+            onState(false)
+            onError("ইন্টারনেট নেই — মাইক্রোফোন বন্ধ রাখা হয়েছে।")
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            onState(false)
+            onError("এই ফোনে Speech Recognition সুবিধা নেই।")
+            return
+        }
+        stopSpeechRecognition(onState)
+        val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        speechRecognizer = recognizer
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { onState(true) }
+            override fun onBeginningOfSpeech() { onState(true) }
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() { onState(false) }
+            override fun onError(error: Int) {
+                releaseSpeechRecognizer()
+                onState(false)
+                if (PoriNetworkGate.isOnline(this@MainActivity)) {
+                    onError("ভয়েস শনাক্ত করা যায়নি (কোড $error)। আবার চেষ্টা করো।")
+                } else {
+                    onError("ইন্টারনেট বিচ্ছিন্ন — মাইক্রোফোন বন্ধ করা হয়েছে।")
+                }
+            }
+            override fun onResults(results: Bundle?) {
+                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()?.trim().orEmpty()
+                releaseSpeechRecognizer()
+                onState(false)
+                if (spoken.isNotBlank()) onResult(spoken)
+            }
+            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        }
+        runCatching { recognizer.startListening(intent) }.onFailure {
+            releaseSpeechRecognizer()
+            onState(false)
+            onError("ভয়েস ইনপুট চালু করা যায়নি: ${it.message}")
+        }
+    }
+
+    internal fun stopSpeechRecognition(onState: (Boolean) -> Unit = {}) {
+        val current = speechRecognizer ?: return
+        speechRecognizer = null
+        runCatching { current.cancel() }
+        runCatching { current.destroy() }
+        onState(false)
+    }
+
+    private fun releaseSpeechRecognizer() {
+        val current = speechRecognizer ?: return
+        speechRecognizer = null
+        runCatching { current.destroy() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onLost(network: Network) {
+                runOnUiThread { stopSpeechRecognition() }
+            }
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                if (!validated) runOnUiThread { stopSpeechRecognition() }
+            }
+        }
+        speechNetworkCallback = callback
+        runCatching { connectivity.registerDefaultNetworkCallback(callback) }
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale("bn", "BD")
@@ -82,6 +175,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        stopSpeechRecognition()
+        speechNetworkCallback?.let { callback ->
+            runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(callback) }
+        }
+        speechNetworkCallback = null
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()
@@ -175,15 +273,22 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         settingsLoaded = true
     }
 
-    val speechLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        avatarState = PoriAvatarState.IDLE
-        if (!spoken.isNullOrBlank()) {
-            input = spoken
-            autoSendVoice = true
+    fun beginSpeechRecognition() {
+        val host = context as? MainActivity
+        if (host == null) {
+            avatarState = PoriAvatarState.IDLE
+            messages.add(ChatMessage("ভয়েস ইনপুট চালু করা যায়নি।", false))
+            return
         }
+        host.startSpeechRecognition(
+            onResult = { spoken -> input = spoken; autoSendVoice = true },
+            onState = { listening -> avatarState = if (listening) PoriAvatarState.LISTENING else PoriAvatarState.IDLE },
+            onError = { message -> avatarState = PoriAvatarState.IDLE; messages.add(ChatMessage(message, false)) }
+        )
+    }
+    val speechMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) beginSpeechRecognition()
+        else messages.add(ChatMessage("ভয়েস ইনপুটের জন্য Microphone permission দরকার।", false))
     }
 
     val bg = if (darkMode) Color(0xFF090D22) else Color(0xFFF7F4FF)
@@ -678,17 +783,10 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                             messages.add(ChatMessage("ইন্টারনেট সংযোগ নেই। PORI অফলাইনে কোনো কথা শুনবে না।", false))
                             return@IconButton
                         }
-                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, "PORI-কে বলো কী করতে হবে")
-                        }
-                        try {
-                            avatarState = PoriAvatarState.LISTENING
-                            speechLauncher.launch(intent)
-                        } catch (_: Exception) {
-                            avatarState = PoriAvatarState.IDLE
-                            messages.add(ChatMessage("এই ফোনে Speech Recognition অ্যাপ পাওয়া যায়নি।", false))
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            beginSpeechRecognition()
+                        } else {
+                            speechMicPermission.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     }) {
                         Icon(Icons.Default.Mic, contentDescription = "Voice input", tint = accent)
