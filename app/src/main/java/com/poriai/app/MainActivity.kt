@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -36,13 +37,39 @@ private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
+    private var mouthOpen by mutableFloatStateOf(0f)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) tts?.language = Locale("bn", "BD")
+            if (status == TextToSpeech.SUCCESS) {
+                tts?.language = Locale("bn", "BD")
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {
+                        runOnUiThread { mouthOpen = 0.22f }
+                    }
+                    override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                        val spokenChunk = tts?.let { engine ->
+                            runCatching {
+                                // TTS range callbacks provide character offsets for the active utterance.
+                                end - start
+                            }.getOrDefault(1)
+                        } ?: 1
+                        runOnUiThread {
+                            mouthOpen = (0.18f + spokenChunk * 0.055f).coerceIn(0.18f, 0.82f)
+                        }
+                    }
+                    override fun onDone(utteranceId: String?) {
+                        runOnUiThread { mouthOpen = 0f }
+                    }
+                    @Deprecated("Deprecated by Android")
+                    override fun onError(utteranceId: String?) {
+                        runOnUiThread { mouthOpen = 0f }
+                    }
+                })
+            }
         }
-        setContent { PoriApp(onSpeak = { speak(it) }) }
+        setContent { PoriApp(onSpeak = { speak(it) }, mouthOpen = mouthOpen) }
     }
 
     private fun speak(text: String) {
@@ -57,7 +84,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PoriApp(onSpeak: (String) -> Unit) {
+private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var darkMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
@@ -178,7 +205,7 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    PoriFairyAvatar(state = avatarState, size = 76.dp)
+                    PoriFairyAvatar(state = avatarState, mouthOpen = mouthOpen, size = 124.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("PORI AI", color = fg, fontSize = 23.sp, fontWeight = FontWeight.Bold)
