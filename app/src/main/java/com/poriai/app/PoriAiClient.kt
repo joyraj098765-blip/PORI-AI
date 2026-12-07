@@ -9,7 +9,6 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 data class PoriChatMessage(val role: String, val text: String)
 
@@ -59,9 +58,8 @@ object PoriAiClient {
         val body = JSONObject()
             .put("contents", contents)
             .put("generationConfig", JSONObject().put("temperature", 0.7))
-        val key = URLEncoder.encode(settings.apiKey, "UTF-8")
-        val endpoint = "${settings.baseUrl.trimEnd('/')}/models/${settings.model}:generateContent?key=$key"
-        val response = request(endpoint, body, null)
+        val endpoint = "${settings.baseUrl.trimEnd('/')}/models/${settings.model}:generateContent"
+        val response = request(endpoint, body, "x-goog-api-key", settings.apiKey)
         val candidates = response.optJSONArray("candidates")
             ?: throw IOException("AI থেকে কোনো উত্তর আসেনি।")
         val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
@@ -89,7 +87,7 @@ object PoriAiClient {
             .put("messages", messageArray)
             .put("temperature", 0.7)
         val endpoint = "${settings.baseUrl.trimEnd('/')}/chat/completions"
-        val response = request(endpoint, body, settings.apiKey)
+        val response = request(endpoint, body, "Authorization", "Bearer ${settings.apiKey}")
         val answer = response.optJSONArray("choices")
             ?.optJSONObject(0)
             ?.optJSONObject("message")
@@ -100,14 +98,15 @@ object PoriAiClient {
         return answer
     }
 
-    private fun request(endpoint: String, body: JSONObject, bearerKey: String?): JSONObject {
+    private fun request(endpoint: String, body: JSONObject, authHeader: String?, authValue: String?): JSONObject {
+        require(URL(endpoint).protocol == "https") { "API Base URL অবশ্যই HTTPS হতে হবে।" }
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15_000
             readTimeout = 45_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            if (!bearerKey.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $bearerKey")
+            if (!authHeader.isNullOrBlank() && !authValue.isNullOrBlank()) setRequestProperty(authHeader, authValue)
         }
         try {
             connection.outputStream.use { output ->
