@@ -94,7 +94,7 @@ internal fun PoriBrainPanel(state: PoriAvatarState, isOnline: Boolean, memoryCou
         Text("LOCAL SMART MEMORY: $memoryCount", color = Color(0xFF80F4EF), fontSize = 10.sp)
         Divider(color = Color(0xFF29475A))
         PoriBrainRegistry.modules.forEach { module ->
-            val active = module.id in activeIds
+            val active = module.id in activeIds && module.readiness != BrainReadiness.PLANNED
             val label = when {
                 active -> "ACTIVE"
                 module.readiness == BrainReadiness.READY -> "READY"
