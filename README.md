@@ -28,7 +28,7 @@ A Bengali-first Android AI assistant built with Jetpack Compose.
 4. Enter your API key and model ID, then tap **Save API Key**.
 5. Tap **Test Connection** to send a small test prompt.
 
-Gemini defaults to `https://generativelanguage.googleapis.com/v1beta` and `gemini-2.5-flash`. OpenAI-compatible defaults to `https://api.openai.com/v1`; use a model enabled for your account.
+Gemini defaults to `https://generativelanguage.googleapis.com/v1beta` and `gemini-3.5-flash-lite`. Settings include shortcuts for Gemini 3.5 Flash-Lite and 3.1 Flash-Lite; 2.5 Flash-Lite is retained as a legacy option and may be restricted for new users. Flash-Lite is for standard GenerateContent chat/image analysis, not Gemini Live audio. OpenAI-compatible defaults to `https://api.openai.com/v1`; use a model enabled for your account. OpenAI-compatible defaults to `https://api.openai.com/v1`; use a model enabled for your account.
 
 The app encrypts the API key with an AES key held by Android Keystore. The key is not committed to source control or printed to app logs. Chat text is sent to the selected AI provider to generate replies. API usage may incur charges or provider quotas; PORI does not supply API credits or keys.
 
