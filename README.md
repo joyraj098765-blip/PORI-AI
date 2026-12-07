@@ -9,7 +9,7 @@ A Bengali-first Android AI assistant built with Jetpack Compose.
 - Scrollable provider settings, Save API Key, and Test Connection controls
 - Android speech recognition input and Bengali Text-to-Speech replies
 - Gemini Live bidirectional audio session (requires microphone permission and compatible model/API access; physical-device validation is still required)
-- CameraX + MediaPipe gesture recognition with explicit camera permission
+- CameraX + MediaPipe gesture recognition with explicit camera permission\n- On-device OCR using ML Kit for user-selected images\n- Gemini / OpenAI-compatible image scene analysis for user-selected images\n- Confirm-before-launch Android skill runtime for HTTPS browser, dialer, SMS composer, email composer, and Maps
 - Local chat history (up to 500 messages)
 - Explicit, user-controlled local memory (up to 100 entries)
 - Local notes (up to 200 entries)
@@ -41,10 +41,10 @@ The app encrypts the API key with an AES key held by Android Keystore. The key i
 
 This repository is an evolving Android assistant, not a fully autonomous general-purpose agent.
 
-- The avatar is procedural / stylized, not a production rigged photorealistic particle-human model.
-- Awareness currently includes camera gesture recognition; general scene understanding and OCR are not implemented.
+- The avatar is a procedural animated particle human silhouette, not a production rigged photorealistic 3D model.
+- Awareness supports local OCR and provider-based analysis of user-selected still images; live continuous scene understanding from the camera is not implemented.
 - Agent mode creates a plan and safety guidance; it does not execute arbitrary actions in other apps.
-- Skills are an inventory of implemented capabilities, not a downloadable skill/plugin runtime.
+- Skills runtime currently provides a small built-in set of confirmed Android intents, not a downloadable third-party plugin runtime. SMS and email open composers; PORI does not send messages itself.
 - Character controls currently include voice output and theme; richer personality and voice configuration remain future work.
 - No silent SMS, calls, WhatsApp/Instagram actions, arbitrary screen tapping, or remote PC control.
 - Background always-on microphone is not provided. Android background microphone use requires a properly declared foreground service and visible notification.
