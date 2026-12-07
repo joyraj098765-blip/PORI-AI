@@ -1,5 +1,6 @@
 package com.poriai.app
 
+import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -26,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -91,6 +94,25 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var activePanel by remember { mutableStateOf("CHAT") }
     var isLoading by remember { mutableStateOf(false) }
     var autoSendVoice by remember { mutableStateOf(false) }
+    var liveVoiceStatus by remember { mutableStateOf("লাইভ ভয়েস বন্ধ") }
+    var liveVoiceActive by remember { mutableStateOf(false) }
+    val liveVoiceController = remember {
+        PoriLiveVoiceController(
+            onStatus = { liveVoiceStatus = it },
+            onError = { liveVoiceStatus = it; liveVoiceActive = false }
+        )
+    }
+    val liveMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            liveVoiceActive = true
+            liveVoiceController.start(settingsStore.load().apiKey)
+        } else {
+            liveVoiceStatus = "মাইক্রোফোনের অনুমতি দরকার"
+        }
+    }
+    DisposableEffect(liveVoiceController) {
+        onDispose { liveVoiceController.stop() }
+    }
     var avatarState by remember { mutableStateOf(PoriAvatarState.IDLE) }
     val context = LocalContext.current
     val settingsStore = remember { PoriSettingsStore(context) }
@@ -252,7 +274,14 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("• VISUAL HUB  READY", color = Color(0xFF70DDE0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Text("◉ GESTURE  •  VOICE", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { activePanel = "GESTURE"; showSettings = false }) {
+                            Text("GESTURE", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                        }
+                        TextButton(onClick = { activePanel = "VOICE"; showSettings = false }) {
+                            Text("VOICE", color = Color(0xFF8AA9B9), fontSize = 9.sp)
+                        }
+                    }
                 }
 
                 if (!showSettings && activePanel != "CHAT") {
@@ -275,6 +304,22 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     Text("PORI • Holographic AI", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text("Current state: " + avatarState.name, color = Color(0xFFB6C8D2), fontSize = 11.sp)
                                     Text("Voice output: " + if (voiceOutputEnabled) "ON" else "OFF", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                }
+                                "GESTURE" -> PoriGesturePanel()
+                                "VOICE" -> {
+                                    Text("GEMINI LIVE • BIDIRECTIONAL AUDIO", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(liveVoiceStatus, color = Color(0xFF78F3EC), fontSize = 12.sp)
+                                    Text("একই সংযোগে অডিও পাঠানো ও শোনা হবে। এই স্ক্রিন খোলা থাকলেই মাইক্রোফোন সক্রিয় থাকবে।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    if (liveVoiceActive) {
+                                        Button(onClick = { liveVoiceController.stop(); liveVoiceActive = false; liveVoiceStatus = "লাইভ সেশন বন্ধ" }) { Text("লাইভ ভয়েস বন্ধ করো") }
+                                    } else {
+                                        Button(onClick = {
+                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                                liveVoiceActive = true
+                                                liveVoiceController.start(settingsStore.load().apiKey)
+                                            } else liveMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                        }) { Text("লাইভ ভয়েস শুরু করো") }
+                                    }
                                 }
                             }
                         }
