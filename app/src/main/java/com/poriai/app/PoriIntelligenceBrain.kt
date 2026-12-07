@@ -2,6 +2,7 @@ package com.poriai.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -78,7 +79,7 @@ internal fun PoriBrainPanel(state: PoriAvatarState, isOnline: Boolean, memoryCou
     val ready = PoriBrainRegistry.modules.count { it.readiness == BrainReadiness.READY }
     val partial = PoriBrainRegistry.modules.count { it.readiness == BrainReadiness.PARTIAL }
     val planned = PoriBrainRegistry.modules.size - ready - partial
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("PORI INTELLIGENT BRAIN", color = Color(0xFF80F4EF), fontWeight = FontWeight.Black, fontSize = 13.sp)
         Text("৪৫টি মডিউলের বাস্তবায়ন অবস্থা; শুধু সংশ্লিষ্ট কাজই Active দেখায়", color = Color(0xFFB6C8D2), fontSize = 10.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -117,7 +118,7 @@ internal fun PoriBrainPanel(state: PoriAvatarState, isOnline: Boolean, memoryCou
 }
 
 @Composable
-private fun Summary(label: String, count: Int, tint: Color) {
+private fun RowScope.Summary(label: String, count: Int, tint: Color) {
     Column(Modifier.weight(1f).background(Color(0xFF14283D), RoundedCornerShape(8.dp)).padding(8.dp)) {
         Text(count.toString(), color = tint, fontSize = 18.sp, fontWeight = FontWeight.Black)
         Text(label, color = Color(0xFFB6C8D2), fontSize = 8.sp)
