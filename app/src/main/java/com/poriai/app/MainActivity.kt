@@ -442,6 +442,9 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
                             Text("AI সেটিংস", color = fg, fontWeight = FontWeight.Bold)
+                            Divider(color = muted.copy(alpha = 0.35f))
+                            PoriEmailOtpPanel()
+                            Divider(color = muted.copy(alpha = 0.35f))
                             Text("Particle Hologram-ই PORI-এর মূল ভিজ্যুয়াল। কোনো আলাদা character/avatar নেই।", color = muted, fontSize = 11.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("বাংলা ভয়েস উত্তর", color = muted, fontSize = 12.sp)
