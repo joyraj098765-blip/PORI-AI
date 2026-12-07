@@ -11,6 +11,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -396,10 +398,15 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         colors = CardDefaults.cardColors(containerColor = surface)
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 420.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
                             Text("AI সেটিংস", color = fg, fontWeight = FontWeight.Bold)
+                            Text("API Key সেভ করতে নিচের Save API Key চাপুন।", color = muted, fontSize = 11.sp)
                             Text("Provider", color = muted, fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(
