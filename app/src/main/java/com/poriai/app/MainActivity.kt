@@ -110,7 +110,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     }
     var provider by remember { mutableStateOf(PoriProvider.GEMINI) }
     var apiKey by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf("gemini-2.5-flash") }
+    var model by remember { mutableStateOf("gemini-3.5-flash-lite") }
     var baseUrl by remember { mutableStateOf("https://generativelanguage.googleapis.com/v1beta") }
     var settingsLoaded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -240,7 +240,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     selected = provider == PoriProvider.GEMINI,
                                     onClick = {
                                         provider = PoriProvider.GEMINI
-                                        model = "gemini-2.5-flash"
+                                        model = "gemini-3.5-flash-lite"
                                         baseUrl = "https://generativelanguage.googleapis.com/v1beta"
                                     },
                                     label = { Text("Gemini") }
