@@ -32,7 +32,6 @@ import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.gesturerecognizer.GestureRecognizer
-import com.google.mediapipe.tasks.vision.gesturerecognizer.GestureRecognizerResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -72,24 +71,8 @@ internal fun PoriGesturePanel(onGesture: (String) -> Unit) {
             recognizer = GestureRecognizer.createFromOptions(
                 context,
                 GestureRecognizer.GestureRecognizerOptions.builder()
-                    .setBaseOptions(BaseOptions.builder().setModelAssetPath(model.absolutePath).build())
-                    .setRunningMode(RunningMode.LIVE_STREAM)
-                    .setResultListener { result: GestureRecognizerResult, _ ->
-                        val top = result.gestures().firstOrNull()?.firstOrNull()
-                        detected = if (top == null) {
-                            lastGesture.set("")
-                            "হাত দেখা যাচ্ছে না"
-                        } else {
-                            val name = top.categoryName()
-                            val now = SystemClock.elapsedRealtime()
-                            if (name != lastGesture.get() && now - lastActionAt.get() > 900L) {
-                                lastGesture.set(name)
-                                lastActionAt.set(now)
-                                latestOnGesture(name)
-                            }
-                            "${name} • ${(top.score() * 100).toInt()}%"
-                        }
-                    }
+                    .setBaseOptions(BaseOptions.builder().setModelAssetBuffer(java.nio.ByteBuffer.wrap(model.readBytes())).build())
+                    .setRunningMode(RunningMode.IMAGE)
                     .setErrorListener { error -> status = "Gesture error: ${error.message}" }
                     .build()
             )
@@ -193,16 +176,27 @@ private fun bindGestureCamera(
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                 .build()
-            val lastFrame = AtomicLong(0L)
             analysis.setAnalyzer(executor) { image ->
                 try {
                     val bitmap = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888)
                     bitmap.copyPixelsFromBuffer(image.planes[0].buffer)
                     val mpImage = BitmapImageBuilder(bitmap).build()
-                    recognizer?.recognizeAsync(mpImage, SystemClock.uptimeMillis())
+                    val top = recognizer?.recognize(mpImage)?.gestures()?.firstOrNull()?.firstOrNull()
+                    if (top == null) {
+                        lastGesture.set("")
+                        detected = "হাত দেখা যাচ্ছে না"
+                    } else {
+                        val name = top.categoryName()
+                        val now = SystemClock.elapsedRealtime()
+                        if (name != lastGesture.get() && now - lastActionAt.get() > 900L) {
+                            lastGesture.set(name)
+                            lastActionAt.set(now)
+                            latestOnGesture(name)
+                        }
+                        detected = name + " • " + (top.score() * 100).toInt() + "%"
+                    }
                     mpImage.close()
                     bitmap.recycle()
-                    lastFrame.set(SystemClock.uptimeMillis())
                 } catch (error: Exception) {
                     onStatus("Frame analyze error: ${error.message}")
                 } finally {
