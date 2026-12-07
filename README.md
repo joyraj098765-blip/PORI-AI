@@ -8,7 +8,7 @@ A Bengali-first Android AI assistant built with Jetpack Compose.
 - API key encrypted at rest with Android Keystore (AES-GCM)
 - Scrollable provider settings, Save API Key, and Test Connection controls
 - Android speech recognition input and Bengali Text-to-Speech replies
-- Gemini Live bidirectional audio session (requires microphone permission and compatible model/API access; physical-device validation is still required)
+- Gemini Live bidirectional audio session using `gemini-3.8-live` (requires microphone permission and compatible API access; physical-device validation is still required)
 - CameraX + MediaPipe gesture recognition with explicit camera permission
 - On-device OCR using ML Kit for user-selected images
 - Gemini / OpenAI-compatible image scene analysis for user-selected images
@@ -52,7 +52,7 @@ This repository is an evolving Android assistant, not a fully autonomous general
 - No silent SMS, calls, WhatsApp/Instagram actions, arbitrary screen tapping, or remote PC control.
 - Background always-on microphone is not provided. Android background microphone use requires a properly declared foreground service and visible notification.
 - Gemini Live runs in an Android microphone foreground service after the user starts it while the app is visible; a persistent notification is shown and the user can stop the session from PORI. Android may still stop the service under battery, permission, or vendor-specific restrictions.
-- Gemini Live protocol/model compatibility and camera behavior require testing on physical Android devices.
+- Gemini Live uses the Google AI Studio Developer API WebSocket model `gemini-3.8-live`; Live protocol, API-key access, and camera behavior still require physical-device testing.
 - No offline local language model is bundled.
 
 Sensitive external actions must use Android-supported APIs, clear user confirmation, least-privilege permissions, and an auditable result. Do not bypass Android permission or platform security boundaries.
