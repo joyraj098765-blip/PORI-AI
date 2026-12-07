@@ -1,47 +1,57 @@
 # PORI AI 🧚‍♀️
 
-A Bengali-first Android AI assistant, built with Jetpack Compose.
+A Bengali-first Android AI assistant built with Jetpack Compose.
 
-## Current implementation
+## Implemented in the current branch
 
-- Bengali-first chat interface
-- Android speech-to-text input and Bengali Text-to-Speech replies
-- Gemini API integration
-- OpenAI-compatible Chat Completions API integration (custom base URL and model ID)
-- API key encrypted locally with Android Keystore (AES-GCM)
-- Bounded network retry for transient failures (up to 3 attempts)
-- Dark / light theme toggle
-- GitHub Actions debug APK build
+- Bengali-first chat with Gemini and OpenAI-compatible Chat Completions providers
+- API key encrypted at rest with Android Keystore (AES-GCM)
+- Scrollable provider settings, Save API Key, and Test Connection controls
+- Android speech recognition input and Bengali Text-to-Speech replies
+- Gemini Live bidirectional audio session (requires microphone permission and compatible model/API access; physical-device validation is still required)
+- CameraX + MediaPipe gesture recognition with explicit camera permission
+- Local chat history (up to 500 messages)
+- Explicit, user-controlled local memory (up to 100 entries)
+- Local notes (up to 200 entries)
+- Holographic Compose dashboard and procedural 3D avatar
+- Memory, Skills, Character, Settings, Voice, Gesture, Notes, Agent, Awareness, and History panels
+- GitHub Actions debug APK workflow
 
 ## Configure an AI provider
 
 1. Open PORI AI and tap the settings gear.
-2. Select **Gemini** or **OpenAI-compatible**.
-3. Enter your own API key and model ID.
-4. Check the Base URL, then tap **Save Settings**.
+2. Scroll inside the settings panel if needed.
+3. Select **Gemini** or **OpenAI-compatible**.
+4. Enter your API key and model ID, then tap **Save API Key**.
+5. Tap **Test Connection** to send a small test prompt.
 
-Gemini defaults to `https://generativelanguage.googleapis.com/v1beta` and `gemini-2.5-flash`.
-OpenAI-compatible defaults to `https://api.openai.com/v1` and `gpt-4o-mini`; change the model to one enabled for your account.
+Gemini defaults to `https://generativelanguage.googleapis.com/v1beta` and `gemini-2.5-flash`. OpenAI-compatible defaults to `https://api.openai.com/v1`; use a model enabled for your account.
 
-The app stores the API key encrypted using an AES key held by Android Keystore. The key is not committed to source control or printed to app logs. Chat messages are sent to the provider selected in settings so it can generate replies. Do not submit passwords or other sensitive information.
+The app encrypts the API key with an AES key held by Android Keystore. The key is not committed to source control or printed to app logs. Chat text is sent to the selected AI provider to generate replies. API usage may incur charges or provider quotas; PORI does not supply API credits or keys.
 
-API usage may incur charges or be subject to provider quotas. PORI does not supply API credits or keys.
+## Privacy and permissions
 
-## Current limitations
+- Microphone access is requested when voice features are started.
+- Camera access is requested when the Gesture panel is opened.
+- Notes, explicit memories, and chat history are stored locally in app preferences.
+- Removing app data or uninstalling the app may remove these local records and the encrypted API key.
+- Live microphone capture is active only while the Live Voice feature is running in the app. Stop it from the Voice panel.
 
-This is the first real-AI integration milestone, not a complete agentic assistant yet.
+## Known limitations — not yet complete
 
-Not implemented yet:
-- Tool planning and Android action execution
-- Instagram / WhatsApp automation
-- Camera vision and OCR
-- Termux / coding agent integration
-- Persistent chat history and user-controlled memory
-- 3D animated Fairy avatar
-- Remote PC control, Smart Home, SOS, and advanced security features
-- Offline local language model
+This repository is an evolving Android assistant, not a fully autonomous general-purpose agent.
 
-The retry loop currently retries transient network/server errors only. It does not repeat device actions or bypass provider errors such as invalid keys or unsupported models. Future tool execution must use an allowlist, explicit user approval for sensitive actions, bounded retries, and an audit trail.
+- The avatar is procedural / stylized, not a production rigged photorealistic particle-human model.
+- Awareness currently includes camera gesture recognition; general scene understanding and OCR are not implemented.
+- Agent mode creates a plan and safety guidance; it does not execute arbitrary actions in other apps.
+- Skills are an inventory of implemented capabilities, not a downloadable skill/plugin runtime.
+- Character controls currently include voice output and theme; richer personality and voice configuration remain future work.
+- No silent SMS, calls, WhatsApp/Instagram actions, arbitrary screen tapping, or remote PC control.
+- Background always-on microphone is not provided. Android background microphone use requires a properly declared foreground service and visible notification.
+- Gemini Live protocol/model compatibility and camera behavior require testing on physical Android devices.
+- No offline local language model is bundled.
+
+Sensitive external actions must use Android-supported APIs, clear user confirmation, least-privilege permissions, and an auditable result. Do not bypass Android permission or platform security boundaries.
 
 ## Build
 
