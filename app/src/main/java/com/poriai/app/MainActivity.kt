@@ -65,6 +65,9 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
     val context = LocalContext.current
     val settingsStore = remember { PoriSettingsStore(context) }
     val chatStore = remember { PoriChatStore(context) }
+    val memoryStore = remember { PoriMemoryStore(context) }
+    var agentMode by remember { mutableStateOf(false) }
+    var voiceOutputEnabled by remember { mutableStateOf(true) }
     val messages = remember {
         mutableStateListOf<ChatMessage>().apply {
             addAll(chatStore.load().map { ChatMessage(it.text, it.fromUser) })
@@ -115,6 +118,27 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
     fun sendMessage() {
         val question = input.trim()
         if (question.isEmpty() || isLoading) return
+        if (question.startsWith("মনে রাখো:")) {
+            val saved = memoryStore.remember(question.substringAfter(":").trim())
+            messages.add(ChatMessage(question, true))
+            messages.add(ChatMessage(if (saved) "ঠিক আছে, এই তথ্যটি এই ফোনে মনে রাখলাম।" else "তথ্যটি ফাঁকা অথবা আগে থেকেই মনে রাখা আছে।", false))
+            input = ""
+            return
+        }
+        if (question.startsWith("ভুলে যাও:")) {
+            val removed = memoryStore.forget(question.substringAfter(":").trim())
+            messages.add(ChatMessage(question, true))
+            messages.add(ChatMessage(if (removed) "তথ্যটি মুছে দিয়েছি।" else "এই তথ্যটি মেমোরিতে খুঁজে পেলাম না।", false))
+            input = ""
+            return
+        }
+        if (question == "সব স্মৃতি মুছে ফেলো") {
+            memoryStore.clear()
+            messages.add(ChatMessage(question, true))
+            messages.add(ChatMessage("এই ফোনে সংরক্ষিত সব স্মৃতি মুছে দিয়েছি।", false))
+            input = ""
+            return
+        }
         messages.add(ChatMessage(question, true))
         input = ""
         isLoading = true
@@ -122,10 +146,16 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
             try {
                 val history = messages.map {
                     PoriChatMessage(if (it.fromUser) "user" else "assistant", it.text)
+                }.toMutableList()
+                val memoryContext = memoryStore.asPromptContext()
+                if (memoryContext.isNotBlank()) history.add(0, PoriChatMessage("user", "প্রাসঙ্গিক সংরক্ষিত স্মৃতি:\\n$memoryContext"))
+                if (agentMode) {
+                    val plan = PoriAgentPlanner.plan(question)
+                    history.add(PoriChatMessage("user", "Agent planning mode: কোনো বাহ্যিক কাজ করবে না। বাংলায় পরিকল্পনা, ঝুঁকি ও প্রয়োজনীয় অনুমতি জানিয়ে ব্যবহারকারীর অনুমতির জন্য অপেক্ষা করো। ধাপ: ${plan.joinToString("; ")}"))
                 }
                 val reply = PoriAiClient.chat(history, settingsStore.load())
                 messages.add(ChatMessage(reply, false))
-                onSpeak(reply)
+                if (voiceOutputEnabled) onSpeak(reply)
             } catch (error: Exception) {
                 val message = error.message ?: "AI সার্ভিসে সংযোগ করা যায়নি।"
                 messages.add(ChatMessage("দুঃখিত, $message", false))
@@ -139,10 +169,7 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(46.dp).background(Color(0xFF30215F), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) { Text("🧚‍♀️", fontSize = 25.sp) }
+                    PoriFairyAvatar()
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("PORI AI", color = fg, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -211,6 +238,8 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                                 color = muted,
                                 fontSize = 11.sp
                             )
+                            Text("স্মৃতি: ${memoryStore.all().size}টি — ‘মনে রাখো:’ লিখে সংরক্ষণ করুন", color = muted, fontSize = 11.sp)
+                            TextButton(onClick = { memoryStore.clear(); messages.add(ChatMessage("সব স্মৃতি মুছে ফেলা হয়েছে।", false)) }) { Text("সব স্মৃতি মুছুন") }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { saveSettings() }, enabled = settingsLoaded) {
                                     Text("Save Settings")
@@ -236,6 +265,8 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                             modifier = Modifier.weight(1f)
                         )
                         Text(if (darkMode) "Dark" else "Light", color = muted, fontSize = 11.sp)
+                        TextButton(onClick = { agentMode = !agentMode }) { Text(if (agentMode) "Agent: ON" else "Agent: OFF", color = accent, fontSize = 10.sp) }
+                        TextButton(onClick = { voiceOutputEnabled = !voiceOutputEnabled }) { Text(if (voiceOutputEnabled) "Voice: ON" else "Voice: OFF", color = accent, fontSize = 10.sp) }
                     }
                 }
 
@@ -310,7 +341,7 @@ private fun PoriApp(onSpeak: (String) -> Unit) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "PORI AI • Bengali Voice Chat • AI API",
+                    "PORI AI • Bengali Voice Chat • Memory • Agent Plan",
                     color = muted,
                     fontSize = 10.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
