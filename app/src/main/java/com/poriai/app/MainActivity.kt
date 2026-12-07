@@ -226,16 +226,16 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         avatarState = PoriAvatarState.THINKING
         scope.launch {
             try {
-                val history = messages.map {
+                val conversation = messages.map {
                     PoriChatMessage(if (it.fromUser) "user" else "assistant", it.text)
-                }.toMutableList()
-                val memoryContext = memoryStore.asPromptContext()
-                if (memoryContext.isNotBlank()) history.add(0, PoriChatMessage("user", "প্রাসঙ্গিক সংরক্ষিত স্মৃতি:\\n$memoryContext"))
-                if (agentMode) {
-                    val plan = PoriAgentPlanner.plan(question)
-                    history.add(PoriChatMessage("user", "Agent planning mode: কোনো বাহ্যিক কাজ করবে না। বাংলায় পরিকল্পনা, ঝুঁকি ও প্রয়োজনীয় অনুমতি জানিয়ে ব্যবহারকারীর অনুমতির জন্য অপেক্ষা করো। ধাপ: ${plan.joinToString("; ")}"))
                 }
-                val reply = PoriAiClient.chat(history, settingsStore.load())
+                val brainRun = PoriIntelligenceRuntime.prepare(
+                    question = question,
+                    conversation = conversation,
+                    memories = memoryStore.all(),
+                    agentMode = agentMode
+                )
+                val reply = PoriAiClient.chat(brainRun.promptMessages, settingsStore.load())
                 messages.add(ChatMessage(reply, false))
                 if (voiceOutputEnabled) {
                     avatarState = PoriAvatarState.SPEAKING
