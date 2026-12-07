@@ -51,6 +51,7 @@ This repository is an evolving Android assistant, not a fully autonomous general
 - Character controls currently include voice output and theme; richer personality and voice configuration remain future work.
 - No silent SMS, calls, WhatsApp/Instagram actions, arbitrary screen tapping, or remote PC control.
 - Background always-on microphone is not provided. Android background microphone use requires a properly declared foreground service and visible notification.
+- Gemini Live runs in an Android microphone foreground service after the user starts it while the app is visible; a persistent notification is shown and the user can stop the session from PORI. Android may still stop the service under battery, permission, or vendor-specific restrictions.
 - Gemini Live protocol/model compatibility and camera behavior require testing on physical Android devices.
 - No offline local language model is bundled.
 
