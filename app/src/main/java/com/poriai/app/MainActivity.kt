@@ -101,30 +101,33 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     val settingsStore = remember { PoriSettingsStore(context) }
     var liveVoiceStatus by remember { mutableStateOf("লাইভ ভয়েস বন্ধ") }
     var liveVoiceActive by remember { mutableStateOf(false) }
-    val liveVoiceController = remember {
-        PoriLiveVoiceController(
-            onStatus = {
-                liveVoiceStatus = it
-                avatarState = when {
-                    it.contains("শুনছি") -> PoriAvatarState.LISTENING
-                    it.contains("কথা বলছে") -> PoriAvatarState.SPEAKING
-                    it.contains("সংযোগ") -> PoriAvatarState.THINKING
-                    else -> PoriAvatarState.IDLE
-                }
-            },
-            onError = { liveVoiceStatus = it; liveVoiceActive = false }
-        )
-    }
-    val liveMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
+    fun startLiveVoiceService() {
+        val key = settingsStore.load().apiKey
+        if (key.isBlank()) {
+            liveVoiceStatus = "আগে Settings-এ Gemini API Key সেভ করো"
+            return
+        }
+        runCatching {
+            val serviceIntent = Intent(context, PoriLiveVoiceService::class.java)
+                .setAction(PoriLiveVoiceService.ACTION_START)
+                .putExtra(PoriLiveVoiceService.EXTRA_API_KEY, key)
+            ContextCompat.startForegroundService(context, serviceIntent)
             liveVoiceActive = true
-            liveVoiceController.start(settingsStore.load().apiKey)
-        } else {
-            liveVoiceStatus = "মাইক্রোফোনের অনুমতি দরকার"
+            liveVoiceStatus = "লাইভ ভয়েস চালু — অন্য অ্যাপেও চলবে"
+        }.onFailure {
+            liveVoiceActive = false
+            liveVoiceStatus = "লাইভ ভয়েস চালু করা যায়নি: ${it.message}"
         }
     }
-    DisposableEffect(liveVoiceController) {
-        onDispose { liveVoiceController.stop() }
+    fun stopLiveVoiceService() {
+        context.startService(Intent(context, PoriLiveVoiceService::class.java).setAction(PoriLiveVoiceService.ACTION_STOP))
+        liveVoiceActive = false
+        liveVoiceStatus = "লাইভ সেশন বন্ধ"
+        avatarState = PoriAvatarState.IDLE
+    }
+    val liveMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startLiveVoiceService()
+        else liveVoiceStatus = "মাইক্রোফোনের অনুমতি দরকার"
     }
     val chatStore = remember { PoriChatStore(context) }
     val memoryStore = remember { PoriMemoryStore(context) }
@@ -407,8 +410,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                         "Closed_Fist" -> { voiceOutputEnabled = false; liveVoiceStatus = "Gesture: Voice output OFF" }
                                         "Open_Palm" -> {
                                             if (liveVoiceActive) {
-                                                liveVoiceController.stop()
-                                                liveVoiceActive = false
+                                                stopLiveVoiceService()
                                                 liveVoiceStatus = "Gesture: Live voice stopped"
                                             }
                                         }
@@ -418,14 +420,13 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 "VOICE" -> {
                                     Text("GEMINI LIVE • BIDIRECTIONAL AUDIO", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text(liveVoiceStatus, color = Color(0xFF78F3EC), fontSize = 12.sp)
-                                    Text("একই সংযোগে অডিও পাঠানো ও শোনা হবে। এই স্ক্রিন খোলা থাকলেই মাইক্রোফোন সক্রিয় থাকবে।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Text("একবার চালু করলে PORI নিজে থেকেই শুনবে ও উত্তর দেবে। Voice panel বন্ধ করে অন্য অ্যাপেও যেতে পারবে; স্থায়ী notification দেখাবে।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
                                     if (liveVoiceActive) {
-                                        Button(onClick = { liveVoiceController.stop(); liveVoiceActive = false; liveVoiceStatus = "লাইভ সেশন বন্ধ" }) { Text("লাইভ ভয়েস বন্ধ করো") }
+                                        Button(onClick = { stopLiveVoiceService() }) { Text("লাইভ ভয়েস বন্ধ করো") }
                                     } else {
                                         Button(onClick = {
                                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                                liveVoiceActive = true
-                                                liveVoiceController.start(settingsStore.load().apiKey)
+                                                startLiveVoiceService()
                                             } else liveMicPermission.launch(Manifest.permission.RECORD_AUDIO)
                                         }) { Text("লাইভ ভয়েস শুরু করো") }
                                     }
