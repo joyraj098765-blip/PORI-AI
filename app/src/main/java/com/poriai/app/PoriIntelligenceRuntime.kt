@@ -23,7 +23,8 @@ internal object PoriIntelligenceRuntime {
         question: String,
         conversation: List<PoriChatMessage>,
         memories: List<String>,
-        agentMode: Boolean
+        agentMode: Boolean,
+        goals: List<String> = emptyList()
     ): PoriBrainRun {
         val cleanQuestion = question.trim()
         val recent = conversation.takeLast(MAX_CONTEXT_MESSAGES)
@@ -33,6 +34,7 @@ internal object PoriIntelligenceRuntime {
         val active = linkedSetOf(1, 2, 3, 8, 15, 45)
         if (recalled.isNotEmpty()) active.add(4)
         if (agentMode) active.addAll(listOf(5, 9, 20, 26))
+        if (goals.isNotEmpty()) active.add(39)
 
         val taskModules = classifyTask(cleanQuestion)
         val instructions = buildString {
@@ -68,6 +70,10 @@ internal object PoriIntelligenceRuntime {
         }
         val systemContext = buildString {
             append(instructions)
+            if (goals.isNotEmpty()) {
+                append("\n\nব্যবহারকারীর চলমান দীর্ঘমেয়াদি লক্ষ্য (প্রাসঙ্গিক হলে সহায়তা করবে; নিজে থেকে সম্পন্ন/পরিবর্তন করবে না):\n")
+                append(goals.take(20).joinToString("\n") { "- $it" })
+            }
             if (recalled.isNotEmpty()) {
                 append("\n\nপ্রাসঙ্গিক লোকাল স্মৃতি (শুধু প্রাসঙ্গিক হলে ব্যবহার করবে):\n")
                 append(recalled.joinToString("\n") { "- $it" })
