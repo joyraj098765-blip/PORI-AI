@@ -198,6 +198,9 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var avatarState by remember { mutableStateOf(PoriAvatarState.IDLE) }
     val context = LocalContext.current
     val settingsStore = remember { PoriSettingsStore(context) }
+    val companionStore = remember { PoriCompanionStore(context) }
+    var companionSettings by remember { mutableStateOf(companionStore.load()) }
+    var emotionCheckRequested by remember { mutableStateOf(false) }
     var liveVoiceStatus by remember { mutableStateOf("লাইভ ভয়েস বন্ধ") }
     var liveVoiceActive by remember { mutableStateOf(false) }
     fun startLiveVoiceService() {
@@ -349,9 +352,10 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                 val brainRun = PoriIntelligenceRuntime.prepare(
                     question = question,
                     conversation = conversation,
-                    memories = memoryStore.all(),
+                    memories = if (companionSettings.personalMemory) memoryStore.all() else emptyList(),
                     agentMode = agentMode,
-                    goals = goalStore.all().filter { it.completedAt == null }.map { it.title }
+                    goals = goalStore.all().filter { it.completedAt == null }.map { it.title },
+                    companionStyle = if (companionSettings.affectionatePersonality) companionSettings.personality else "NEUTRAL"
                 )
                 activeBrainModuleIds = brainRun.activeModuleIds
                 val reply = if (agentMode) {
@@ -443,6 +447,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         TextButton(onClick = { activePanel = "AWARENESS"; showSettings = false }) {
                             Text("AWARENESS", color = Color(0xFF8AA9B9), fontSize = 9.sp)
                         }
+                        TextButton(onClick = { activePanel = "COMPANION"; showSettings = false }) { Text("HEART", color = Color(0xFFFF8FCB), fontSize = 9.sp) }
                         TextButton(onClick = { activePanel = "BRAIN"; showSettings = false }) {
                             Text("BRAIN", color = Color(0xFF65E6FF), fontSize = 9.sp)
                         }
@@ -460,6 +465,17 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 TextButton(onClick = { activePanel = "CHAT" }) { Text("CLOSE", color = Color(0xFF80F4EF), fontSize = 10.sp) }
                             }
                             when (activePanel) {
+                                "COMPANION" -> PoriCompanionPanel(
+                                    settings = companionSettings,
+                                    onSettingsChange = { updated -> companionSettings = updated; companionStore.save(updated) },
+                                    onMoodCheck = { emotionCheckRequested = true; activePanel = "AWARENESS" },
+                                    onCheckIn = {
+                                        activePanel = "CHAT"
+                                        input = "আজ আমার খোঁজ নাও। আমার দিন কেমন যাচ্ছে জানতে চাও এবং মন দিয়ে কথা বলো।"
+                                        sendMessage()
+                                    },
+                                    onOpenMemory = { activePanel = "MEMORY" }
+                                )
                                 "BRAIN" -> PoriBrainPanel(
                                     state = avatarState,
                                     isOnline = PoriNetworkGate.isOnline(context),
@@ -522,13 +538,14 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     Button(onClick = { agentMode = !agentMode }) { Text(if (agentMode) "Agent Mode বন্ধ" else "Agent Mode চালু") }
                                 }
                                 "AWARENESS" -> {
-                                    PoriVisionPanel { image ->
+                                    PoriVisionPanel(analysisPrompt = if (emotionCheckRequested) "এই ছবিতে যদি মানুষের মুখ স্পষ্ট থাকে, শুধু দৃশ্যমান মুখের অভিব্যক্তি (যেমন হাসি/ভ্রু কুঁচকানো) নিরপেক্ষভাবে বর্ণনা করো। ব্যক্তির প্রকৃত অনুভূতি বা মানসিক অবস্থা নিশ্চিত করে বলবে না; সম্ভাব্য ব্যাখ্যা হিসেবে বলবে এবং ব্যবহারকারীকে নিজে কেমন অনুভব করছে জিজ্ঞেস করবে। মুখ না থাকলে তা জানাও।" else null) { image ->
                                         activePanel = "CHAT"
                                         isLoading = true
                                         scope.launch {
                                             try {
-                                                val answer = PoriAiClient.analyzeImage(image, settingsStore.load())
-                                                activeBrainModuleIds = setOf(11, 34)
+                                                val answer = PoriAiClient.analyzeImage(image, settingsStore.load(), if (emotionCheckRequested) "এই ছবিতে যদি মানুষের মুখ স্পষ্ট থাকে, শুধু দৃশ্যমান মুখের অভিব্যক্তি (যেমন হাসি/ভ্রু কুঁচকানো) নিরপেক্ষভাবে বর্ণনা করো। ব্যক্তির প্রকৃত অনুভূতি বা মানসিক অবস্থা নিশ্চিত করে বলবে না; সম্ভাব্য ব্যাখ্যা হিসেবে বলবে এবং ব্যবহারকারীকে নিজে কেমন অনুভব করছে জিজ্ঞেস করবে। মুখ না থাকলে তা জানাও।" else null)
+                                                activeBrainModuleIds = if (emotionCheckRequested) setOf(11, 23, 34) else setOf(11, 34)
+                                                emotionCheckRequested = false
                                                 messages.add(ChatMessage("ছবি বিশ্লেষণ: $answer", false))
                                             } catch (error: Exception) {
                                                 messages.add(ChatMessage("ছবি বিশ্লেষণ করা যায়নি: ${error.message}", false))
