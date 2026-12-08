@@ -44,7 +44,9 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
-  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\\s+/i, "").trim();
+  const authorization = req.headers.get("Authorization") ?? "";
+  const bearer = authorization.match(/^Bearer\s+(.+)$/i);
+  const jwt = bearer?.[1]?.trim() ?? "";
   if (!jwt) return json({ error: "Sign-in required" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
