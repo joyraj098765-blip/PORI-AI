@@ -48,7 +48,7 @@ object PoriAiClient {
             )
         }
 
-    suspend fun analyzeImage(bitmap: Bitmap, settings: PoriSettings): String = withContext(Dispatchers.IO) {
+    suspend fun analyzeImage(bitmap: Bitmap, settings: PoriSettings, promptOverride: String? = null): String = withContext(Dispatchers.IO) {
         require(settings.apiKey.isNotBlank()) { "সেটিংসে API Key যোগ করো।" }
         val scaled = if (bitmap.width > 1600 || bitmap.height > 1600) {
             val ratio = minOf(1600f / bitmap.width, 1600f / bitmap.height)
@@ -59,7 +59,7 @@ object PoriAiClient {
             out.toByteArray()
         }
         val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
-        val prompt = "ছবিটি বিশ্লেষণ করো। দৃশ্যের বস্তু, পরিবেশ, দৃশ্যমান লেখা, সম্ভাব্য কার্যকর তথ্য এবং অনিশ্চয়তা বাংলায় বর্ণনা করো। যা নিশ্চিত নও তা অনুমান হিসেবে চিহ্নিত করো।"
+        val prompt = promptOverride ?: "ছবিটি বিশ্লেষণ করো। দৃশ্যের বস্তু, পরিবেশ, দৃশ্যমান লেখা, সম্ভাব্য কার্যকর তথ্য এবং অনিশ্চয়তা বাংলায় বর্ণনা করো। যা নিশ্চিত নও তা অনুমান হিসেবে চিহ্নিত করো।"
         val response = when (settings.provider) {
             PoriProvider.GEMINI -> {
                 val parts = JSONArray()
