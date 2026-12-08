@@ -3,6 +3,8 @@ package com.poriai.app
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -49,7 +51,7 @@ internal fun PoriCompanionPanel(
     onCheckIn: () -> Unit,
     onOpenMemory: () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("COMPANION INTELLIGENCE", color = Color(0xFF80F4EF), fontSize = 13.sp)
         Text("চারটি ফিচার এখান থেকে নিয়ন্ত্রণ করো। পরিবর্তনগুলো এই ফোনে সংরক্ষিত হবে।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
         CompanionFeatureCard(
