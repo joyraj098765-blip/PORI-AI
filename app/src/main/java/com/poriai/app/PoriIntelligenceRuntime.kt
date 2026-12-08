@@ -33,9 +33,15 @@ internal object PoriIntelligenceRuntime {
         val recalled = retrieveRelevantMemories(cleanQuestion, memories)
         val plan = createPlan(cleanQuestion)
         val taskModules = classifyTask(cleanQuestion)
+        val decisionTask = containsAny(cleanQuestion, "তুলনা", "কোনটা", "কোনটি", "সিদ্ধান্ত", "বেছে", "compare", "versus", "recommend", "choose")
+        val explainabilityTask = containsAny(cleanQuestion, "ব্যাখ্যা", "কেন", "কীভাবে সিদ্ধান্ত", "explain", "reasoning")
+        val uncertaintyTask = decisionTask || containsAny(cleanQuestion, "নিশ্চিত", "সম্ভবত", "ঝুঁকি", "uncertain", "confidence", "যাচাই", "তথ্য", "সাম্প্রতিক")
         // Only modules with an implemented local integration may appear as active.
         val active = linkedSetOf(1, 2, 3, 8, 45)
         active.addAll(taskModules.intersect(INTEGRATED_MODULE_IDS))
+        if (decisionTask) active.add(42)
+        if (uncertaintyTask) active.add(10)
+        if (explainabilityTask) active.add(41)
         if (recalled.isNotEmpty()) active.add(4)
         if (agentMode) active.addAll(listOf(5, 9, 20, 26))
         if (goals.isNotEmpty()) active.add(39)
@@ -91,6 +97,11 @@ internal object PoriIntelligenceRuntime {
         // Gemini requires a user turn before model turns; the initial greeting is UI-only.
         prompt.addAll(bounded.dropWhile { it.role == "assistant" })
         return PoriBrainRun(prompt, active, plan, recalled.size)
+    }
+
+    private fun containsAny(value: String, vararg terms: String): Boolean {
+        val normalized = value.lowercase(Locale.ROOT)
+        return terms.any { normalized.contains(it.lowercase(Locale.ROOT)) }
     }
 
     private fun classifyTask(question: String): Set<Int> {
@@ -167,7 +178,7 @@ internal object PoriIntelligenceRuntime {
         }
     }
 
-    private val INTEGRATED_MODULE_IDS = setOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15, 20, 26, 28, 29, 32, 34, 35, 39, 45)
+    private val INTEGRATED_MODULE_IDS = setOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 20, 26, 28, 29, 32, 34, 35, 39, 41, 42, 45)
 
     private val STOP_WORDS = setOf(
         "আমি", "আমার", "তুমি", "তোমার", "এটা", "ওটা", "এবং", "করে", "করো",
