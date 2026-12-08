@@ -554,7 +554,10 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                                 messages.add(ChatMessage("ছবি বিশ্লেষণ: $answer", false))
                                             } catch (error: Exception) {
                                                 messages.add(ChatMessage("ছবি বিশ্লেষণ করা যায়নি: ${error.message}", false))
-                                            } finally { isLoading = false }
+                                            } finally {
+                                                emotionCheckRequested = false
+                                                isLoading = false
+                                            }
                                         }
                                     }
                                     TextButton(onClick = { activePanel = "GESTURE" }) { Text("Gesture Camera খুলুন") }
