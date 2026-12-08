@@ -36,12 +36,16 @@ internal object PoriIntelligenceRuntime {
         val decisionTask = containsAny(cleanQuestion, "তুলনা", "কোনটা", "কোনটি", "সিদ্ধান্ত", "বেছে", "compare", "versus", "recommend", "choose")
         val explainabilityTask = containsAny(cleanQuestion, "ব্যাখ্যা", "কেন", "কীভাবে সিদ্ধান্ত", "explain", "reasoning")
         val uncertaintyTask = decisionTask || containsAny(cleanQuestion, "নিশ্চিত", "সম্ভবত", "ঝুঁকি", "uncertain", "confidence", "যাচাই", "তথ্য", "সাম্প্রতিক")
+        val causalTask = containsAny(cleanQuestion, "কেন", "কারণ", "ফলে", "ফলাফল", "why", "cause", "caused")
+        val ethicalTask = containsAny(cleanQuestion, "নৈতিক", "ক্ষতি", "সম্মতি", "ন্যায্য", "ethical", "harm", "consent", "fairness")
         // Only modules with an implemented local integration may appear as active.
         val active = linkedSetOf(1, 2, 3, 8, 45)
         active.addAll(taskModules.intersect(INTEGRATED_MODULE_IDS))
         if (decisionTask) active.add(42)
         if (uncertaintyTask) active.add(10)
         if (explainabilityTask) active.add(41)
+        if (causalTask) active.add(18)
+        if (ethicalTask) active.add(40)
         if (recalled.isNotEmpty()) active.add(4)
         if (agentMode) active.addAll(listOf(5, 9, 20, 26))
         if (goals.isNotEmpty()) active.add(39)
@@ -83,6 +87,12 @@ internal object PoriIntelligenceRuntime {
             }
             if (explainabilityTask) {
                 append("- Explainability procedure: provide the conclusion, the key evidence or criteria, important assumptions, and the main limitation in concise user-facing language. Do not reveal private chain-of-thought.\n")
+            }
+            if (causalTask) {
+                append("- Causal analysis procedure: distinguish observed sequence/correlation from causation; list plausible alternative causes; state what evidence would support or weaken each explanation; do not present a hypothesis as a proven cause.\n")
+            }
+            if (ethicalTask) {
+                append("- Ethical review procedure: consider legality, informed consent, privacy, foreseeable harm, fairness, vulnerable people, reversibility, and less-invasive alternatives. Refuse harmful or non-consensual assistance and explain a safe alternative.\n")
             }
             if (agentMode) {
                 append("- Agent mode: propose a safe step-by-step plan, identify required permissions, and wait for approval before external actions.\n")
@@ -187,7 +197,7 @@ internal object PoriIntelligenceRuntime {
         }
     }
 
-    private val INTEGRATED_MODULE_IDS = setOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 20, 26, 28, 29, 32, 34, 35, 39, 41, 42, 45)
+    private val INTEGRATED_MODULE_IDS = setOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 18, 20, 26, 28, 29, 32, 34, 35, 39, 40, 41, 42, 45)
 
     private val STOP_WORDS = setOf(
         "আমি", "আমার", "তুমি", "তোমার", "এটা", "ওটা", "এবং", "করে", "করো",
