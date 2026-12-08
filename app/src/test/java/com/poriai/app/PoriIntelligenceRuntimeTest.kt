@@ -95,6 +95,19 @@ class PoriIntelligenceRuntimeTest {
         assertTrue(run.promptMessages.first().text.contains("key evidence or criteria"))
     }
 
+    @Test fun causalReasonQuestionsAlsoActivateExplainabilityProcedure() {
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "এই সিদ্ধান্তের কারণ কী?",
+            conversation = listOf(PoriChatMessage("user", "এই সিদ্ধান্তের কারণ কী?")),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        assertTrue(18 in run.activeModuleIds)
+        assertTrue(41 in run.activeModuleIds)
+        assertTrue(run.promptMessages.first().text.contains("key evidence or criteria"))
+    }
+
     @Test fun unrelatedChatDoesNotActivateDecisionModules() {
         val run = PoriIntelligenceRuntime.prepare(
             question = "হ্যালো, কেমন আছো?",
