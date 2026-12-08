@@ -66,7 +66,16 @@ internal fun PoriNavTile(
     ) {
         Text(symbol, color = tint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(5.dp))
-        Text(label, color = Color(0xFFE4F5F7), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.3.sp)
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            color = Color(0xFFE4F5F7),
+            fontSize = 6.5.sp,
+            lineHeight = 7.sp,
+            maxLines = 2,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.1.sp
+        )
     }
 }
 
