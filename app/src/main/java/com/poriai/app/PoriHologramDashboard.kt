@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,13 +15,21 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -30,6 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.sin
+import android.graphics.BitmapFactory
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 @Composable
 internal fun PoriNavTile(
@@ -80,6 +95,53 @@ internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Mod
         PoriAvatarState.SPEAKING -> "● PORI IS SPEAKING"
         PoriAvatarState.IDLE -> "● PORI IS READY"
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var emiliaImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(Unit) {
+        // Show the last successfully downloaded artwork immediately, even when offline.
+        val cachedArtwork = withContext(Dispatchers.IO) {
+            runCatching {
+                val cacheFile = File(context.filesDir, "emilia_hologram_cache.webp")
+                if (cacheFile.exists() && cacheFile.length() > 0L) {
+                    BitmapFactory.decodeFile(cacheFile.absolutePath)?.asImageBitmap()
+                } else null
+            }.getOrNull()
+        }
+        if (cachedArtwork != null) emiliaImage = cachedArtwork
+
+        // Refresh the cache only after a complete, valid image download.
+        // Any network failure leaves the previous cached artwork untouched.
+        val refreshedArtwork = withContext(Dispatchers.IO) {
+            runCatching {
+                val client = OkHttpClient.Builder()
+                    .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+                    .callTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+                val request = Request.Builder()
+                    .url("https://re-zero-anime.jp/tv/assets/character/c/2a.webp?v2=")
+                    .header("User-Agent", "PORI-AI-Android")
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) error("Emilia artwork unavailable")
+                    val bytes = response.body?.bytes() ?: error("Empty Emilia artwork")
+                    if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) error("Invalid Emilia artwork size")
+                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: error("Downloaded Emilia artwork is not a valid image")
+                    val cacheFile = File(context.filesDir, "emilia_hologram_cache.webp")
+                    val tempFile = File(context.filesDir, "emilia_hologram_cache.tmp")
+                    tempFile.writeBytes(bytes)
+                    if (!tempFile.renameTo(cacheFile)) {
+                        tempFile.copyTo(cacheFile, overwrite = true)
+                        tempFile.delete()
+                    }
+                    bitmap.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+        if (refreshedArtwork != null) emiliaImage = refreshedArtwork
+    }
+
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
@@ -89,91 +151,64 @@ internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Mod
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Text("● HOLO CORE", color = cyan, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("● EMILIA HOLO CORE", color = cyan, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
-        Canvas(Modifier.weight(1f).fillMaxWidth()) {
-            val cx = size.width * 0.5f
-            val cy = size.height * 0.49f
-            val unit = size.minDimension
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(cyan.copy(alpha = 0.19f * pulse), Color.Transparent),
-                    center = Offset(cx, cy), radius = unit * 0.52f
-                ),
-                size = size
-            )
-            for (ring in 0..3) {
-                val radius = unit * (0.19f + ring * 0.075f)
-                drawCircle(
-                    color = cyan.copy(alpha = 0.16f + ring * 0.045f),
-                    radius = radius,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = if (ring == 0) 1.8.dp.toPx() else 0.8.dp.toPx())
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            emiliaImage?.let { artwork ->
+                Image(
+                    bitmap = artwork,
+                    contentDescription = "Official Emilia character artwork hologram",
+                    modifier = Modifier.fillMaxHeight().fillMaxWidth(0.88f),
+                    contentScale = ContentScale.Fit,
+                    alpha = 0.88f,
+                    colorFilter = ColorFilter.tint(cyan.copy(alpha = 0.22f), BlendMode.Screen)
+                )
+            } ?: Text("LOADING ORIGINAL ARTWORK…", color = cyan, fontSize = 8.sp)
+            Canvas(Modifier.fillMaxSize()) {
+                val cx = size.width * 0.5f
+                val cy = size.height * 0.52f
+                val unit = size.minDimension
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(cyan.copy(alpha = 0.17f * pulse), Color.Transparent),
+                        center = Offset(cx, cy), radius = unit * 0.58f
+                    ),
+                    size = size
+                )
+                for (ring in 0..3) {
+                    drawCircle(
+                        color = cyan.copy(alpha = 0.15f + ring * 0.045f),
+                        radius = unit * (0.23f + ring * 0.075f),
+                        center = Offset(cx, cy),
+                        style = Stroke(width = if (ring == 0) 1.7.dp.toPx() else 0.8.dp.toPx())
+                    )
+                }
+                for (i in 0 until 36) {
+                    val angle = Math.toRadians((i * 10f + spin).toDouble())
+                    val radius = unit * (0.32f + (i % 3) * 0.035f)
+                    val point = Offset(cx + cos(angle).toFloat() * radius, cy + sin(angle).toFloat() * radius)
+                    drawCircle(
+                        color = cyan.copy(alpha = 0.35f + (i % 4) * 0.12f),
+                        radius = (1.dp.toPx() + (i % 3) * 0.45.dp.toPx()),
+                        center = point
+                    )
+                }
+                for (i in 0 until 110) {
+                    val angle = i * 2.39996f + spin / 75f
+                    val radius = unit * (0.10f + (i % 19) / 19f * 0.29f)
+                    val x = cx + cos(angle).toFloat() * radius
+                    val y = cy + sin(angle).toFloat() * radius
+                    val shimmer = 0.18f + 0.32f * (0.5f + 0.5f * sin(i * 9.7f + spin / 20f))
+                    drawCircle(cyan.copy(alpha = shimmer), radius = (0.7f + (i % 3) * 0.35f).dp.toPx(), center = Offset(x, y))
+                }
+                val scanY = cy + sin(Math.toRadians(spin.toDouble())).toFloat() * unit * 0.38f
+                drawLine(
+                    color = cyan.copy(alpha = 0.32f * pulse),
+                    start = Offset(size.width * 0.12f, scanY),
+                    end = Offset(size.width * 0.88f, scanY),
+                    strokeWidth = 0.8.dp.toPx()
                 )
             }
-            // Rotating orbital scan marks.
-            for (i in 0 until 22) {
-                val angle = Math.toRadians((i * 16.36f + spin).toDouble())
-                val r = unit * (0.31f + (i % 3) * 0.025f)
-                val p = Offset(cx + cos(angle).toFloat() * r, cy + sin(angle).toFloat() * r)
-                drawCircle(cyan.copy(alpha = 0.35f + (i % 4) * 0.12f), radius = (1.1f + (i % 3) * 0.5f).dp.toPx(), center = p)
-            }
-            // Human-shaped particle hologram: sampled head, shoulders, torso, arms and legs.
-            val particleColor = Color(0xFFBFFFFF)
-            fun particle(x: Float, y: Float, seed: Int, scale: Float = 1f) {
-                val shimmer = 0.35f + 0.45f * (0.5f + 0.5f * sin(seed * 12.73f + spin / 24f))
-                drawCircle(
-                    color = cyan.copy(alpha = shimmer),
-                    radius = (0.65f + (seed % 4) * 0.38f).dp.toPx() * scale,
-                    center = Offset(x, y)
-                )
-            }
-            // Head cloud.
-            for (i in 0 until 150) {
-                val angle = i * 2.39996f
-                val radius = unit * (0.018f + (i % 17) / 17f * 0.073f)
-                particle(cx + cos(angle).toFloat() * radius, cy - unit * 0.255f + sin(angle).toFloat() * radius, i)
-            }
-            // Shoulder/torso/hip cloud sampled as nested ellipses.
-            for (i in 0 until 330) {
-                val t = i / 330f
-                val y = cy - unit * 0.145f + t * unit * 0.47f
-                val halfWidth = when {
-                    t < 0.18f -> unit * (0.105f + t * 0.62f)
-                    t < 0.67f -> unit * (0.205f - (t - 0.18f) * 0.09f)
-                    else -> unit * (0.16f - (t - 0.67f) * 0.20f)
-                }.coerceAtLeast(unit * 0.07f)
-                val phase = i * 2.39996f + spin / 90f
-                val x = cx + cos(phase).toFloat() * halfWidth * (0.35f + (i % 7) / 9f)
-                val yy = y + sin(phase).toFloat() * unit * 0.012f
-                particle(x, yy, i + 170)
-            }
-            // Arms and legs as tapered particle streams.
-            for (i in 0 until 130) {
-                val t = i / 130f
-                val spread = unit * (0.13f + t * 0.12f)
-                val armY = cy - unit * 0.12f + t * unit * 0.30f
-                val legY = cy + unit * 0.24f + t * unit * 0.20f
-                val jitter = sin(i * 4.1f + spin / 50f) * unit * 0.012f
-                particle(cx - spread + jitter, armY, i + 510, 0.9f)
-                particle(cx + spread - jitter, armY, i + 650, 0.9f)
-                val legSpread = unit * (0.045f + t * 0.085f)
-                particle(cx - legSpread + jitter, legY, i + 790, 1.05f)
-                particle(cx + legSpread - jitter, legY, i + 930, 1.05f)
-            }
-            // Fine luminous contour around the particle body.
-            val outline = Path().apply {
-                moveTo(cx - unit * 0.22f, cy + unit * 0.20f)
-                cubicTo(cx - unit * 0.32f, cy + unit * 0.02f, cx - unit * 0.20f, cy - unit * 0.12f, cx - unit * 0.11f, cy - unit * 0.19f)
-                cubicTo(cx - unit * 0.07f, cy - unit * 0.34f, cx + unit * 0.09f, cy - unit * 0.34f, cx + unit * 0.12f, cy - unit * 0.19f)
-                cubicTo(cx + unit * 0.20f, cy - unit * 0.12f, cx + unit * 0.32f, cy + unit * 0.02f, cx + unit * 0.22f, cy + unit * 0.20f)
-                moveTo(cx, cy + unit * 0.19f)
-                lineTo(cx - unit * 0.075f, cy + unit * 0.43f)
-                moveTo(cx, cy + unit * 0.19f)
-                lineTo(cx + unit * 0.075f, cy + unit * 0.43f)
-            }
-            drawPath(outline, particleColor.copy(alpha = 0.42f), style = Stroke(width = 0.8.dp.toPx()))
-            drawCircle(Color.White.copy(alpha = 0.85f), radius = 2.dp.toPx(), center = Offset(cx + unit * 0.07f, cy - unit * 0.07f))
         }
         Text(status, color = cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     }

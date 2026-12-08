@@ -86,7 +86,9 @@ object PoriAiClient {
 
     private fun callGemini(messages: List<PoriChatMessage>, settings: PoriSettings): String {
         val contents = JSONArray()
-        messages.forEach { message ->
+        val systemText = messages.filter { it.role == "system" || it.role == "developer" }
+            .joinToString("\n\n") { it.text }
+        messages.filterNot { it.role == "system" || it.role == "developer" }.forEach { message ->
             val role = if (message.role == "assistant") "model" else "user"
             contents.put(
                 JSONObject()
@@ -94,8 +96,14 @@ object PoriAiClient {
                     .put("parts", JSONArray().put(JSONObject().put("text", message.text)))
             )
         }
-        // Avoid legacy sampling parameters so current Gemini 3.x models accept the request.
+        if (contents.length() == 0) throw IOException("AI-তে পাঠানোর মতো user message নেই।")
+        // Gemini's systemInstruction is distinct from conversation turns.
         val body = JSONObject().put("contents", contents)
+        if (systemText.isNotBlank()) {
+            body.put("systemInstruction", JSONObject().put(
+                "parts", JSONArray().put(JSONObject().put("text", systemText))
+            ))
+        }
         val endpoint = "${settings.baseUrl.trimEnd('/')}/models/${settings.model}:generateContent"
         val response = request(endpoint, body, "x-goog-api-key", settings.apiKey)
         val candidates = response.optJSONArray("candidates")

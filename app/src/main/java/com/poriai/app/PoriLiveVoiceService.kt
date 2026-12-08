@@ -7,38 +7,62 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 
 /**
- * Keeps the explicit Gemini Live session alive when PORI's activity is backgrounded.
- * Android displays a persistent microphone foreground-service notification while active.
+ * Keeps the explicit Gemini Live session alive only while validated internet is available.
+ * Audio capture is stopped immediately when the active network is lost.
  */
 class PoriLiveVoiceService : Service() {
     private var controller: PoriLiveVoiceController? = null
+    private lateinit var connectivityManager: ConnectivityManager
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        connectivityManager = getSystemService(ConnectivityManager::class.java)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onLost(network: Network) {
+                stopForNetworkLoss()
+            }
+
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                if (!validated) stopForNetworkLoss()
+            }
+        }
+        networkCallback = callback
+        runCatching { connectivityManager.registerDefaultNetworkCallback(callback) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                controller?.stop()
-                controller = null
+                stopVoiceSession()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
             }
             ACTION_START -> {
+                if (!PoriNetworkGate.isOnline(this)) {
+                    stopVoiceSession()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 val apiKey = intent.getStringExtra(EXTRA_API_KEY).orEmpty()
                 if (apiKey.isBlank()) {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                val notification = buildNotification()
+                val notification = buildNotification("ইন্টারনেট যাচাই হয়েছে — Live Voice চালু")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
                 } else {
@@ -56,9 +80,23 @@ class PoriLiveVoiceService : Service() {
         return START_NOT_STICKY
     }
 
-    override fun onDestroy() {
+    private fun stopForNetworkLoss() {
+        stopVoiceSession()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun stopVoiceSession() {
         controller?.stop()
         controller = null
+    }
+
+    override fun onDestroy() {
+        stopVoiceSession()
+        networkCallback?.let { callback ->
+            runCatching { connectivityManager.unregisterNetworkCallback(callback) }
+        }
+        networkCallback = null
         super.onDestroy()
     }
 
@@ -71,14 +109,14 @@ class PoriLiveVoiceService : Service() {
                 "PORI Live Voice",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Visible status while PORI listens for an active voice conversation"
+                description = "Visible status while PORI listens for an active online voice conversation"
                 setShowBadge(false)
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
 
-    private fun buildNotification(status: String = "Listening and replying"): Notification =
+    private fun buildNotification(status: String = "Listening and replying") =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .addAction(
                 android.R.drawable.ic_media_pause,
