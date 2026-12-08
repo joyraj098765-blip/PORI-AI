@@ -24,19 +24,21 @@ internal object PoriIntelligenceRuntime {
         conversation: List<PoriChatMessage>,
         memories: List<String>,
         agentMode: Boolean,
-        goals: List<String> = emptyList()
+        goals: List<String> = emptyList(),
+        companionStyle: String = "NEUTRAL"
     ): PoriBrainRun {
         val cleanQuestion = question.trim()
         val recent = conversation.takeLast(MAX_CONTEXT_MESSAGES)
         val bounded = trimContext(recent, MAX_CONTEXT_CHARS)
         val recalled = retrieveRelevantMemories(cleanQuestion, memories)
         val plan = createPlan(cleanQuestion)
-        val active = linkedSetOf(1, 2, 3, 8, 15, 45)
+        val taskModules = classifyTask(cleanQuestion)
+        // Only modules with an implemented local integration may appear as active.
+        val active = linkedSetOf(1, 2, 3, 8, 45)
+        active.addAll(taskModules.intersect(INTEGRATED_MODULE_IDS))
         if (recalled.isNotEmpty()) active.add(4)
         if (agentMode) active.addAll(listOf(5, 9, 20, 26))
         if (goals.isNotEmpty()) active.add(39)
-
-        val taskModules = classifyTask(cleanQuestion)
         val instructions = buildString {
             append("PORI CORE OPERATING RULES:\n")
             append("You are the reasoning and language engine for PORI. Apply relevant capabilities below as real response procedures, not as claims of hidden consciousness.\n")
@@ -56,6 +58,11 @@ internal object PoriIntelligenceRuntime {
             append("Relevant task modules: ")
             append(taskModules.sorted().joinToString(", "))
             append(".\n")
+            append("- Companion style: ")
+            append(companionStyle)
+            append(". When enabled, be affectionate and caring: greet warmly, ask how the user's day went when relevant, use gentle playful humor, listen without judgment, and offer supportive company when the user says they feel low. Match the selected style: ROMANTIC is sweet and gently flirtatious without sexual pressure; CARING is reassuring and friendly; BALANCED combines both. Stay transparent that you are an AI; never claim human feelings, exclusivity, or encourage emotional dependency.\n")
+            append("- Active companion continuity: use the recent conversation context to understand references and follow up naturally. Do not pretend to initiate a chat or send a notification yourself; the Android opt-in daily check-in notification is a separate scheduled reminder.\n")
+            append("- Personal memory minimization: use only memories explicitly requested by the user, retrieve them only when relevant, and never infer or save sensitive or unnecessary personal details. If the user asks to forget something, comply through the memory controls/commands.\n")
             append("- Answer in the user's language and use the supplied conversation context.\n")
             append("- Separate verified facts from assumptions; say when information is uncertain or unavailable.\n")
             append("- Never claim an external action, search, reminder, upload, or device operation succeeded unless a tool result confirms it.\n")
@@ -126,7 +133,13 @@ internal object PoriIntelligenceRuntime {
         if (queryTerms.isEmpty()) return emptyList()
         return memories.mapNotNull { memory ->
             val memoryTerms = terms(memory)
-            val score = queryTerms.count { it in memoryTerms }
+            val score = queryTerms.count { term ->
+                memoryTerms.any { candidate ->
+                    candidate == term ||
+                        (term.length >= 3 && candidate.startsWith(term)) ||
+                        (candidate.length >= 3 && term.startsWith(candidate))
+                }
+            }
             if (score > 0) memory to score else null
         }.sortedByDescending { it.second }
             .take(MAX_MEMORY_ITEMS)
@@ -135,7 +148,7 @@ internal object PoriIntelligenceRuntime {
 
     private fun terms(value: String): Set<String> {
         val normalized = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFKC)
-        return Regex("[\\p{L}\\p{N}]{2,}").findAll(normalized)
+        return Regex("[\\p{L}\\p{M}\\p{N}]{2,}").findAll(normalized)
             .map { it.value }
             .filterNot { it in STOP_WORDS }
             .toSet()
@@ -153,6 +166,8 @@ internal object PoriIntelligenceRuntime {
             else -> listOf("অনুরোধ বোঝা", "প্রাসঙ্গিক তথ্য সংগ্রহ", "উত্তর প্রস্তুত", "অনিশ্চয়তা যাচাই")
         }
     }
+
+    private val INTEGRATED_MODULE_IDS = setOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15, 20, 26, 28, 29, 32, 34, 35, 39, 45)
 
     private val STOP_WORDS = setOf(
         "আমি", "আমার", "তুমি", "তোমার", "এটা", "ওটা", "এবং", "করে", "করো",

@@ -16,7 +16,7 @@
     </queries>
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:label="PORI AI"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
@@ -24,6 +24,15 @@
             android:name=".PoriLiveVoiceService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <receiver
+            android:name=".PoriCompanionCheckInReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.poriai.app.action.COMPANION_CHECK_IN" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".PoriReminderReceiver"
             android:enabled="true"

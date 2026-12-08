@@ -62,7 +62,7 @@ private object PoriBrainRegistry {
         BrainModule(40, "Ethical Decision Intelligence", "Structured policy and harm review", BrainReadiness.PLANNED),
         BrainModule(41, "Explainable Intelligence", "Human-readable explanation of outputs", BrainReadiness.PLANNED),
         BrainModule(42, "Decision Intelligence", "Trade-off analysis across options", BrainReadiness.PLANNED),
-        BrainModule(43, "Resource Optimization", "Battery saver and memory pressure visibility", BrainReadiness.PARTIAL),
+        BrainModule(43, "Resource Optimization", "Resource metrics visible; active optimization policies pending", BrainReadiness.PARTIAL),
         BrainModule(44, "Source Grounding Intelligence", "Citations and source traceability", BrainReadiness.PLANNED),
         BrainModule(45, "Conversation Management", "Conversation organization and topic lifecycle", BrainReadiness.PARTIAL)
     )
@@ -70,7 +70,7 @@ private object PoriBrainRegistry {
 
 @Composable
 internal fun PoriBrainPanel(state: PoriAvatarState, isOnline: Boolean, memoryCount: Int, activeModuleIds: Set<Int>, systemSnapshot: PoriSystemSnapshot) {
-    val activeIds = activeModuleIds + setOf(28, 43) + when (state) {
+    val activeIds = activeModuleIds + setOf(28) + when (state) {
         PoriAvatarState.LISTENING -> setOf(1, 3, 35)
         PoriAvatarState.THINKING -> setOf(1, 2, 3, 5, 8)
         PoriAvatarState.SPEAKING -> setOf(33, 35)

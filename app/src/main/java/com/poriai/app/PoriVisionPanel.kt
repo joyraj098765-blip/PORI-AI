@@ -21,13 +21,20 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 
 @Composable
-internal fun PoriVisionPanel(onSceneQuestion: (Bitmap) -> Unit) {
+internal fun PoriVisionPanel(analysisPrompt: String? = null, onSceneQuestion: (Bitmap) -> Unit) {
     val context = LocalContext.current
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var status by remember { mutableStateOf("ছবি বেছে OCR চালাও অথবা AI-কে দৃশ্য বিশ্লেষণ করতে বলো।") }
     var extractedText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var confirmSceneUpload by remember { mutableStateOf(false) }
+    val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { captured: Bitmap? ->
+        if (captured != null) {
+            bitmap = captured.copy(Bitmap.Config.ARGB_8888, false)
+            extractedText = ""
+            status = "ক্যামেরায় তোলা ছবি প্রস্তুত। AI-তে পাঠানোর আগে আলাদা নিশ্চিতকরণ লাগবে।"
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching {
@@ -49,9 +56,13 @@ internal fun PoriVisionPanel(onSceneQuestion: (Bitmap) -> Unit) {
         )
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("PORI VISION • OCR + SCENE", color = androidx.compose.ui.graphics.Color(0xFF78F3EC), fontSize = 13.sp)
+        Text(if (analysisPrompt == null) "PORI VISION • OCR + SCENE" else "PORI EMOTION CHECK • USER-SELECTED PHOTO", color = androidx.compose.ui.graphics.Color(0xFF78F3EC), fontSize = 13.sp)
+        if (analysisPrompt != null) Text("শুধু ছবিতে দৃশ্যমান অভিব্যক্তি বর্ণনা করা হবে; প্রকৃত মনের অবস্থা নিশ্চিত করা হবে না।", fontSize = 10.sp)
         Text(status, fontSize = 11.sp)
-        Button(onClick = { picker.launch("image/*") }, enabled = !busy) { Text("ফোন থেকে ছবি নির্বাচন") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { picker.launch("image/*") }, enabled = !busy) { Text("ছবি নির্বাচন") }
+            Button(onClick = { cameraPicker.launch(null) }, enabled = !busy) { Text("ক্যামেরা দিয়ে ছবি") }
+        }
         bitmap?.let { image ->
             Image(image.asImageBitmap(), contentDescription = "নির্বাচিত ছবি", modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
