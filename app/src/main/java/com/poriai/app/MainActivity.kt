@@ -293,11 +293,11 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         else messages.add(ChatMessage("ভয়েস ইনপুটের জন্য Microphone permission দরকার।", false))
     }
 
-    val bg = if (darkMode) Color(0xFF090D22) else Color(0xFFF7F4FF)
-    val surface = if (darkMode) Color(0xFF171D3B) else Color.White
-    val fg = if (darkMode) Color(0xFFF6F2FF) else Color(0xFF211A35)
-    val muted = if (darkMode) Color(0xFFB8B5D0) else Color(0xFF655D78)
-    val accent = Color(0xFF9B69F5)
+    val bg = if (darkMode) Color(0xFF030A18) else Color(0xFFF4FBFF)
+    val surface = if (darkMode) Color(0xFF08182A) else Color.White
+    val fg = if (darkMode) Color(0xFFEAFBFF) else Color(0xFF102638)
+    val muted = if (darkMode) Color(0xFF9ABBCB) else Color(0xFF536E80)
+    val accent = Color(0xFF00D9FF)
 
     fun saveSettings() {
         settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
@@ -383,7 +383,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         }
     }
 
-    MaterialTheme(colorScheme = if (darkMode) darkColorScheme() else lightColorScheme()) {
+    MaterialTheme(colorScheme = if (darkMode) darkColorScheme(primary = Color(0xFF00D9FF), secondary = Color(0xFF8A7CFF), tertiary = Color(0xFF4DFFD2), background = Color(0xFF030A18), surface = Color(0xFF08182A), onPrimary = Color(0xFF00131D), onSurface = Color(0xFFEAFBFF)) else lightColorScheme(primary = Color(0xFF007F9E), secondary = Color(0xFF6253C7), tertiary = Color(0xFF008C70)) ) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
