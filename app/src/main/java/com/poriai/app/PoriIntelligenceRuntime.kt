@@ -31,12 +31,13 @@ internal object PoriIntelligenceRuntime {
         val bounded = trimContext(recent, MAX_CONTEXT_CHARS)
         val recalled = retrieveRelevantMemories(cleanQuestion, memories)
         val plan = createPlan(cleanQuestion)
-        val active = linkedSetOf(1, 2, 3, 8, 15, 45)
+        val taskModules = classifyTask(cleanQuestion)
+        // Only modules with an implemented local integration may appear as active.
+        val active = linkedSetOf(1, 2, 3, 8, 45)
+        active.addAll(taskModules.intersect(INTEGRATED_MODULE_IDS))
         if (recalled.isNotEmpty()) active.add(4)
         if (agentMode) active.addAll(listOf(5, 9, 20, 26))
         if (goals.isNotEmpty()) active.add(39)
-
-        val taskModules = classifyTask(cleanQuestion)
         val instructions = buildString {
             append("PORI CORE OPERATING RULES:\n")
             append("You are the reasoning and language engine for PORI. Apply relevant capabilities below as real response procedures, not as claims of hidden consciousness.\n")
@@ -154,7 +155,7 @@ internal object PoriIntelligenceRuntime {
         }
     }
 
-    private val STOP_WORDS = setOf(
+    private val INTEGRATED_MODULE_IDS = setOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15, 20, 26, 28, 29, 32, 34, 35, 39, 43, 45)\n\n    private val STOP_WORDS = setOf(
         "আমি", "আমার", "তুমি", "তোমার", "এটা", "ওটা", "এবং", "করে", "করো",
         "হবে", "হয়", "কি", "কী", "কেন", "জন্য", "থেকে", "সাথে", "একটা",
         "the", "and", "for", "with", "that", "this", "are", "was", "you", "your"
