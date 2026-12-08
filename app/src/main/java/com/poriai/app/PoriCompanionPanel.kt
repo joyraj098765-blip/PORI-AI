@@ -156,6 +156,7 @@ internal fun PoriCompanionPanel(
             listOf("ROMANTIC" to "রোমান্টিক", "CARING" to "যত্নশীল", "BALANCED" to "মিশ্র").forEach { (value, label) ->
                 FilterChip(
                     selected = settings.personality == value,
+                    enabled = settings.affectionatePersonality,
                     onClick = { onSettingsChange(settings.copy(personality = value)) },
                     label = { Text(label, fontSize = 10.sp) }
                 )
