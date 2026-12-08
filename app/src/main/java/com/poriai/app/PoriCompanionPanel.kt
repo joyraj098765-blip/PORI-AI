@@ -89,7 +89,7 @@ internal fun PoriCompanionPanel(
         )
         CompanionFeatureCard(
             "02 • ACTIVE COMPANION",
-            "অ্যাপ খোলা অবস্থায় PORI-কে তোমার খোঁজ নিতে ও কথোপকথন শুরু করতে বলো। ব্যাকগ্রাউন্ডে গোপনে নজরদারি করে না।",
+            "আগের কথোপকথনের ধারাবাহিকতা ধরে কথা বলবে। চাইলে নির্ধারিত সময়ে নোটিফিকেশন দিয়ে নিজে থেকে খোঁজ নেবে—গোপনে নজরদারি করবে না।",
             settings.activeCompanion,
             { enabled ->
                 val updated = settings.copy(activeCompanion = enabled)
@@ -137,7 +137,7 @@ internal fun PoriCompanionPanel(
         if (checkInStatus.isNotBlank()) Text(checkInStatus, color = Color(0xFF80F4EF), fontSize = 10.sp)
         CompanionFeatureCard(
             "03 • PERSONAL MEMORY",
-            "তোমার অনুমতিতে সংরক্ষিত লোকাল স্মৃতি কথোপকথনে ব্যবহার করা হবে। চাইলে স্মৃতি দেখা বা মুছে ফেলা যাবে।",
+            "পছন্দ ও গুরুত্বপূর্ণ ঘটনা শুধু তুমি স্পষ্টভাবে মনে রাখতে বললে লোকালি সেভ হবে। অপ্রয়োজনীয় ব্যক্তিগত তথ্য নিজে থেকে জমাবে না; স্মৃতি দেখা বা মুছে ফেলা যাবে।",
             settings.personalMemory,
             { onSettingsChange(settings.copy(personalMemory = it)) },
             "স্মৃতি পরিচালনা",
@@ -145,7 +145,7 @@ internal fun PoriCompanionPanel(
         )
         CompanionFeatureCard(
             "04 • AFFECTIONATE PERSONALITY",
-            "উষ্ণ, যত্নশীল ও স্নেহপূর্ণ ভঙ্গিতে কথা বলবে—তবে PORI সবসময় AI হিসেবেই স্বচ্ছ থাকবে।",
+            "আদর করে কথা বলবে, মজা করবে, দিনের খবর নেবে এবং মন খারাপ হলে সহানুভূতির সঙ্গে সঙ্গ দেবে। PORI সবসময় AI—এটি গোপন করবে না।",
             settings.affectionatePersonality,
             { onSettingsChange(settings.copy(affectionatePersonality = it)) },
             null,
