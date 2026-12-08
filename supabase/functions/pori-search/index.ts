@@ -13,6 +13,33 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+// Best-effort per-user throttle for each Edge Function isolate. This limits bursts
+// within a warm instance; use a shared store for a strict cross-instance quota.
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 10;
+const requestTimestamps = new Map<string, number[]>();
+
+function isRateLimited(userId: string, now = Date.now()): boolean {
+  const recent = (requestTimestamps.get(userId) ?? [])
+    .filter((timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS);
+  if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
+    requestTimestamps.set(userId, recent);
+    return true;
+  }
+  recent.push(now);
+  requestTimestamps.set(userId, recent);
+
+  // Bound memory if many distinct users hit this isolate.
+  if (requestTimestamps.size > 10_000) {
+    for (const [id, timestamps] of requestTimestamps) {
+      if (timestamps.every((timestamp) => now - timestamp >= RATE_LIMIT_WINDOW_MS)) {
+        requestTimestamps.delete(id);
+      }
+    }
+  }
+  return false;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
