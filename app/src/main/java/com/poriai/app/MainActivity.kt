@@ -415,6 +415,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         modifier = Modifier.width(94.dp).fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        PoriNavTile("♡", "HEART", Color(0xFFFF8FCB), onClick = { activePanel = "COMPANION"; showSettings = false })
                         PoriNavTile("◉", "MEMORY", Color(0xFF55E8F0), onClick = { activePanel = "MEMORY"; showSettings = false })
                         PoriNavTile("▣", "SKILLS", Color(0xFF69F5B1), onClick = { activePanel = "SKILLS"; showSettings = false })
                         PoriNavTile("⚙", "SETTING", Color(0xFF8FCBFF), onClick = { showSettings = !showSettings; activePanel = "CHAT" })
@@ -453,7 +454,6 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         TextButton(onClick = { activePanel = "AWARENESS"; showSettings = false }) {
                             Text("AWARENESS", color = Color(0xFF8AA9B9), fontSize = 9.sp)
                         }
-                        TextButton(onClick = { activePanel = "COMPANION"; showSettings = false }) { Text("HEART", color = Color(0xFFFF8FCB), fontSize = 9.sp) }
                         TextButton(onClick = { activePanel = "BRAIN"; showSettings = false }) {
                             Text("BRAIN", color = Color(0xFF65E6FF), fontSize = 9.sp)
                         }
