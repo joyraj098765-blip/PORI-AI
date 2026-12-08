@@ -135,6 +135,29 @@ class PoriIntelligenceRuntimeTest {
         assertTrue(run.promptMessages.first().text.contains("less-invasive alternatives"))
     }
 
+
+    @Test fun casualPositiveReplyDoesNotActivateDecisionModule() {
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "আমি ভালো আছি",
+            conversation = listOf(PoriChatMessage("user", "আমি ভালো আছি")),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        assertFalse(42 in run.activeModuleIds)
+    }
+
+    @Test fun genericSecurityQuestionDoesNotPretendEthicalReviewRan() {
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "ফোনের security setting কীভাবে বদলাবো",
+            conversation = listOf(PoriChatMessage("user", "ফোনের security setting কীভাবে বদলাবো")),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        assertFalse(40 in run.activeModuleIds)
+    }
+
     @Test fun retrievesOnlyRelevantLocalMemories() {
         val run = PoriIntelligenceRuntime.prepare(
             question = "বাংলা ভাষায় উত্তর দাও",
