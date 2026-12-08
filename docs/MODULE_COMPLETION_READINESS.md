@@ -7,8 +7,8 @@ permission model, failure handling, tests, and user-facing behavior are verified
 ## Current baseline (2026-12-08)
 
 - READY: 4 (1, 2, 3, 32)
-- PARTIAL: 19
-- PLANNED: 22
+- PARTIAL: 22 (includes newly routed modules 10, 41, 42)
+- PLANNED: 19
 - Total: 45
 
 ## Completion gates
