@@ -47,6 +47,25 @@ class PoriIntelligenceRuntimeTest {
         assertFalse(43 in run.activeModuleIds)
     }
 
+    @Test fun plannerCreatesTaskSpecificTroubleshootingSteps() {
+        val plan = PoriAgentPlanner.plan("অ্যাপে error হচ্ছে, fix করো")
+
+        assertTrue(plan.first().contains("প্রত্যাশিত আচরণ"))
+        assertTrue(plan.any { it.contains("regression") })
+        assertTrue(plan.last().contains("অনুমতি"))
+    }
+
+    @Test fun plannerUsesResearchVerificationSteps() {
+        val plan = PoriAgentPlanner.plan("এই তথ্য research করে যাচাই করো")
+
+        assertTrue(plan.any { it.contains("বিশ্বস্ত") })
+        assertTrue(plan.any { it.contains("অনিশ্চিত") })
+    }
+
+    @Test fun plannerReturnsNoStepsForBlankGoal() {
+        assertTrue(PoriAgentPlanner.plan("   ").isEmpty())
+    }
+
     @Test fun retrievesOnlyRelevantLocalMemories() {
         val run = PoriIntelligenceRuntime.prepare(
             question = "বাংলা ভাষায় উত্তর দাও",
