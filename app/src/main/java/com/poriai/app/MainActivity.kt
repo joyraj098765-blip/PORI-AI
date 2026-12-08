@@ -435,7 +435,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         PoriNavTile("文", "MULTILINGUAL", Color(0xFF69F5B1), onClick = { activePanel = "SKILLS"; showSettings = false })
                         PoriNavTile("♡", "EMOTIONAL AI", Color(0xFFFF8FCB), onClick = { activePanel = "COMPANION"; showSettings = false })
                         PoriNavTile("◇", "3D HOLOGRAM", Color(0xFFB69AFF), onClick = { activePanel = "CHAT"; showSettings = false })
-                        PoriNavTile("∞", "ALWAYS ON", Color(0xFF65E6FF), onClick = { activePanel = "VOICE"; showSettings = false })
+                        PoriNavTile("∞", "WITH YOU", Color(0xFF65E6FF), onClick = { activePanel = "VOICE"; showSettings = false })
                     }
                 }
 
