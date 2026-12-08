@@ -68,7 +68,14 @@ internal object PoriCompanionCheckIn {
                 NotificationChannel(CHANNEL, "PORI Companion Check-ins", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
+        val openApp = PendingIntent.getActivity(
+            context,
+            74022,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setContentIntent(openApp)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("PORI AI")
             .setContentText("কেমন আছো? আজ তোমার দিনটা কেমন গেল? 💙")
