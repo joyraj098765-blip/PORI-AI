@@ -133,7 +133,13 @@ internal object PoriIntelligenceRuntime {
         if (queryTerms.isEmpty()) return emptyList()
         return memories.mapNotNull { memory ->
             val memoryTerms = terms(memory)
-            val score = queryTerms.count { it in memoryTerms }
+            val score = queryTerms.count { term ->
+                memoryTerms.any { candidate ->
+                    candidate == term ||
+                        (term.length >= 3 && candidate.startsWith(term)) ||
+                        (candidate.length >= 3 && term.startsWith(candidate))
+                }
+            }
             if (score > 0) memory to score else null
         }.sortedByDescending { it.second }
             .take(MAX_MEMORY_ITEMS)
