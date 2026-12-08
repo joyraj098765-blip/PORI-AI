@@ -66,6 +66,48 @@ class PoriIntelligenceRuntimeTest {
         assertTrue(PoriAgentPlanner.plan("   ").isEmpty())
     }
 
+
+    @Test fun decisionRequestsActivateDecisionAndUncertaintyProcedures() {
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "দুটি ফোনের মধ্যে কোনটা ভালো, তুলনা করে সিদ্ধান্ত দাও",
+            conversation = listOf(PoriChatMessage("user", "দুটি ফোনের মধ্যে কোনটা ভালো, তুলনা করে সিদ্ধান্ত দাও")),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        assertTrue(42 in run.activeModuleIds)
+        assertTrue(10 in run.activeModuleIds)
+        val systemPrompt = run.promptMessages.first().text
+        assertTrue(systemPrompt.contains("consistent criteria"))
+        assertTrue(systemPrompt.contains("do not invent scores"))
+        assertTrue(systemPrompt.contains("qualitative labels"))
+    }
+
+    @Test fun explanationRequestsActivateExplainabilityProcedure() {
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "এই সিদ্ধান্তের কারণ ব্যাখ্যা করো",
+            conversation = listOf(PoriChatMessage("user", "এই সিদ্ধান্তের কারণ ব্যাখ্যা করো")),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        assertTrue(41 in run.activeModuleIds)
+        assertTrue(run.promptMessages.first().text.contains("key evidence or criteria"))
+    }
+
+    @Test fun unrelatedChatDoesNotActivateDecisionModules() {
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "হ্যালো, কেমন আছো?",
+            conversation = listOf(PoriChatMessage("user", "হ্যালো, কেমন আছো?")),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        assertFalse(10 in run.activeModuleIds)
+        assertFalse(41 in run.activeModuleIds)
+        assertFalse(42 in run.activeModuleIds)
+    }
+
     @Test fun retrievesOnlyRelevantLocalMemories() {
         val run = PoriIntelligenceRuntime.prepare(
             question = "বাংলা ভাষায় উত্তর দাও",
