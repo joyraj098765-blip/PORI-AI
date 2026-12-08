@@ -66,6 +66,9 @@ Deno.serve(async (req: Request) => {
   const query = typeof payload.query === "string" ? payload.query.trim() : "";
   if (query.length < 2) return json({ error: "Enter a search query." }, 400);
   if (query.length > 400) return json({ error: "Search query is too long." }, 413);
+  if (isRateLimited(data.user.id)) {
+    return json({ error: "Too many searches. Please wait a minute and try again." }, 429);
+  }
   const count = typeof payload.count === "number" && Number.isInteger(payload.count)
     ? Math.min(10, Math.max(1, payload.count)) : 5;
 
