@@ -408,22 +408,35 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(228.dp).padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth().height(276.dp).padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
+                    // Left rail: the five primary controls shown in the approved PORI reference.
                     Column(
-                        modifier = Modifier.width(94.dp).fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.width(72.dp).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        PoriNavTile("♡", "HEART", Color(0xFFFF8FCB), onClick = { activePanel = "COMPANION"; showSettings = false })
-                        PoriNavTile("◉", "MEMORY", Color(0xFF55E8F0), onClick = { activePanel = "MEMORY"; showSettings = false })
-                        PoriNavTile("▣", "SKILLS", Color(0xFF69F5B1), onClick = { activePanel = "SKILLS"; showSettings = false })
-                        PoriNavTile("⚙", "SETTING", Color(0xFF8FCBFF), onClick = { showSettings = !showSettings; activePanel = "CHAT" })
+                        PoriNavTile("◖", "VOICE MODE", Color(0xFF55E8F0), onClick = { activePanel = "VOICE"; showSettings = false })
+                        PoriNavTile("▤", "CHAT MODE", Color(0xFF69F5B1), onClick = { activePanel = "CHAT"; showSettings = false })
+                        PoriNavTile("⚙", "SETTINGS", Color(0xFF8FCBFF), onClick = { showSettings = true; activePanel = "CHAT" })
+                        PoriNavTile("◈", "THEMES", Color(0xFFB69AFF), onClick = { darkMode = !darkMode })
+                        PoriNavTile("•••", "MORE", Color(0xFF65E6FF), onClick = { activePanel = "SKILLS"; showSettings = false })
                     }
                     PoriHologramVisual(
                         state = avatarState,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
+                    // Right rail: assistant capabilities remain connected to their existing panels.
+                    Column(
+                        modifier = Modifier.width(72.dp).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        PoriNavTile("✧", "SMART AI", Color(0xFF55E8F0), onClick = { activePanel = "AGENT"; showSettings = false })
+                        PoriNavTile("文", "MULTILINGUAL", Color(0xFF69F5B1), onClick = { activePanel = "SKILLS"; showSettings = false })
+                        PoriNavTile("♡", "EMOTIONAL AI", Color(0xFFFF8FCB), onClick = { activePanel = "COMPANION"; showSettings = false })
+                        PoriNavTile("◇", "3D HOLOGRAM", Color(0xFFB69AFF), onClick = { activePanel = "CHAT"; showSettings = false })
+                        PoriNavTile("∞", "ALWAYS ON", Color(0xFF65E6FF), onClick = { activePanel = "VOICE"; showSettings = false })
+                    }
                 }
 
                 Row(
