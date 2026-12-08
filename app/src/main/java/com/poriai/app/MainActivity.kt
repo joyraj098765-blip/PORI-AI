@@ -308,8 +308,8 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         messages.add(ChatMessage("সেটিংস সেভ হয়েছে। এখন AI-এর সঙ্গে কথা বলতে পারো।", false))
     }
 
-    fun sendMessage() {
-        val question = input.trim()
+    fun sendMessage(messageOverride: String? = null) {
+        val question = (messageOverride ?: input).trim()
         if (question.isEmpty() || isLoading) return
         if (question.startsWith("মনে রাখো:")) {
             if (!companionSettings.personalMemory) {
@@ -477,8 +477,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                     onMoodCheck = { emotionCheckRequested = true; activePanel = "AWARENESS" },
                                     onCheckIn = {
                                         activePanel = "CHAT"
-                                        input = "আজ আমার খোঁজ নাও। আমার দিন কেমন যাচ্ছে জানতে চাও এবং মন দিয়ে কথা বলো।"
-                                        sendMessage()
+                                        sendMessage("আজ আমার খোঁজ নাও। আমার দিন কেমন যাচ্ছে জানতে চাও এবং মন দিয়ে কথা বলো।")
                                     },
                                     onOpenMemory = { activePanel = "MEMORY" }
                                 )
