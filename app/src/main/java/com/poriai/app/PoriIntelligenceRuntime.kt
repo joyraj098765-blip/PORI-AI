@@ -148,7 +148,7 @@ internal object PoriIntelligenceRuntime {
 
     private fun terms(value: String): Set<String> {
         val normalized = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFKC)
-        return Regex("[\\p{L}\\p{N}]{2,}").findAll(normalized)
+        return Regex("[\\p{L}\\p{M}\\p{N}]{2,}").findAll(normalized)
             .map { it.value }
             .filterNot { it in STOP_WORDS }
             .toSet()
