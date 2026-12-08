@@ -312,6 +312,12 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         val question = input.trim()
         if (question.isEmpty() || isLoading) return
         if (question.startsWith("মনে রাখো:")) {
+            if (!companionSettings.personalMemory) {
+                messages.add(ChatMessage(question, true))
+                messages.add(ChatMessage("Personal Memory বন্ধ আছে। Companion panel থেকে চালু করলে স্মৃতি সংরক্ষণ করা যাবে।", false))
+                input = ""
+                return
+            }
             val saved = memoryStore.remember(question.substringAfter(":").trim())
             messages.add(ChatMessage(question, true))
             messages.add(ChatMessage(if (saved) "ঠিক আছে, এই তথ্যটি এই ফোনে মনে রাখলাম।" else "তথ্যটি ফাঁকা অথবা আগে থেকেই মনে রাখা আছে।", false))
