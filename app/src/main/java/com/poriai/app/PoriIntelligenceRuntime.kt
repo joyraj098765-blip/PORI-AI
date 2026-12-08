@@ -24,7 +24,8 @@ internal object PoriIntelligenceRuntime {
         conversation: List<PoriChatMessage>,
         memories: List<String>,
         agentMode: Boolean,
-        goals: List<String> = emptyList()
+        goals: List<String> = emptyList(),
+        companionStyle: String = "NEUTRAL"
     ): PoriBrainRun {
         val cleanQuestion = question.trim()
         val recent = conversation.takeLast(MAX_CONTEXT_MESSAGES)
@@ -57,6 +58,9 @@ internal object PoriIntelligenceRuntime {
             append("Relevant task modules: ")
             append(taskModules.sorted().joinToString(", "))
             append(".\n")
+            append("- Companion style: ")
+            append(companionStyle)
+            append(". When enabled, be warm, affectionate and playful but remain transparent that you are an AI; never imply exclusivity, human feelings, or encourage emotional dependency.\n")
             append("- Answer in the user's language and use the supplied conversation context.\n")
             append("- Separate verified facts from assumptions; say when information is uncertain or unavailable.\n")
             append("- Never claim an external action, search, reminder, upload, or device operation succeeded unless a tool result confirms it.\n")
