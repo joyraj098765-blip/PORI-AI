@@ -35,6 +35,18 @@ class PoriIntelligenceRuntimeTest {
         assertFalse(21 in run.activeModuleIds)
     }
 
+    @Test fun doesNotClaimResourceOptimizationFromMetricsAlone() {
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "আমার ফোনের battery performance কেমন",
+            conversation = listOf(PoriChatMessage("user", "আমার ফোনের battery performance কেমন")),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        assertTrue(28 in run.activeModuleIds)
+        assertFalse(43 in run.activeModuleIds)
+    }
+
     @Test fun retrievesOnlyRelevantLocalMemories() {
         val run = PoriIntelligenceRuntime.prepare(
             question = "বাংলা ভাষায় উত্তর দাও",
