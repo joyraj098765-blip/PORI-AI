@@ -108,6 +108,33 @@ class PoriIntelligenceRuntimeTest {
         assertFalse(42 in run.activeModuleIds)
     }
 
+
+    @Test fun causalQuestionsActivateCauseAndEffectChecks() {
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "এই সমস্যার আসল কারণ কী?",
+            conversation = listOf(PoriChatMessage("user", "এই সমস্যার আসল কারণ কী?")),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        assertTrue(18 in run.activeModuleIds)
+        assertTrue(run.promptMessages.first().text.contains("correlation from causation"))
+        assertTrue(run.promptMessages.first().text.contains("alternative causes"))
+    }
+
+    @Test fun ethicalQuestionsActivateConsentAndHarmReview() {
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "এই কাজের নৈতিক ঝুঁকি ও সম্মতি যাচাই করো",
+            conversation = listOf(PoriChatMessage("user", "এই কাজের নৈতিক ঝুঁকি ও সম্মতি যাচাই করো")),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        assertTrue(40 in run.activeModuleIds)
+        assertTrue(run.promptMessages.first().text.contains("informed consent"))
+        assertTrue(run.promptMessages.first().text.contains("less-invasive alternatives"))
+    }
+
     @Test fun retrievesOnlyRelevantLocalMemories() {
         val run = PoriIntelligenceRuntime.prepare(
             question = "বাংলা ভাষায় উত্তর দাও",
