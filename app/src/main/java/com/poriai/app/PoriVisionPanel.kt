@@ -21,7 +21,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 
 @Composable
-internal fun PoriVisionPanel(onSceneQuestion: (Bitmap) -> Unit) {
+internal fun PoriVisionPanel(analysisPrompt: String? = null, onSceneQuestion: (Bitmap) -> Unit) {
     val context = LocalContext.current
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var status by remember { mutableStateOf("ছবি বেছে OCR চালাও অথবা AI-কে দৃশ্য বিশ্লেষণ করতে বলো।") }
@@ -49,7 +49,8 @@ internal fun PoriVisionPanel(onSceneQuestion: (Bitmap) -> Unit) {
         )
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("PORI VISION • OCR + SCENE", color = androidx.compose.ui.graphics.Color(0xFF78F3EC), fontSize = 13.sp)
+        Text(if (analysisPrompt == null) "PORI VISION • OCR + SCENE" else "PORI EMOTION CHECK • USER-SELECTED PHOTO", color = androidx.compose.ui.graphics.Color(0xFF78F3EC), fontSize = 13.sp)
+        if (analysisPrompt != null) Text("শুধু ছবিতে দৃশ্যমান অভিব্যক্তি বর্ণনা করা হবে; প্রকৃত মনের অবস্থা নিশ্চিত করা হবে না।", fontSize = 10.sp)
         Text(status, fontSize = 11.sp)
         Button(onClick = { picker.launch("image/*") }, enabled = !busy) { Text("ফোন থেকে ছবি নির্বাচন") }
         bitmap?.let { image ->
