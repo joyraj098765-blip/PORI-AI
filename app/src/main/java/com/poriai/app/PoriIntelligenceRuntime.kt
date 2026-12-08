@@ -136,8 +136,8 @@ internal object PoriIntelligenceRuntime {
         if (has("অনুভব", "মন খারাপ", "খুশি", "কষ্ট", "সহায়তা")) ids.add(23)
         if (has("আইডিয়া", "গল্প", "ডিজাইন", "creative", "idea")) ids.add(24)
         if (has("সময়", "তারিখ", "রিমাইন্ডার", "remind", "schedule")) ids.add(29)
-        if (has("নিরাপত্তা", "privacy", "security", "পাসওয়ার্ড")) ids.addAll(listOf(13, 14, 37, 40))
-        if (has("তুলনা", "সিদ্ধান্ত", "কোনটা", "ভালো")) ids.addAll(listOf(17, 20, 42))
+        if (has("নিরাপত্তা", "privacy", "security", "পাসওয়ার্ড")) ids.addAll(listOf(13, 14, 37))
+        if (has("তুলনা", "সিদ্ধান্ত", "কোনটা")) ids.addAll(listOf(17, 20))
         if (has("মেমোরি", "মনে রাখ", "আগে বলেছি")) ids.addAll(listOf(4, 19))
         if (has("ফোন", "ব্যাটারি", "slow", "performance", "error")) ids.addAll(listOf(15, 27, 28, 43))
         return ids
