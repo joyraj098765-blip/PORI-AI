@@ -9,6 +9,9 @@ A Bengali-first Android AI assistant built with Jetpack Compose.
 - Scrollable provider settings, Save API Key, and Test Connection controls
 - Android speech recognition input and Bengali Text-to-Speech replies
 - Optional Gemini 3.8 Bengali TTS for Emilia; cloud synthesis is opt-in each app session and local Android TTS remains the default
+- Optional Gemini Google Search grounding with source citations and the required Search Suggestions widget; disabled by default and may incur per-query charges
+- Bengali, English, and Arabic speech-input language selection while Emilia's spoken replies remain Bengali
+- Local, non-persistent explicit emotion phrase cues with an opt-out setting; no mental-state diagnosis
 - Gemini Live bidirectional audio session using `gemini-3.8-live` (requires microphone permission and compatible API access; physical-device validation is still required)
 - CameraX + MediaPipe gesture recognition with explicit camera permission
 - On-device OCR using ML Kit for user-selected images
