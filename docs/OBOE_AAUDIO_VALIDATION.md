@@ -40,7 +40,7 @@ Repeat on:
 
 ## Latency benchmark
 
-Collect Logcat entries tagged `PoriLiveVoice`. The Kotlin layer records session start, first microphone frame, first model audio, first AudioTrack/Oboe output submission, and VAD event timings where provided by the Live service. The `oboe_audio_stats` entry reports the actual input/output device sample rates, frames per burst, input ring dropped-sample count, and application output-ring underrun counter every five seconds. These are application queue metrics, not the device's hardware xrun count.
+Collect Logcat entries tagged `PoriLiveVoice`. The Kotlin layer records session start, first microphone frame, first model audio, first AudioTrack/Oboe output submission, and VAD event timings where provided by the Live service. The `oboe_audio_stats` entry reports the actual input/output device sample rates, frames per burst, input ring dropped-sample count, and application output-ring empty-sample counter every five seconds. The latter also rises during normal silence between assistant turns; it is not a hardware xrun measurement.
 
 For actual end-of-speech-to-first-audible-response, use synchronized external audio capture or a loopback fixture. Native callback submission time is not the same as sound reaching the user's ear. Record at least 30 utterances per device and route; report p50, p90, p95, maximum, dropped input frames, and output underruns. Test 100, 200, 350, 500, and 1,000 ms natural pauses to detect false VAD turn endings.
 
