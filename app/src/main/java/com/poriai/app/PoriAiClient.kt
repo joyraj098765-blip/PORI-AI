@@ -85,6 +85,7 @@ object PoriAiClient {
         val response = request(endpoint, body, "x-goog-api-key", settings.apiKey)
 
         val sources = linkedMapOf<String, PoriGroundingSource>()
+        val citationMarkers = mutableListOf<Pair<Int, Int>>()
         var answer = response.optString("output_text").trim()
         var suggestions: String? = null
         val steps = response.optJSONArray("steps")
@@ -117,6 +118,9 @@ object PoriAiClient {
                                     if (url.startsWith("https://")) {
                                         val title = annotation.optString("title").ifBlank { url }
                                         sources.putIfAbsent(url, PoriGroundingSource(title, url))
+                                        val sourceNumber = sources.keys.indexOf(url) + 1
+                                        val endIndex = annotation.optInt("end_index", -1)
+                                        if (endIndex >= 0) citationMarkers.add(endIndex to sourceNumber)
                                     }
                                 }
                             }
@@ -126,7 +130,13 @@ object PoriAiClient {
             }
         }
         if (answer.isBlank()) throw IOException("Google Search-সহ Gemini কোনো উত্তর দেয়নি।")
-        PoriGroundedReply(answer, sources.values.toList(), suggestions)
+        var citedAnswer = answer
+        citationMarkers.sortedByDescending { it.first }.forEach { (endIndex, sourceNumber) ->
+            if (endIndex in 0..citedAnswer.length) {
+                citedAnswer = citedAnswer.substring(0, endIndex) + " [$sourceNumber]" + citedAnswer.substring(endIndex)
+            }
+        }
+        PoriGroundedReply(citedAnswer, sources.values.toList(), suggestions)
     }
 
     suspend fun analyzeImage(bitmap: Bitmap, settings: PoriSettings, promptOverride: String? = null): String = withContext(Dispatchers.IO) {
