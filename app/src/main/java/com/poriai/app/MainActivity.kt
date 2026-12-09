@@ -47,6 +47,9 @@ private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
+    private lateinit var emiliaVoiceEngine: PoriEmiliaVoiceEngine
+    private var emiliaApiKey: String = ""
+    internal fun setEmiliaApiKey(value: String) { emiliaApiKey = value.trim() }
     private var mouthOpen by mutableFloatStateOf(0f)
     private var speechRecognizer: SpeechRecognizer? = null
     private var speechStateListener: ((Boolean) -> Unit)? = null
@@ -140,6 +143,7 @@ class MainActivity : ComponentActivity() {
         }
         speechNetworkCallback = callback
         runCatching { connectivity.registerDefaultNetworkCallback(callback) }
+        emiliaVoiceEngine = PoriEmiliaVoiceEngine(this)
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale("bn", "BD")
@@ -168,11 +172,13 @@ class MainActivity : ComponentActivity() {
                 })
             }
         }
-        setContent { PoriApp(onSpeak = { speak(it) }, mouthOpen = mouthOpen) }
+        setContent { PoriApp(onSpeak = { text, cloudTts -> speak(text, cloudTts) }, mouthOpen = mouthOpen) }
     }
 
-    private fun speak(text: String) {
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pori_reply")
+    private fun speak(text: String, useCloudTts: Boolean) {
+        emiliaVoiceEngine.speak(text, if (useCloudTts) emiliaApiKey else "") {
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pori_reply_fallback")
+        }
     }
 
     override fun onDestroy() {
@@ -181,6 +187,7 @@ class MainActivity : ComponentActivity() {
             runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(callback) }
         }
         speechNetworkCallback = null
+        emiliaVoiceEngine.close()
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()
@@ -188,7 +195,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
+private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     var darkMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
@@ -248,6 +255,8 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var agentMode by remember { mutableStateOf(false) }
     var activeBrainModuleIds by remember { mutableStateOf(setOf<Int>()) }
     var voiceOutputEnabled by remember { mutableStateOf(true) }
+    // Cloud synthesis is opt-in each app session; local Android TTS remains the default.
+    var cloudTtsConsent by remember { mutableStateOf(false) }
     val messages = remember {
         mutableStateListOf<ChatMessage>().apply {
             addAll(chatStore.load().map { ChatMessage(it.text, it.fromUser) })
@@ -275,6 +284,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         apiKey = saved.apiKey
         model = saved.model
         baseUrl = saved.baseUrl
+        (context as? MainActivity)?.setEmiliaApiKey(if (saved.provider == PoriProvider.GEMINI) saved.apiKey else "")
         settingsLoaded = true
     }
 
@@ -304,6 +314,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
 
     fun saveSettings() {
         settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
+        (context as? MainActivity)?.setEmiliaApiKey(if (provider == PoriProvider.GEMINI) apiKey else "")
         showSettings = false
         messages.add(ChatMessage("সেটিংস সেভ হয়েছে। এখন AI-এর সঙ্গে কথা বলতে পারো।", false))
     }
@@ -372,7 +383,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                 messages.add(ChatMessage(reply, false))
                 if (voiceOutputEnabled) {
                     avatarState = PoriAvatarState.SPEAKING
-                    onSpeak(reply)
+                    onSpeak(reply, cloudTtsConsent && provider == PoriProvider.GEMINI)
                     kotlinx.coroutines.delay((reply.length * 42L).coerceIn(1200L, 9000L))
                 }
                 avatarState = PoriAvatarState.IDLE
@@ -612,9 +623,20 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                             Divider(color = muted.copy(alpha = 0.35f))
                             Text("Particle Hologram-ই PORI-এর মূল ভিজ্যুয়াল। কোনো আলাদা character/avatar নেই।", color = muted, fontSize = 11.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("বাংলা ভয়েস উত্তর", color = muted, fontSize = 12.sp)
+                                Text("Emilia Signature Voice • বাংলা", color = muted, fontSize = 12.sp)
                                 Switch(checked = voiceOutputEnabled, onCheckedChange = { voiceOutputEnabled = it })
                             }
+                            Text("Gemini 3.8 TTS • Bengali • Kore base voice + Emilia style. ইন্টারনেট ও Gemini API Key দরকার; কথার লেখা Google-এ পাঠানো হয়। Free-tier data Google-এর পণ্য উন্নত করতে ব্যবহৃত হতে পারে; usage অনুযায়ী খরচও হতে পারে। ব্যর্থ হলে ফোনের বাংলা TTS fallback হবে।", color = muted, fontSize = 10.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Google Cloud TTS-এ কথার লেখা পাঠানোর অনুমতি", color = muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                Switch(checked = cloudTtsConsent, onCheckedChange = { cloudTtsConsent = it })
+                            }
+                            Text("অনুমতি বন্ধ থাকলে উত্তর ফোনের Android বাংলা TTS-এ শোনানো হবে। এই অনুমতি প্রতিবার অ্যাপ চালু হলে আবার নিতে হবে।", color = muted, fontSize = 10.sp)
+                            OutlinedButton(
+                                onClick = { onSpeak("হ্যালো! আমি এমিলিয়া। তোমার সঙ্গে বাংলায় কথা বলতে পেরে আমার খুব ভালো লাগছে। আজ তোমার দিনটা কেমন কাটছে?", cloudTtsConsent && provider == PoriProvider.GEMINI) },
+                                enabled = settingsLoaded && provider == PoriProvider.GEMINI && apiKey.isNotBlank() && voiceOutputEnabled && cloudTtsConsent,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Emilia-র কণ্ঠ শুনে দেখো") }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Dark interface", color = muted, fontSize = 12.sp)
                                 Switch(checked = darkMode, onCheckedChange = { darkMode = it })
@@ -689,6 +711,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                         runCatching {
                                             settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
                                         }.onSuccess {
+                                            (context as? MainActivity)?.setEmiliaApiKey(if (provider == PoriProvider.GEMINI) apiKey else "")
                                             connectionTestStatus = "API Key নিরাপদে সেভ হয়েছে।"
                                         }.onFailure {
                                             connectionTestStatus = "সেভ করা যায়নি: ${it.message ?: "অজানা সমস্যা"}"
