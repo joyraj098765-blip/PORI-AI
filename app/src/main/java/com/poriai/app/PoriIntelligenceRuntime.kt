@@ -34,7 +34,7 @@ internal object PoriIntelligenceRuntime {
         val plan = createPlan(cleanQuestion)
         val taskModules = classifyTask(cleanQuestion)
         val decisionTask = containsAny(cleanQuestion, "তুলনা", "কোনটা", "কোনটি", "সিদ্ধান্ত", "বেছে", "compare", "versus", "recommend", "choose")
-        val explainabilityTask = containsAny(cleanQuestion, "ব্যাখ্যা", "কারণ", "কেন", "কীভাবে সিদ্ধান্ত", "explain", "reasoning")
+        val explainabilityTask = containsAny(cleanQuestion, "ব্যাখ্যা", "কারণ", "কেন", "কীভাবে সিদ্ধান্ত", "explain", "reasoning", "why", "cause", "caused")
         val uncertaintyTask = decisionTask || containsAny(cleanQuestion, "নিশ্চিত", "সম্ভবত", "ঝুঁকি", "uncertain", "confidence", "যাচাই", "তথ্য", "সাম্প্রতিক")
         val causalTask = containsAny(cleanQuestion, "কেন", "কারণ", "ফলে", "ফলাফল", "why", "cause", "caused")
         val ethicalTask = containsAny(cleanQuestion, "নৈতিক", "ক্ষতি", "সম্মতি", "ন্যায্য", "ethical", "harm", "consent", "fairness")
