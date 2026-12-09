@@ -68,13 +68,13 @@ object PoriAiClient {
         require(settings.model.isNotBlank()) { "সেটিংসে Model ID লিখো।" }
         require(messages.isNotEmpty()) { "কোনো মেসেজ পাওয়া যায়নি।" }
 
-        val prompt = messages.takeLast(34).joinToString("\\n\\n") { message ->
+        val prompt = messages.takeLast(34).joinToString("\n\n") { message ->
             when (message.role) {
-                "system", "developer" -> "PORI নির্দেশনা:\\n${message.text}"
+                "system", "developer" -> "PORI নির্দেশনা:\n${message.text}"
                 "assistant" -> "Emilia: ${message.text}"
                 else -> "ব্যবহারকারী: ${message.text}"
             }
-        } + "\\n\\nসাম্প্রতিক তথ্যের প্রয়োজন হলে Google Search ব্যবহার করো। উত্তর বাংলায় দাও, যাচাইযোগ্য তথ্যের সঙ্গে উৎসের উল্লেখ রাখো, এবং উৎস না পেলে তা স্পষ্ট বলো।"
+        } + "\n\nসাম্প্রতিক তথ্যের প্রয়োজন হলে Google Search ব্যবহার করো। উত্তর বাংলায় দাও, যাচাইযোগ্য তথ্যের সঙ্গে উৎসের উল্লেখ রাখো, এবং উৎস না পেলে তা স্পষ্ট বলো।"
 
         val body = JSONObject()
             .put("model", settings.model)
