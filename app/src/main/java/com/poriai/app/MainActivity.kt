@@ -383,7 +383,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                 messages.add(ChatMessage(reply, false))
                 if (voiceOutputEnabled) {
                     avatarState = PoriAvatarState.SPEAKING
-                    onSpeak(reply, cloudTtsConsent)
+                    onSpeak(reply, cloudTtsConsent && provider == PoriProvider.GEMINI)
                     kotlinx.coroutines.delay((reply.length * 42L).coerceIn(1200L, 9000L))
                 }
                 avatarState = PoriAvatarState.IDLE
@@ -633,7 +633,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                             }
                             Text("অনুমতি বন্ধ থাকলে উত্তর ফোনের Android বাংলা TTS-এ শোনানো হবে। এই অনুমতি প্রতিবার অ্যাপ চালু হলে আবার নিতে হবে।", color = muted, fontSize = 10.sp)
                             OutlinedButton(
-                                onClick = { onSpeak("হ্যালো! আমি এমিলিয়া। তোমার সঙ্গে বাংলায় কথা বলতে পেরে আমার খুব ভালো লাগছে। আজ তোমার দিনটা কেমন কাটছে?", cloudTtsConsent) },
+                                onClick = { onSpeak("হ্যালো! আমি এমিলিয়া। তোমার সঙ্গে বাংলায় কথা বলতে পেরে আমার খুব ভালো লাগছে। আজ তোমার দিনটা কেমন কাটছে?", cloudTtsConsent && provider == PoriProvider.GEMINI) },
                                 enabled = settingsLoaded && provider == PoriProvider.GEMINI && apiKey.isNotBlank() && voiceOutputEnabled && cloudTtsConsent,
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Emilia-র কণ্ঠ শুনে দেখো") }
