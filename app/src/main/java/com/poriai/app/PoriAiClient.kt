@@ -88,6 +88,7 @@ object PoriAiClient {
         val sources = linkedMapOf<String, PoriGroundingSource>()
         val citationMarkers = mutableListOf<Pair<Int, Int>>()
         var answer = response.optString("output_text").trim()
+        val hasTopLevelOutput = answer.isNotBlank()
         var suggestions: String? = null
         val steps = response.optJSONArray("steps")
         if (steps != null) {
@@ -110,7 +111,10 @@ object PoriAiClient {
                             val block = content.optJSONObject(j) ?: continue
                             if (block.optString("type") == "text") {
                                 val text = block.optString("text")
-                                if (text.isNotBlank() && answer.isBlank()) answer = text.trim()
+                                if (text.isNotBlank() && !hasTopLevelOutput) {
+                                    if (answer.isNotBlank()) answer += "\n"
+                                    answer += text.trim()
+                                }
                                 val annotations = block.optJSONArray("annotations") ?: continue
                                 for (k in 0 until annotations.length()) {
                                     val annotation = annotations.optJSONObject(k) ?: continue
