@@ -25,17 +25,24 @@ internal object PoriIntelligenceRuntime {
         memories: List<String>,
         agentMode: Boolean,
         goals: List<String> = emptyList(),
-        companionStyle: String = "NEUTRAL"
+        companionStyle: String = "NEUTRAL",
+        emotionUnderstandingEnabled: Boolean = true
     ): PoriBrainRun {
         val cleanQuestion = question.trim()
         val recent = conversation.takeLast(MAX_CONTEXT_MESSAGES)
         val bounded = trimContext(recent, MAX_CONTEXT_CHARS)
         val recalled = retrieveRelevantMemories(cleanQuestion, memories)
+        val emotionSignal = if (emotionUnderstandingEnabled) {
+            PoriEmotionUnderstanding.analyze(cleanQuestion)
+        } else {
+            PoriEmotionSignal(PoriEmotion.NEUTRAL, 0, false)
+        }
         val plan = createPlan(cleanQuestion)
         val taskModules = classifyTask(cleanQuestion)
         // Only modules with an implemented local integration may appear as active.
         val active = linkedSetOf(1, 2, 3, 8, 45)
         active.addAll(taskModules.intersect(INTEGRATED_MODULE_IDS))
+        if (emotionSignal.hasSignal) active.add(23)
         if (recalled.isNotEmpty()) active.add(4)
         if (agentMode) active.addAll(listOf(5, 9, 20, 26))
         if (goals.isNotEmpty()) active.add(39)
@@ -77,6 +84,11 @@ internal object PoriIntelligenceRuntime {
         }
         val systemContext = buildString {
             append(instructions)
+            if (emotionSignal.hasSignal) {
+                append("\n\nTentative text cue (local phrase match only): ")
+                append(emotionSignal.promptLabel)
+                append(". Use gentle empathy without labeling the user; this is not proof of mood or a diagnosis. Let the user correct the interpretation.")
+            }
             if (goals.isNotEmpty()) {
                 append("\n\nব্যবহারকারীর চলমান দীর্ঘমেয়াদি লক্ষ্য (প্রাসঙ্গিক হলে সহায়তা করবে; নিজে থেকে সম্পন্ন/পরিবর্তন করবে না):\n")
                 append(goals.take(20).joinToString("\n") { "- $it" })
