@@ -88,7 +88,7 @@ internal class PoriLiveVoiceController(
                                 .put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
                                 .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
                                 .put("prefixPaddingMs", 120)
-                                .put("silenceDurationMs", 350)
+                                .put("silenceDurationMs", 200)
                             )
                         )
                         .put("systemInstruction", JSONObject().put("parts", JSONArray().put(
