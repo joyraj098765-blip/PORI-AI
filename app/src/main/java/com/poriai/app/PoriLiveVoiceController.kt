@@ -5,19 +5,25 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.os.SystemClock
 import android.util.Base64
+import android.util.Log
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Foreground-only Gemini Live audio session.
- * Audio is streamed as 16 kHz PCM and returned audio is played at 24 kHz.
+ *
+ * Input: 16 kHz, 16-bit, mono PCM in 40 ms frames.
+ * Output: 24 kHz, 16-bit, mono PCM, queued away from the WebSocket callback.
  * The caller must obtain RECORD_AUDIO permission before start().
  */
 internal class PoriLiveVoiceController(
@@ -25,16 +31,27 @@ internal class PoriLiveVoiceController(
     private val onError: (String) -> Unit
 ) {
     private val running = AtomicBoolean(false)
+    private val captureStarted = AtomicBoolean(false)
+    private val playbackStarted = AtomicBoolean(false)
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .pingInterval(20, TimeUnit.SECONDS)
         .build()
+
+    private val playbackQueue = LinkedBlockingDeque<ByteArray>(MAX_QUEUED_AUDIO_FRAMES)
     private var socket: WebSocket? = null
-    private var recorder: AudioRecord? = null
-    private var player: AudioTrack? = null
-    private var captureThread: Thread? = null
+    @Volatile private var recorder: AudioRecord? = null
+    @Volatile private var player: AudioTrack? = null
+    @Volatile private var captureThread: Thread? = null
+    @Volatile private var playbackThread: Thread? = null
+
     private val sampleRateIn = 16_000
     private val sampleRateOut = 24_000
+    private val inputFrameBytes = sampleRateIn * PCM_BYTES_PER_SAMPLE * INPUT_FRAME_MS / 1_000
+    @Volatile private var sessionStartedAtMs = 0L
+    @Volatile private var firstInputFrameAtMs = 0L
+    @Volatile private var firstModelAudioAtMs = 0L
+    @Volatile private var firstPlaybackAtMs = 0L
 
     fun start(apiKey: String) {
         if (running.get()) return
@@ -43,6 +60,7 @@ internal class PoriLiveVoiceController(
             return
         }
         running.set(true)
+        sessionStartedAtMs = SystemClock.elapsedRealtime()
         onStatus("Gemini Live-এ সংযোগ হচ্ছে…")
         val request = Request.Builder()
             .url("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=$apiKey")
@@ -53,40 +71,61 @@ internal class PoriLiveVoiceController(
                     .put("setup", JSONObject()
                         .put("model", "models/gemini-3.8-live")
                         .put("generationConfig", JSONObject()
-                            .put("responseModalities", org.json.JSONArray().put("AUDIO"))
+                            .put("responseModalities", JSONArray().put("AUDIO"))
                             .put("speechConfig", JSONObject()
+                                .put("languageCode", "bn-BD")
                                 .put("voiceConfig", JSONObject()
                                     .put("prebuiltVoiceConfig", JSONObject().put("voiceName", "Kore"))
                                 )
                             )
                         )
-                        .put("systemInstruction", JSONObject().put("parts", org.json.JSONArray().put(
+                        .put("realtimeInputConfig", JSONObject()
+                            .put("automaticActivityDetection", JSONObject()
+                                .put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
+                                .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
+                                .put("prefixPaddingMs", 120)
+                                .put("silenceDurationMs", 350)
+                            )
+                        )
+                        .put("systemInstruction", JSONObject().put("parts", JSONArray().put(
                             JSONObject().put("text", "তুমি PORI AI-এর Emilia। সব সময় বাংলায় কথা বলবে। ব্যবহারকারী বাংলা, ইংরেজি বা আরবিতে বললেও উত্তর বাংলায় দেবে। কণ্ঠের ভঙ্গি হবে কোমল, মিষ্টি, বন্ধুত্বপূর্ণ, উষ্ণ ও আবেগ-সচেতন; পরিষ্কার উচ্চারণ ও স্বাভাবিক বিরতি রাখবে। কোনো নির্দিষ্ট অভিনেতা বা চরিত্রের কণ্ঠ নকল করবে না। ব্যবহারকারী কথা থামালে মনোযোগ দিয়ে শুনবে এবং সংক্ষিপ্ত, স্বাভাবিক turn-taking বজায় রাখবে।")
                         )))
                     )
-                webSocket.send(setup.toString())
+                if (!webSocket.send(setup.toString())) {
+                    onError("Gemini Live সেটআপ পাঠানো যায়নি।")
+                    stop()
+                }
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 try {
                     val root = JSONObject(text)
                     if (root.has("setupComplete")) {
+                        startPlaybackWorker()
                         onStatus("লাইভ শুনছি — কথা বলো")
                         startCapture()
                     }
+
                     val serverContent = root.optJSONObject("serverContent")
                     if (serverContent?.optBoolean("interrupted") == true) {
-                        interruptPlayback()
+                        clearPlaybackQueue()
                         onStatus("তোমার কথা শুনছি…")
                     }
+
                     val parts = serverContent?.optJSONObject("modelTurn")?.optJSONArray("parts")
                     if (parts != null) {
                         for (i in 0 until parts.length()) {
-                            val data = parts.optJSONObject(i)?.optJSONObject("inlineData")?.optString("data")
-                            if (!data.isNullOrBlank()) playAudio(Base64.decode(data, Base64.DEFAULT))
+                            val inlineData = parts.optJSONObject(i)?.optJSONObject("inlineData")
+                            val data = inlineData?.optString("data")
+                            if (!data.isNullOrBlank()) {
+                                val pcm = Base64.decode(data, Base64.DEFAULT)
+                                if (pcm.isNotEmpty()) enqueuePlayback(pcm)
+                            }
                         }
                     }
-                    if (serverContent?.optBoolean("turnComplete") == true) onStatus("তোমার কথা শুনছি…")
+                    if (serverContent?.optBoolean("turnComplete") == true) {
+                        onStatus("তোমার কথা শুনছি…")
+                    }
                 } catch (error: Exception) {
                     onError("লাইভ অডিও ডেটা পড়তে সমস্যা হয়েছে: ${error.message ?: "unknown"}")
                 }
@@ -105,96 +144,191 @@ internal class PoriLiveVoiceController(
     }
 
     private fun startCapture() {
-        if (!running.get() || captureThread != null) return
+        if (!running.get() || !captureStarted.compareAndSet(false, true)) return
         try {
             val min = AudioRecord.getMinBufferSize(
                 sampleRateIn, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
             )
             require(min > 0) { "এই ডিভাইসে অডিও রেকর্ডিং সাপোর্ট নেই।" }
+
             val audioRecord = AudioRecord(
                 MediaRecorder.AudioSource.VOICE_RECOGNITION,
                 sampleRateIn,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(min * 2, 4096)
+                maxOf(min, inputFrameBytes * 4)
             )
+            require(audioRecord.state == AudioRecord.STATE_INITIALIZED) {
+                "মাইক্রোফোন রেকর্ডার চালু করা যায়নি।"
+            }
             recorder = audioRecord
             audioRecord.startRecording()
-            captureThread = Thread {
-                val buffer = ByteArray(4096)
-                while (running.get()) {
-                    val count = audioRecord.read(buffer, 0, buffer.size)
+
+            val thread = Thread({
+                // 640 samples = 40 ms at 16 kHz, mono, 16-bit PCM.
+                val buffer = ByteArray(inputFrameBytes)
+                while (running.get() && !Thread.currentThread().isInterrupted) {
+                    val count = audioRecord.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
+                    if (count == AudioRecord.ERROR_DEAD_OBJECT || count == AudioRecord.ERROR_INVALID_OPERATION) {
+                        if (running.get()) onError("মাইক্রোফোন স্ট্রিম বন্ধ হয়ে গেছে।")
+                        break
+                    }
                     if (count > 0) {
-                        val chunk = ByteArray(count)
-                        System.arraycopy(buffer, 0, chunk, 0, count)
+                        if (firstInputFrameAtMs == 0L) {
+                            firstInputFrameAtMs = SystemClock.elapsedRealtime()
+                            logLatency("first_mic_frame", firstInputFrameAtMs - sessionStartedAtMs)
+                        }
+                        val chunk = buffer.copyOf(count)
                         val packet = JSONObject().put(
                             "realtimeInput",
-                            JSONObject().put("mediaChunks", org.json.JSONArray().put(
+                            JSONObject().put(
+                                "audio",
                                 JSONObject()
                                     .put("mimeType", "audio/pcm;rate=16000")
                                     .put("data", Base64.encodeToString(chunk, Base64.NO_WRAP))
-                            ))
+                            )
                         )
-                        socket?.send(packet.toString())
+                        if (socket?.send(packet.toString()) != true && running.get()) {
+                            onError("লাইভ অডিও পাঠানো যাচ্ছে না।")
+                            break
+                        }
                     }
                 }
-            }.apply { name = "PoriLiveAudioCapture"; start() }
+            }, "PoriLiveAudioCapture").also {
+                it.priority = Thread.MAX_PRIORITY
+                captureThread = it
+                it.start()
+            }
         } catch (error: Exception) {
+            captureStarted.set(false)
             onError("মাইক্রোফোন চালু করা যায়নি: ${error.message ?: "unknown"}")
             stop()
         }
     }
 
-    @Synchronized
-    /** Flush queued assistant audio as soon as Live API reports barge-in. */
-    private fun interruptPlayback() {
-        val track = player ?: return
-        runCatching {
-            track.pause()
-            track.flush()
-            if (running.get()) track.play()
+    private fun startPlaybackWorker() {
+        if (!running.get() || !playbackStarted.compareAndSet(false, true)) return
+        playbackThread = Thread({
+            try {
+                while (running.get() && !Thread.currentThread().isInterrupted) {
+                    val pcm = playbackQueue.pollFirst(100, TimeUnit.MILLISECONDS) ?: continue
+                    if (player == null) createPlayer(pcm.size)
+                    val track = player ?: continue
+                    var offset = 0
+                    while (offset < pcm.size && running.get()) {
+                        val written = track.write(
+                            pcm, offset, pcm.size - offset, AudioTrack.WRITE_BLOCKING
+                        )
+                        if (written < 0) {
+                            onError("অডিও প্লেব্যাকে সমস্যা হয়েছে: $written")
+                            break
+                        }
+                        if (written == 0) break
+                        offset += written
+                    }
+                    if (firstPlaybackAtMs == 0L && offset > 0) {
+                        firstPlaybackAtMs = SystemClock.elapsedRealtime()
+                        logLatency("first_audio_write", firstPlaybackAtMs - sessionStartedAtMs)
+                        if (firstModelAudioAtMs != 0L) {
+                            logLatency("model_audio_to_audio_write", firstPlaybackAtMs - firstModelAudioAtMs)
+                        }
+                    }
+                    if (offset > 0) onStatus("PORI কথা বলছে…")
+                }
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } catch (error: Exception) {
+                if (running.get()) onError("অডিও চালানো যায়নি: ${error.message ?: "unknown"}")
+            }
+        }, "PoriLiveAudioPlayback").also {
+            it.priority = Thread.MAX_PRIORITY
+            it.start()
         }
     }
 
-    private fun playAudio(pcm: ByteArray) {
+    private fun createPlayer(firstChunkBytes: Int) {
+        val min = AudioTrack.getMinBufferSize(
+            sampleRateOut, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
+        )
+        require(min > 0) { "এই ডিভাইসে অডিও আউটপুট সাপোর্ট নেই।" }
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(AudioFormat.Builder()
+                .setSampleRate(sampleRateOut)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setBufferSizeInBytes(maxOf(min, sampleRateOut * PCM_BYTES_PER_SAMPLE * 100 / 1_000, firstChunkBytes))
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+        require(track.state == AudioTrack.STATE_INITIALIZED) { "অডিও প্লেয়ার চালু করা যায়নি।" }
+        player = track
+        track.play()
+    }
+
+    private fun enqueuePlayback(pcm: ByteArray) {
         if (!running.get() || pcm.isEmpty()) return
-        try {
-            var track = player
-            if (track == null) {
-                val min = AudioTrack.getMinBufferSize(
-                    sampleRateOut, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
-                )
-                track = AudioTrack.Builder()
-                    .setAudioAttributes(AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                    .setAudioFormat(AudioFormat.Builder()
-                        .setSampleRate(sampleRateOut)
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                    .setBufferSizeInBytes(maxOf(min * 2, pcm.size * 2))
-                    .setTransferMode(AudioTrack.MODE_STREAM)
-                    .build()
-                player = track
-                track.play()
-            }
-            track.write(pcm, 0, pcm.size)
-            onStatus("PORI কথা বলছে…")
-        } catch (error: Exception) {
-            onError("অডিও চালানো যায়নি: ${error.message ?: "unknown"}")
+        if (firstModelAudioAtMs == 0L) {
+            firstModelAudioAtMs = SystemClock.elapsedRealtime()
+            logLatency("first_model_audio", firstModelAudioAtMs - sessionStartedAtMs)
         }
+        // Keep the queue bounded. Drop stale audio rather than letting playback lag grow.
+        if (!playbackQueue.offerLast(pcm)) {
+            playbackQueue.pollFirst()
+            playbackQueue.offerLast(pcm)
+        }
+    }
+
+    private fun clearPlaybackQueue() {
+        playbackQueue.clear()
+        runCatching {
+            player?.let { track ->
+                track.pause()
+                track.flush()
+                if (running.get()) track.play()
+            }
+        }
+    }
+
+    private fun logLatency(stage: String, elapsedMs: Long) {
+        // Timing only; never log transcripts, audio, or API credentials.
+        Log.i(TAG, "voice_latency_${stage}_ms=$elapsedMs")
     }
 
     fun stop() {
         if (!running.getAndSet(false)) return
+
+        playbackQueue.clear()
         runCatching { recorder?.stop() }
+        captureThread?.interrupt()
+        playbackThread?.interrupt()
+        runCatching { captureThread?.join(250) }
+        runCatching { playbackThread?.join(250) }
         runCatching { recorder?.release() }
         recorder = null
         captureThread = null
-        runCatching { player?.pause(); player?.flush(); player?.stop(); player?.release() }
+        captureStarted.set(false)
+
+        runCatching {
+            player?.pause()
+            player?.flush()
+            player?.stop()
+            player?.release()
+        }
         player = null
+        playbackThread = null
+        playbackStarted.set(false)
+
         socket?.close(1000, "User stopped")
         socket = null
         onStatus("লাইভ সেশন বন্ধ")
+    }
+
+    companion object {
+        private const val TAG = "PoriLiveVoice"
+        private const val PCM_BYTES_PER_SAMPLE = 2
+        private const val INPUT_FRAME_MS = 40
+        private const val MAX_QUEUED_AUDIO_FRAMES = 12
     }
 }
