@@ -4,7 +4,7 @@
 
 - Captures 16 kHz, mono, signed 16-bit PCM in 40 ms frames (1,280 bytes).
 - Uses Gemini Live's current `realtimeInput.audio` payload instead of the deprecated `mediaChunks` field.
-- Keeps server-side automatic activity detection enabled, emits explicit VAD events, and configures a short 350 ms end-of-speech silence window with 120 ms prefix padding.
+- Keeps server-side automatic activity detection enabled, emits explicit VAD events, and configures a short 200 ms end-of-speech silence window with 120 ms prefix padding.
 - Splits returned model audio into 40 ms frames, queues it in a bounded playback queue, and writes it on a dedicated worker, so a blocking AudioTrack write cannot block WebSocket message reception.
 - Drops the oldest queued playback frame when the bounded queue is full, and stops rather than accumulating a large outgoing WebSocket backlog on a slow connection.
 - Flushes queued audio on server-reported interruption.
