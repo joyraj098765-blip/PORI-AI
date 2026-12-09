@@ -85,7 +85,7 @@ internal object PoriIntelligenceRuntime {
         val systemContext = buildString {
             append(instructions)
             if (emotionSignal.hasSignal) {
-                append("\\n\\nTentative text cue (local phrase match only): ")
+                append("\n\nTentative text cue (local phrase match only): ")
                 append(emotionSignal.promptLabel)
                 append(". Use gentle empathy without labeling the user; this is not proof of mood or a diagnosis. Let the user correct the interpretation.")
             }
