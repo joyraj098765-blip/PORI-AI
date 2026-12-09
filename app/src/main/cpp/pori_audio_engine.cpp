@@ -45,7 +45,7 @@ public:
         outputBuilder.setDirection(oboe::Direction::Output)
             ->setChannelCount(1)
             ->setFormat(oboe::AudioFormat::Float)
-            ->setUsage(oboe::Usage::VoiceCommunication)
+            ->setUsage(oboe::Usage::Assistant)
             ->setContentType(oboe::ContentType::Speech)
             ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
             ->setDataCallback(this)
