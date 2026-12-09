@@ -152,8 +152,7 @@ public:
     }
 
     void flushOutput() {
-        outputRead_.store(outputWrite_.load(std::memory_order_acquire),
-                          std::memory_order_release);
+        // The real-time output callback remains the sole writer of outputRead_.
         flushRequested_.store(true, std::memory_order_release);
     }
 
@@ -221,6 +220,8 @@ private:
     void render(float* output, int32_t frames, int32_t channels, int32_t rate) {
         if (output == nullptr || channels <= 0 || rate <= 0) return;
         if (flushRequested_.exchange(false, std::memory_order_acq_rel)) {
+            outputRead_.store(outputWrite_.load(std::memory_order_acquire),
+                              std::memory_order_release);
             outputPrimed_ = false;
             outputPhase_ = 0.0;
         }
