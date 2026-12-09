@@ -231,6 +231,11 @@ internal class PoriLiveVoiceController(
         captureThread = Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
             while (running.get() && !Thread.currentThread().isInterrupted) {
+                if (engine.hasError()) {
+                    onError("Native অডিও স্ট্রিম বন্ধ হয়েছে। সেশনটি পুনরায় চালু করো।")
+                    stop()
+                    break
+                }
                 val chunk = engine.readInputFrame()
                 if (chunk == null) {
                     SystemClock.sleep(1)
