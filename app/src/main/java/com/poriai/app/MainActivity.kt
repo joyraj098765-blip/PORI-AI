@@ -251,15 +251,18 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
             avatarState = PoriAvatarState.IDLE
             return
         }
-        val key = settingsStore.load().apiKey
-        if (key.isBlank()) {
+        val savedSettings = settingsStore.load()
+        if (savedSettings.provider != PoriProvider.GEMINI) {
+            liveVoiceStatus = "Live Voice চালাতে Settings-এ Gemini provider নির্বাচন করো"
+            return
+        }
+        if (savedSettings.apiKey.isBlank()) {
             liveVoiceStatus = "আগে Settings-এ Gemini API Key সেভ করো"
             return
         }
         runCatching {
             val serviceIntent = Intent(context, PoriLiveVoiceService::class.java)
                 .setAction(PoriLiveVoiceService.ACTION_START)
-                .putExtra(PoriLiveVoiceService.EXTRA_API_KEY, key)
             ContextCompat.startForegroundService(context, serviceIntent)
             liveVoiceActive = true
             liveVoiceStatus = "লাইভ ভয়েস চালু — অন্য অ্যাপেও চলবে"
