@@ -624,7 +624,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 Text("Emilia Signature Voice • বাংলা", color = muted, fontSize = 12.sp)
                                 Switch(checked = voiceOutputEnabled, onCheckedChange = { voiceOutputEnabled = it })
                             }
-                            Text("Gemini 3.8 TTS • Bengali • কোমল, মিষ্টি ও আবেগপূর্ণ কণ্ঠ। ইন্টারনেট ও Gemini API Key দরকার; কথার লেখা Google-এর কাছে পাঠানো হয় এবং API usage অনুযায়ী খরচ হতে পারে। ব্যর্থ হলে ফোনের বাংলা TTS fallback হবে।", color = muted, fontSize = 10.sp)
+                            Text("Gemini 3.8 TTS • Bengali • Kore base voice + Emilia style. ইন্টারনেট ও Gemini API Key দরকার; কথার লেখা Google-এ পাঠানো হয়। Free-tier data Google-এর পণ্য উন্নত করতে ব্যবহৃত হতে পারে; usage অনুযায়ী খরচও হতে পারে। ব্যর্থ হলে ফোনের বাংলা TTS fallback হবে।", color = muted, fontSize = 10.sp)
                             OutlinedButton(
                                 onClick = { onSpeak("হ্যালো! আমি এমিলিয়া। তোমার সঙ্গে বাংলায় কথা বলতে পেরে আমার খুব ভালো লাগছে। আজ তোমার দিনটা কেমন কাটছে?") },
                                 enabled = settingsLoaded && apiKey.isNotBlank() && voiceOutputEnabled,
