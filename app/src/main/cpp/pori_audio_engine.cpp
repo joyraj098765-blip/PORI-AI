@@ -167,7 +167,7 @@ public:
             " input_burst=" + std::to_string(inputFramesPerBurst_) +
             " output_burst=" + std::to_string(outputFramesPerBurst_) +
             " input_dropped_samples=" + std::to_string(droppedInputSamples_.load(std::memory_order_relaxed)) +
-            " output_ring_underrun_count=" + std::to_string(outputUnderrunFrames_.load(std::memory_order_relaxed));
+            " output_ring_empty_sample_count=" + std::to_string(outputUnderrunFrames_.load(std::memory_order_relaxed));
     }
 
     void flushOutput() {
