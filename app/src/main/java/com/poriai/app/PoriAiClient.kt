@@ -24,6 +24,21 @@ data class PoriGroundedReply(
 object PoriAiClient {
     private const val MAX_ATTEMPTS = 3
 
+    /**
+     * Low-latency single-pass response for spoken turns.
+     * Uses one network attempt and a concise output budget; normal chat retains retries.
+     */
+    suspend fun chatFast(messages: List<PoriChatMessage>, settings: PoriSettings): String =
+        withContext(Dispatchers.IO) {
+            require(settings.apiKey.isNotBlank()) { "সেটিংসে API Key যোগ করো।" }
+            require(settings.model.isNotBlank()) { "সেটিংসে Model ID লিখো।" }
+            require(messages.isNotEmpty()) { "কোনো মেসেজ পাওয়া যায়নি।" }
+            when (settings.provider) {
+                PoriProvider.GEMINI -> callGemini(messages, settings, maxOutputTokens = 384)
+                PoriProvider.OPENAI_COMPATIBLE -> callOpenAiCompatible(messages, settings, maxOutputTokens = 384)
+            }
+        }
+
     suspend fun chat(messages: List<PoriChatMessage>, settings: PoriSettings): String =
         withContext(Dispatchers.IO) {
             require(settings.apiKey.isNotBlank()) { "সেটিংসে API Key যোগ করো।" }
@@ -180,7 +195,7 @@ object PoriAiClient {
         }.ifBlank { throw IOException("ছবি বিশ্লেষণের উত্তর পাওয়া যায়নি।") }
     }
 
-    private fun callGemini(messages: List<PoriChatMessage>, settings: PoriSettings): String {
+    private fun callGemini(messages: List<PoriChatMessage>, settings: PoriSettings, maxOutputTokens: Int? = null): String {
         val contents = JSONArray()
         val systemText = messages.filter { it.role == "system" || it.role == "developer" }
             .joinToString("\n\n") { it.text }
@@ -195,6 +210,9 @@ object PoriAiClient {
         if (contents.length() == 0) throw IOException("AI-তে পাঠানোর মতো user message নেই।")
         // Gemini's systemInstruction is distinct from conversation turns.
         val body = JSONObject().put("contents", contents)
+        if (maxOutputTokens != null) {
+            body.put("generationConfig", JSONObject().put("maxOutputTokens", maxOutputTokens))
+        }
         if (systemText.isNotBlank()) {
             body.put("systemInstruction", JSONObject().put(
                 "parts", JSONArray().put(JSONObject().put("text", systemText))
@@ -219,7 +237,7 @@ object PoriAiClient {
         return answer
     }
 
-    private fun callOpenAiCompatible(messages: List<PoriChatMessage>, settings: PoriSettings): String {
+    private fun callOpenAiCompatible(messages: List<PoriChatMessage>, settings: PoriSettings, maxOutputTokens: Int? = null): String {
         val messageArray = JSONArray()
         messages.forEach { message ->
             messageArray.put(JSONObject().put("role", message.role).put("content", message.text))
@@ -228,6 +246,7 @@ object PoriAiClient {
             .put("model", settings.model)
             .put("messages", messageArray)
             .put("temperature", 0.7)
+        if (maxOutputTokens != null) body.put("max_tokens", maxOutputTokens)
         val endpoint = "${settings.baseUrl.trimEnd('/')}/chat/completions"
         val response = request(endpoint, body, "Authorization", "Bearer ${settings.apiKey}")
         val answer = response.optJSONArray("choices")

@@ -69,7 +69,8 @@ class MainActivity : ComponentActivity() {
         onResult: (String) -> Unit,
         onState: (Boolean) -> Unit,
         onError: (String) -> Unit,
-        languageTag: String = PoriLanguageSupport.BENGALI
+        languageTag: String = PoriLanguageSupport.BENGALI,
+        onPartial: (String) -> Unit = {}
     ) {
         if (!PoriNetworkGate.isOnline(this)) {
             onState(false)
@@ -108,13 +109,17 @@ class MainActivity : ComponentActivity() {
                 onState(false)
                 if (spoken.isNotBlank()) onResult(spoken)
             }
-            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onPartialResults(partialResults: Bundle?) {
+                val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()?.trim().orEmpty()
+                if (partial.isNotBlank()) onPartial(partial)
+            }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         }
         runCatching { recognizer.startListening(intent) }.onFailure {
             releaseSpeechRecognizer()
@@ -336,7 +341,8 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
             onResult = { spoken -> input = spoken; autoSendVoice = true },
             onState = { listening -> avatarState = if (listening) PoriAvatarState.LISTENING else PoriAvatarState.IDLE },
             onError = { message -> avatarState = PoriAvatarState.IDLE; messages.add(ChatMessage(message, false)) },
-            languageTag = speechLanguageTag
+            languageTag = speechLanguageTag,
+            onPartial = { partial -> input = partial }
         )
     }
     val speechMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -357,7 +363,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
         messages.add(ChatMessage("সেটিংস সেভ হয়েছে। এখন AI-এর সঙ্গে কথা বলতে পারো।", false))
     }
 
-    fun sendMessage(messageOverride: String? = null) {
+    fun sendMessage(messageOverride: String? = null, fastResponse: Boolean = false) {
         val question = (messageOverride ?: input).trim()
         if (question.isEmpty() || isLoading) return
         if (question.startsWith("মনে রাখো:")) {
@@ -403,12 +409,12 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
             try {
                 val conversation = messages.map {
                     PoriChatMessage(if (it.fromUser) "user" else "assistant", it.text)
-                }
+                }.let { history -> if (fastResponse) history.takeLast(12) else history }
                 val brainRun = PoriIntelligenceRuntime.prepare(
                     question = question,
                     conversation = conversation,
                     memories = if (companionSettings.personalMemory) memoryStore.all() else emptyList(),
-                    agentMode = agentMode,
+                    agentMode = agentMode && !fastResponse,
                     goals = goalStore.all().filter { it.completedAt == null }.map { it.title },
                     companionStyle = if (companionSettings.affectionatePersonality) companionSettings.personality else "NEUTRAL",
                     emotionUnderstandingEnabled = companionSettings.emotionUnderstanding
@@ -416,16 +422,22 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                 activeBrainModuleIds = brainRun.activeModuleIds
                 val savedSettings = settingsStore.load()
                 val groundedReply = if (
-                    webSearchEnabled && !agentMode &&
+                    webSearchEnabled && !agentMode && !fastResponse &&
                     provider == PoriProvider.GEMINI &&
                     savedSettings.provider == PoriProvider.GEMINI
                 ) {
                     PoriAiClient.chatWithGoogleSearch(brainRun.promptMessages, savedSettings)
                 } else null
-                val reply = groundedReply?.text ?: if (agentMode) {
-                    PoriMultiAgentOrchestrator.execute(brainRun, savedSettings)
-                } else {
-                    PoriAiClient.chat(brainRun.promptMessages, savedSettings)
+                val reply = groundedReply?.text ?: when {
+                    fastResponse -> PoriAiClient.chatFast(
+                        brainRun.promptMessages + PoriChatMessage(
+                            "system",
+                            "এটি কথোপকথনের ভয়েস উত্তর। প্রথমেই সরাসরি উত্তর দাও; স্বাভাবিকভাবে সংক্ষিপ্ত, পরিষ্কার ও কথ্য বাংলায় বলো। অপ্রয়োজনীয় ভূমিকা, পুনরুক্তি ও দীর্ঘ বিশ্লেষণ বাদ দাও। প্রশ্নে একাধিক অংশ থাকলে সব অংশের উত্তর সংক্ষেপে দাও। জটিল বা নিরাপত্তা-সংবেদনশীল বিষয়ে প্রয়োজনীয় সতর্কতা বাদ দেবে না।"
+                        ),
+                        savedSettings
+                    )
+                    agentMode -> PoriMultiAgentOrchestrator.execute(brainRun, savedSettings)
+                    else -> PoriAiClient.chat(brainRun.promptMessages, savedSettings)
                 }
                 messages.add(
                     ChatMessage(
@@ -437,8 +449,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                 )
                 if (voiceOutputEnabled) {
                     avatarState = PoriAvatarState.SPEAKING
-                    onSpeak(reply, cloudTtsConsent && provider == PoriProvider.GEMINI)
-                    kotlinx.coroutines.delay((reply.length * 42L).coerceIn(1200L, 9000L))
+                    onSpeak(reply, !fastResponse && cloudTtsConsent && provider == PoriProvider.GEMINI)
                 }
                 avatarState = PoriAvatarState.IDLE
             } catch (error: Exception) {
@@ -454,7 +465,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     LaunchedEffect(autoSendVoice) {
         if (autoSendVoice) {
             autoSendVoice = false
-            sendMessage()
+            sendMessage(fastResponse = true)
         }
     }
 
