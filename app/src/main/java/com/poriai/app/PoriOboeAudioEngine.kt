@@ -25,6 +25,7 @@ internal class PoriOboeAudioEngine {
         return nativeWriteOutput(handle, slice, slice.size)
     }
 
+    fun hasError(): Boolean = handle == 0L || nativeHasError(handle)
     fun flushOutput() { if (handle != 0L) nativeFlushOutput(handle) }
     fun stop() { if (handle != 0L) nativeStop(handle) }
     fun release() {
@@ -39,6 +40,7 @@ internal class PoriOboeAudioEngine {
     private external fun nativeReadInput(handle: Long, requestedBytes: Int): ByteArray?
     private external fun nativeWriteOutput(handle: Long, source: ByteArray, requestedBytes: Int): Int
     private external fun nativeFlushOutput(handle: Long)
+    private external fun nativeHasError(handle: Long): Boolean
     private external fun nativeStop(handle: Long)
     private external fun nativeDestroy(handle: Long)
 
