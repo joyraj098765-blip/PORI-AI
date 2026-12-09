@@ -47,14 +47,14 @@ internal class PoriFairy3DRenderer : GLSurfaceView.Renderer {
         modelHandle = GLES20.glGetUniformLocation(program, "uModel")
         colorHandle = GLES20.glGetUniformLocation(program, "uColor")
         createSphere()
-        Matrix.setLookAtM(view, 0, 0f, 0.05f, 5.0f, 0f, -0.02f, 0f, 0f, 1f, 0f)
+        Matrix.setLookAtM(view, 0, 0f, 0.05f, 5.3f, 0f, -0.55f, 0f, 0f, 1f, 0f)
         startTime = System.nanoTime()
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
         val aspect = width.toFloat() / height.coerceAtLeast(1)
-        Matrix.perspectiveM(projection, 0, 34f, aspect, 0.1f, 30f)
+        Matrix.perspectiveM(projection, 0, 39f, aspect, 0.1f, 30f)
     }
 
     override fun onDrawFrame(gl: GL10?) {
