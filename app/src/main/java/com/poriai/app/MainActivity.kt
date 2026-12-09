@@ -55,7 +55,8 @@ class MainActivity : ComponentActivity() {
     internal fun startSpeechRecognition(
         onResult: (String) -> Unit,
         onState: (Boolean) -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        languageTag: String = PoriLanguageSupport.BENGALI
     ) {
         if (!PoriNetworkGate.isOnline(this)) {
             onState(false)
@@ -99,7 +100,7 @@ class MainActivity : ComponentActivity() {
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
         runCatching { recognizer.startListening(intent) }.onFailure {
@@ -172,7 +173,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun speak(text: String) {
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pori_reply")
+        val engine = tts ?: return
+        val language = PoriLanguageSupport.localeFor(PoriLanguageSupport.detectLanguageTag(text))
+        if (engine.isLanguageAvailable(language) >= TextToSpeech.LANG_AVAILABLE) {
+            engine.language = language
+        } else {
+            engine.language = PoriLanguageSupport.localeFor(PoriLanguageSupport.BENGALI)
+        }
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pori_reply")
     }
 
     override fun onDestroy() {
@@ -197,6 +205,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var autoSendVoice by remember { mutableStateOf(false) }
     var avatarState by remember { mutableStateOf(PoriAvatarState.IDLE) }
     val context = LocalContext.current
+    var speechLanguageTag by remember { mutableStateOf(PoriLanguageSupport.loadPreferredSpeechLanguage(context)) }
     val settingsStore = remember { PoriSettingsStore(context) }
     val companionStore = remember { PoriCompanionStore(context) }
     var companionSettings by remember { mutableStateOf(companionStore.load()) }
@@ -288,7 +297,8 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         host.startSpeechRecognition(
             onResult = { spoken -> input = spoken; autoSendVoice = true },
             onState = { listening -> avatarState = if (listening) PoriAvatarState.LISTENING else PoriAvatarState.IDLE },
-            onError = { message -> avatarState = PoriAvatarState.IDLE; messages.add(ChatMessage(message, false)) }
+            onError = { message -> avatarState = PoriAvatarState.IDLE; messages.add(ChatMessage(message, false)) },
+            languageTag = speechLanguageTag
         )
     }
     val speechMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -738,6 +748,34 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 label = { Text("Base URL") },
                                 singleLine = true
                             )
+                            Text("VOICE LANGUAGE", color = muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(
+                                    selected = speechLanguageTag == PoriLanguageSupport.BENGALI,
+                                    onClick = {
+                                        speechLanguageTag = PoriLanguageSupport.BENGALI
+                                        PoriLanguageSupport.savePreferredSpeechLanguage(context, speechLanguageTag)
+                                    },
+                                    label = { Text("বাংলা") }
+                                )
+                                FilterChip(
+                                    selected = speechLanguageTag == PoriLanguageSupport.ENGLISH,
+                                    onClick = {
+                                        speechLanguageTag = PoriLanguageSupport.ENGLISH
+                                        PoriLanguageSupport.savePreferredSpeechLanguage(context, speechLanguageTag)
+                                    },
+                                    label = { Text("English") }
+                                )
+                                FilterChip(
+                                    selected = speechLanguageTag == PoriLanguageSupport.ARABIC,
+                                    onClick = {
+                                        speechLanguageTag = PoriLanguageSupport.ARABIC
+                                        PoriLanguageSupport.savePreferredSpeechLanguage(context, speechLanguageTag)
+                                    },
+                                    label = { Text("العربية") }
+                                )
+                            }
+                            Text("ভয়েস ইনপুটের ভাষা এখানে নির্বাচন করো। উত্তর পড়ে শোনানোর ভাষা লেখার স্ক্রিপ্ট দেখে স্বয়ংক্রিয়ভাবে বেছে নেওয়া হয়; ফোনে সংশ্লিষ্ট TTS voice থাকতে হবে।", color = muted, fontSize = 10.sp)
                             Text(
                                 "API Key Android Keystore দিয়ে এনক্রিপ্ট করে রাখা হয়। Key চ্যাটে বা লগে দেখানো হয় না।",
                                 color = muted,
