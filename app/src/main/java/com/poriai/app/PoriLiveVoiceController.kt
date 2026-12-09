@@ -405,14 +405,15 @@ internal class PoriLiveVoiceController(
         if (!running.getAndSet(false)) return
 
         playbackQueue.clear()
-        runCatching { oboeEngine?.stop() }
-        runCatching { oboeEngine?.release() }
-        oboeEngine = null
-        runCatching { recorder?.stop() }
+        // Stop and join Kotlin/JNI callers before freeing the native engine handle.
         captureThread?.interrupt()
         playbackThread?.interrupt()
-        runCatching { captureThread?.takeIf { it !== Thread.currentThread() }?.join(250) }
-        runCatching { playbackThread?.takeIf { it !== Thread.currentThread() }?.join(250) }
+        runCatching { oboeEngine?.stop() }
+        runCatching { recorder?.stop() }
+        runCatching { captureThread?.takeIf { it !== Thread.currentThread() }?.join(500) }
+        runCatching { playbackThread?.takeIf { it !== Thread.currentThread() }?.join(500) }
+        runCatching { oboeEngine?.release() }
+        oboeEngine = null
         runCatching { recorder?.release() }
         recorder = null
         captureThread = null
