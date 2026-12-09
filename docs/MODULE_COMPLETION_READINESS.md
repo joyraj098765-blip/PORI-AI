@@ -7,8 +7,8 @@ permission model, failure handling, tests, and user-facing behavior are verified
 ## Current baseline (2026-12-08)
 
 - READY: 4 (1, 2, 3, 32)
-- PARTIAL: 26 (includes modules 10, 18, 23, 33, 40, 41, 42)
-- PLANNED: 15
+- PARTIAL: 28 (includes modules 10, 18, 22, 23, 33, 40, 41, 42, 44)
+- PLANNED: 13
 - Total: 45
 
 ## Completion gates
@@ -28,7 +28,7 @@ Every module must have:
 |---|---|---|
 | Foundation-model reasoning | Valid provider endpoint and user-owned API credentials or configured backend | Explain unavailable; preserve local features |
 | Cloud memory/conversations | Supabase project, reviewed migrations/RLS, authenticated account, configured public client key and server-side secrets kept off-device | Local-only memory |
-| Source grounding/research | Search/retrieval provider and source URL/metadata pipeline | Do not invent citations |
+| Source grounding/research | Optional Gemini Google Search grounding is implemented with citations and the required Search Suggestions UI; broader provider support and device validation remain | Do not invent citations |
 | Voice | Android microphone permission, supported speech/TTS services; offline policy must stop capture | Text chat |
 | Vision | Explicit image/camera input and runtime permission; visible capture controls | No camera access |
 | Notifications/reminders | Notification permission where required, exact-alarm policy where applicable, boot rescheduling | In-app reminder list |
