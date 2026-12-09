@@ -43,6 +43,7 @@ internal class PoriLiveVoiceController(
     private var socket: WebSocket? = null
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var player: AudioTrack? = null
+    @Volatile private var oboeEngine: PoriOboeAudioEngine? = null
     @Volatile private var captureThread: Thread? = null
     @Volatile private var playbackThread: Thread? = null
 
@@ -105,9 +106,9 @@ internal class PoriLiveVoiceController(
                 try {
                     val root = JSONObject(text)
                     if (root.has("setupComplete")) {
+                        startCapture()
                         startPlaybackWorker()
                         onStatus("লাইভ শুনছি — কথা বলো")
-                        startCapture()
                     }
 
                     val voiceActivity = root.optJSONObject("voiceActivity")
@@ -161,6 +162,15 @@ internal class PoriLiveVoiceController(
     private fun startCapture() {
         if (!running.get() || !captureStarted.compareAndSet(false, true)) return
         try {
+            val nativeEngine = runCatching { PoriOboeAudioEngine() }.getOrNull()
+            if (nativeEngine != null && nativeEngine.isCreated && nativeEngine.start()) {
+                oboeEngine = nativeEngine
+                onStatus("কম-ল্যাটেন্সি Oboe অডিও চালু")
+                startNativeCapture(nativeEngine)
+                return
+            }
+            nativeEngine?.release()
+            onStatus("Native অডিও অনুপলব্ধ — Android অডিও fallback চালু")
             val min = AudioRecord.getMinBufferSize(
                 sampleRateIn, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
             )
@@ -198,19 +208,7 @@ internal class PoriLiveVoiceController(
                             logLatency("first_mic_frame", firstInputFrameAtMs - sessionStartedAtMs)
                         }
                         val chunk = buffer.copyOf(count)
-                        val packet = JSONObject().put(
-                            "realtimeInput",
-                            JSONObject().put(
-                                "audio",
-                                JSONObject()
-                                    .put("mimeType", "audio/pcm;rate=16000")
-                                    .put("data", Base64.encodeToString(chunk, Base64.NO_WRAP))
-                            )
-                        )
-                        val liveSocket = socket
-                        if (liveSocket == null || liveSocket.queueSize() > MAX_PENDING_WEBSOCKET_BYTES ||
-                            !liveSocket.send(packet.toString())
-                        ) {
+                        if (!sendInputAudioFrame(chunk)) {
                             if (running.get()) onError("লাইভ অডিও পাঠানো যাচ্ছে না বা নেটওয়ার্ক ধীর হয়ে গেছে।")
                             stop()
                             break
@@ -229,6 +227,47 @@ internal class PoriLiveVoiceController(
         }
     }
 
+    private fun startNativeCapture(engine: PoriOboeAudioEngine) {
+        captureThread = Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+            while (running.get() && !Thread.currentThread().isInterrupted) {
+                val chunk = engine.readInputFrame()
+                if (chunk == null) {
+                    SystemClock.sleep(1)
+                    continue
+                }
+                if (firstInputFrameAtMs == 0L) {
+                    firstInputFrameAtMs = SystemClock.elapsedRealtime()
+                    logLatency("first_mic_frame", firstInputFrameAtMs - sessionStartedAtMs)
+                }
+                if (!sendInputAudioFrame(chunk)) {
+                    if (running.get()) onError("লাইভ অডিও পাঠানো যাচ্ছে না বা নেটওয়ার্ক ধীর হয়ে গেছে।")
+                    stop()
+                    break
+                }
+            }
+        }, "PoriOboeCapture").also {
+            it.priority = Thread.NORM_PRIORITY
+            it.start()
+        }
+    }
+
+    private fun sendInputAudioFrame(chunk: ByteArray): Boolean {
+        val packet = JSONObject().put(
+            "realtimeInput",
+            JSONObject().put(
+                "audio",
+                JSONObject()
+                    .put("mimeType", "audio/pcm;rate=16000")
+                    .put("data", Base64.encodeToString(chunk, Base64.NO_WRAP))
+            )
+        )
+        val liveSocket = socket
+        return liveSocket != null &&
+            liveSocket.queueSize() <= MAX_PENDING_WEBSOCKET_BYTES &&
+            liveSocket.send(packet.toString())
+    }
+
     private fun startPlaybackWorker() {
         if (!running.get() || !playbackStarted.compareAndSet(false, true)) return
         playbackThread = Thread({
@@ -236,20 +275,32 @@ internal class PoriLiveVoiceController(
                 Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
                 while (running.get() && !Thread.currentThread().isInterrupted) {
                     val pcm = playbackQueue.pollFirst(100, TimeUnit.MILLISECONDS) ?: continue
-                    if (player == null) createPlayer(pcm.size)
-                    val track = player ?: continue
+                    val native = oboeEngine
                     var offset = 0
-                    while (offset < pcm.size && running.get()) {
-                        val written = track.write(
-                            pcm, offset, pcm.size - offset, AudioTrack.WRITE_BLOCKING
-                        )
-                        if (written < 0) {
-                            onError("অডিও প্লেব্যাকে সমস্যা হয়েছে: $written")
-                            stop()
-                            break
+                    if (native != null) {
+                        while (offset < pcm.size && running.get()) {
+                            val written = native.writeOutput(pcm, offset, pcm.size - offset)
+                            if (written <= 0) {
+                                SystemClock.sleep(2)
+                            } else {
+                                offset += written
+                            }
                         }
-                        if (written == 0) break
-                        offset += written
+                    } else {
+                        if (player == null) createPlayer(pcm.size)
+                        val track = player ?: continue
+                        while (offset < pcm.size && running.get()) {
+                            val written = track.write(
+                                pcm, offset, pcm.size - offset, AudioTrack.WRITE_BLOCKING
+                            )
+                            if (written < 0) {
+                                onError("অডিও প্লেব্যাকে সমস্যা হয়েছে: $written")
+                                stop()
+                                break
+                            }
+                            if (written == 0) break
+                            offset += written
+                        }
                     }
                     if (firstPlaybackAtMs == 0L && offset > 0) {
                         firstPlaybackAtMs = SystemClock.elapsedRealtime()
@@ -330,6 +381,7 @@ internal class PoriLiveVoiceController(
 
     private fun clearPlaybackQueue() {
         playbackQueue.clear()
+        oboeEngine?.flushOutput()
         runCatching {
             player?.let { track ->
                 track.pause()
@@ -348,6 +400,9 @@ internal class PoriLiveVoiceController(
         if (!running.getAndSet(false)) return
 
         playbackQueue.clear()
+        runCatching { oboeEngine?.stop() }
+        runCatching { oboeEngine?.release() }
+        oboeEngine = null
         runCatching { recorder?.stop() }
         captureThread?.interrupt()
         playbackThread?.interrupt()
