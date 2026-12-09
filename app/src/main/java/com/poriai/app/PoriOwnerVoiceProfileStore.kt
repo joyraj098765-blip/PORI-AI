@@ -104,8 +104,16 @@ internal class PoriOwnerVoiceProfileStore(context: Context) {
     fun isEnrolled(): Boolean = prefs.contains(KEY_PROFILE)
 
     fun clear() {
+        // Remove the encrypted payload first, then destroy the wrapping key so a
+        // copied preference value cannot be decrypted after the owner opts out.
         check(prefs.edit().remove(KEY_PROFILE).commit()) {
             "Could not remove the owner voice profile."
+        }
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        if (keyStore.containsAlias(KEY_ALIAS)) {
+            check(keyStore.deleteEntry(KEY_ALIAS)) {
+                "Could not destroy the owner voice encryption key."
+            }
         }
     }
 
