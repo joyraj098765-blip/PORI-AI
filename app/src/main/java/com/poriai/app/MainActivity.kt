@@ -711,7 +711,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                                         runCatching {
                                             settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
                                         }.onSuccess {
-                                            (context as? MainActivity)?.setEmiliaApiKey(apiKey)
+                                            (context as? MainActivity)?.setEmiliaApiKey(if (provider == PoriProvider.GEMINI) apiKey else "")
                                             connectionTestStatus = "API Key নিরাপদে সেভ হয়েছে।"
                                         }.onFailure {
                                             connectionTestStatus = "সেভ করা যায়নি: ${it.message ?: "অজানা সমস্যা"}"
