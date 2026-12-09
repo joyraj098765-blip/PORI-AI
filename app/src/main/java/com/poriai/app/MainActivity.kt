@@ -172,11 +172,11 @@ class MainActivity : ComponentActivity() {
                 })
             }
         }
-        setContent { PoriApp(onSpeak = { speak(it) }, mouthOpen = mouthOpen) }
+        setContent { PoriApp(onSpeak = { text, cloudTts -> speak(text, cloudTts) }, mouthOpen = mouthOpen) }
     }
 
-    private fun speak(text: String) {
-        emiliaVoiceEngine.speak(text, emiliaApiKey) {
+    private fun speak(text: String, useCloudTts: Boolean) {
+        emiliaVoiceEngine.speak(text, if (useCloudTts) emiliaApiKey else "") {
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pori_reply_fallback")
         }
     }
@@ -195,7 +195,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
+private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     var darkMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
@@ -255,6 +255,8 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var agentMode by remember { mutableStateOf(false) }
     var activeBrainModuleIds by remember { mutableStateOf(setOf<Int>()) }
     var voiceOutputEnabled by remember { mutableStateOf(true) }
+    // Cloud synthesis is opt-in each app session; local Android TTS remains the default.
+    var cloudTtsConsent by remember { mutableStateOf(false) }
     val messages = remember {
         mutableStateListOf<ChatMessage>().apply {
             addAll(chatStore.load().map { ChatMessage(it.text, it.fromUser) })
@@ -381,7 +383,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                 messages.add(ChatMessage(reply, false))
                 if (voiceOutputEnabled) {
                     avatarState = PoriAvatarState.SPEAKING
-                    onSpeak(reply)
+                    onSpeak(reply, cloudTtsConsent)
                     kotlinx.coroutines.delay((reply.length * 42L).coerceIn(1200L, 9000L))
                 }
                 avatarState = PoriAvatarState.IDLE
@@ -625,9 +627,14 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 Switch(checked = voiceOutputEnabled, onCheckedChange = { voiceOutputEnabled = it })
                             }
                             Text("Gemini 3.8 TTS • Bengali • Kore base voice + Emilia style. ইন্টারনেট ও Gemini API Key দরকার; কথার লেখা Google-এ পাঠানো হয়। Free-tier data Google-এর পণ্য উন্নত করতে ব্যবহৃত হতে পারে; usage অনুযায়ী খরচও হতে পারে। ব্যর্থ হলে ফোনের বাংলা TTS fallback হবে।", color = muted, fontSize = 10.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Google Cloud TTS-এ কথার লেখা পাঠানোর অনুমতি", color = muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                Switch(checked = cloudTtsConsent, onCheckedChange = { cloudTtsConsent = it })
+                            }
+                            Text("অনুমতি বন্ধ থাকলে উত্তর ফোনের Android বাংলা TTS-এ শোনানো হবে। এই অনুমতি প্রতিবার অ্যাপ চালু হলে আবার নিতে হবে।", color = muted, fontSize = 10.sp)
                             OutlinedButton(
-                                onClick = { onSpeak("হ্যালো! আমি এমিলিয়া। তোমার সঙ্গে বাংলায় কথা বলতে পেরে আমার খুব ভালো লাগছে। আজ তোমার দিনটা কেমন কাটছে?") },
-                                enabled = settingsLoaded && apiKey.isNotBlank() && voiceOutputEnabled,
+                                onClick = { onSpeak("হ্যালো! আমি এমিলিয়া। তোমার সঙ্গে বাংলায় কথা বলতে পেরে আমার খুব ভালো লাগছে। আজ তোমার দিনটা কেমন কাটছে?", cloudTtsConsent) },
+                                enabled = settingsLoaded && provider == PoriProvider.GEMINI && apiKey.isNotBlank() && voiceOutputEnabled && cloudTtsConsent,
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Emilia-র কণ্ঠ শুনে দেখো") }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
