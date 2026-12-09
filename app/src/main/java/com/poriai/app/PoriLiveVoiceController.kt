@@ -186,7 +186,10 @@ internal class PoriLiveVoiceController(
                 while (running.get() && !Thread.currentThread().isInterrupted) {
                     val count = audioRecord.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
                     if (count < 0) {
-                        if (running.get()) onError("মাইক্রোফোন স্ট্রিমে ত্রুটি হয়েছে: $count")
+                        if (running.get()) {
+                            onError("মাইক্রোফোন স্ট্রিমে ত্রুটি হয়েছে: $count")
+                            stop()
+                        }
                         break
                     }
                     if (count > 0) {
@@ -206,6 +209,7 @@ internal class PoriLiveVoiceController(
                         )
                         if (socket?.send(packet.toString()) != true && running.get()) {
                             onError("লাইভ অডিও পাঠানো যাচ্ছে না।")
+                            stop()
                             break
                         }
                     }
@@ -261,7 +265,10 @@ internal class PoriLiveVoiceController(
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             } catch (error: Exception) {
-                if (running.get()) onError("অডিও চালানো যায়নি: ${error.message ?: "unknown"}")
+                if (running.get()) {
+                    onError("অডিও চালানো যায়নি: ${error.message ?: "unknown"}")
+                    stop()
+                }
             }
         }, "PoriLiveAudioPlayback").also {
             it.priority = Thread.NORM_PRIORITY
@@ -332,8 +339,8 @@ internal class PoriLiveVoiceController(
         runCatching { recorder?.stop() }
         captureThread?.interrupt()
         playbackThread?.interrupt()
-        runCatching { captureThread?.join(250) }
-        runCatching { playbackThread?.join(250) }
+        runCatching { captureThread?.takeIf { it !== Thread.currentThread() }?.join(250) }
+        runCatching { playbackThread?.takeIf { it !== Thread.currentThread() }?.join(250) }
         runCatching { recorder?.release() }
         recorder = null
         captureThread = null
