@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace {
@@ -57,6 +58,12 @@ public:
             return false;
         }
 
+        inputDeviceRate_ = inputStream_->getSampleRate();
+        outputDeviceRate_ = outputStream_->getSampleRate();
+        inputFramesPerBurst_ = inputStream_->getFramesPerBurst();
+        outputFramesPerBurst_ = outputStream_->getFramesPerBurst();
+        droppedInputSamples_.store(0, std::memory_order_relaxed);
+        outputUnderrunFrames_.store(0, std::memory_order_relaxed);
         inputPhase_ = 0.0;
         outputPhase_ = 0.0;
         inputFilter_ = 0.0f;
@@ -154,6 +161,15 @@ public:
 
     bool hasError() const { return streamError_.load(std::memory_order_relaxed); }
 
+    std::string stats() const {
+        return "input_rate=" + std::to_string(inputDeviceRate_) +
+            " output_rate=" + std::to_string(outputDeviceRate_) +
+            " input_burst=" + std::to_string(inputFramesPerBurst_) +
+            " output_burst=" + std::to_string(outputFramesPerBurst_) +
+            " input_dropped_samples=" + std::to_string(droppedInputSamples_.load(std::memory_order_relaxed)) +
+            " output_underrun_frames=" + std::to_string(outputUnderrunFrames_.load(std::memory_order_relaxed));
+    }
+
     void flushOutput() {
         // The real-time output callback remains the sole writer of outputRead_.
         flushRequested_.store(true, std::memory_order_release);
@@ -188,7 +204,10 @@ private:
     void pushInput(int16_t sample) {
         const size_t write = inputWrite_.load(std::memory_order_relaxed);
         const size_t read = inputRead_.load(std::memory_order_acquire);
-        if (write - read >= kInputCapacity - 1) return;
+        if (write - read >= kInputCapacity - 1) {
+            droppedInputSamples_.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
         inputRing_[write & kInputMask] = sample;
         inputWrite_.store(write + 1, std::memory_order_release);
     }
@@ -233,6 +252,7 @@ private:
             int16_t first = 0, second = 0;
             if (!popOutput(first) || !popOutput(second)) {
                 std::fill_n(output, static_cast<size_t>(frames * channels), 0.0f);
+                outputUnderrunFrames_.fetch_add(static_cast<uint64_t>(frames), std::memory_order_relaxed);
                 return;
             }
             outputCurrent_ = static_cast<float>(first) / 32768.0f;
@@ -251,7 +271,12 @@ private:
                 outputPhase_ -= static_cast<double>(rate);
                 outputCurrent_ = outputNext_;
                 int16_t next = 0;
-                outputNext_ = popOutput(next) ? static_cast<float>(next) / 32768.0f : 0.0f;
+                if (popOutput(next)) {
+                    outputNext_ = static_cast<float>(next) / 32768.0f;
+                } else {
+                    outputNext_ = 0.0f;
+                    outputUnderrunFrames_.fetch_add(1, std::memory_order_relaxed);
+                }
             }
         }
     }
@@ -261,6 +286,12 @@ private:
     std::atomic<bool> running_{false};
     std::atomic<bool> streamError_{false};
     std::atomic<bool> flushRequested_{false};
+    std::atomic<uint64_t> droppedInputSamples_{0};
+    std::atomic<uint64_t> outputUnderrunFrames_{0};
+    int32_t inputDeviceRate_ = 0;
+    int32_t outputDeviceRate_ = 0;
+    int32_t inputFramesPerBurst_ = 0;
+    int32_t outputFramesPerBurst_ = 0;
 
     std::vector<int16_t> inputRing_ = std::vector<int16_t>(kInputCapacity);
     std::vector<int16_t> outputRing_ = std::vector<int16_t>(kOutputCapacity);
@@ -304,6 +335,14 @@ Java_com_poriai_app_PoriOboeAudioEngine_nativeWriteOutput(JNIEnv* env, jobject,
                                                           jint requestedBytes) {
     auto* engine = engineFrom(handle);
     return engine == nullptr ? 0 : engine->writeOutput(env, source, requestedBytes);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_poriai_app_PoriOboeAudioEngine_nativeGetStats(JNIEnv* env, jobject, jlong handle) {
+    auto* engine = engineFrom(handle);
+    if (engine == nullptr) return env->NewStringUTF("native_engine=unavailable");
+    const std::string value = engine->stats();
+    return env->NewStringUTF(value.c_str());
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
