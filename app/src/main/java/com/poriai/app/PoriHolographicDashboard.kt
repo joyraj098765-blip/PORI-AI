@@ -9,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,11 +25,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BorderStroke
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -209,7 +206,12 @@ private fun PoriProfileScreen(
             )
         }
         if (aboutOpen) {
-            AlertDialog(onDismissRequest = { aboutOpen = false }, title = { Text("About PORI AI") }, text = { Text("PORI AI হলো Android companion app। কিছু সুবিধা API key, permissions, internet connection এবং বাস্তব ডিভাইস পরীক্ষার ওপর নির্ভরশীল। Owner voice verification এখনো সম্পূর্ণ নয়; তাই profile-এ সেটিকে NOT ENROLLED দেখানো হচ্ছে।"), confirmButton = { TextButton(onClick = { aboutOpen = false }) { Text("ঠিক আছে") } })
+            AlertDialog(
+                onDismissRequest = { aboutOpen = false },
+                title = { Text("About PORI AI") },
+                text = { Text("PORI AI হলো Android companion app। কিছু সুবিধা API key, permissions, internet connection এবং বাস্তব ডিভাইস পরীক্ষার ওপর নির্ভরশীল। Owner voice verification এখনো সম্পূর্ণ নয়; তাই profile-এ সেটিকে NOT ENROLLED দেখানো হচ্ছে।") },
+                confirmButton = { TextButton(onClick = { aboutOpen = false }) { Text("ঠিক আছে") } }
+            )
         }
     }
 }
