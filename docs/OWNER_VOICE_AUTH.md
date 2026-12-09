@@ -16,6 +16,7 @@ Voice matching is not sufficient by itself for high-impact actions. Replay and g
 - The profile payload is encrypted with AES-GCM using a key generated and held by Android Keystore.
 - The encrypted payload is authenticated with fixed additional authenticated data and validated on read.
 - The store does not save raw audio recordings.
+- Clearing the profile removes its encrypted preference entry and deletes the corresponding Android Keystore AES key, so previously copied ciphertext cannot be decrypted with the app's former key.
 
 ## Research candidate for on-device speaker embeddings
 
