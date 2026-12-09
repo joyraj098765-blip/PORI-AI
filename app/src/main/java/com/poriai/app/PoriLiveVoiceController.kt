@@ -52,6 +52,7 @@ internal class PoriLiveVoiceController(
     @Volatile private var firstInputFrameAtMs = 0L
     @Volatile private var firstModelAudioAtMs = 0L
     @Volatile private var firstPlaybackAtMs = 0L
+    @Volatile private var lastSpeechEndAtMs = 0L
 
     fun start(apiKey: String) {
         if (running.get()) return
@@ -70,6 +71,7 @@ internal class PoriLiveVoiceController(
                 val setup = JSONObject()
                     .put("setup", JSONObject()
                         .put("model", "models/gemini-3.8-live")
+                        .put("explicitVadSignal", true)
                         .put("generationConfig", JSONObject()
                             .put("responseModalities", JSONArray().put("AUDIO"))
                             .put("speechConfig", JSONObject()
@@ -104,6 +106,15 @@ internal class PoriLiveVoiceController(
                         startPlaybackWorker()
                         onStatus("লাইভ শুনছি — কথা বলো")
                         startCapture()
+                    }
+
+                    val voiceActivity = root.optJSONObject("voiceActivity")
+                    when (voiceActivity?.optString("type")) {
+                        "ACTIVITY_START" -> lastSpeechEndAtMs = 0L
+                        "ACTIVITY_END" -> {
+                            lastSpeechEndAtMs = SystemClock.elapsedRealtime()
+                            logLatency("speech_end_to_now", 0L)
+                        }
                     }
 
                     val serverContent = root.optJSONObject("serverContent")
@@ -232,6 +243,9 @@ internal class PoriLiveVoiceController(
                         if (firstModelAudioAtMs != 0L) {
                             logLatency("model_audio_to_audio_write", firstPlaybackAtMs - firstModelAudioAtMs)
                         }
+                        if (lastSpeechEndAtMs != 0L) {
+                            logLatency("speech_end_to_first_audio_write", firstPlaybackAtMs - lastSpeechEndAtMs)
+                        }
                     }
                     if (offset > 0) onStatus("PORI কথা বলছে…")
                 }
@@ -272,6 +286,9 @@ internal class PoriLiveVoiceController(
         if (firstModelAudioAtMs == 0L) {
             firstModelAudioAtMs = SystemClock.elapsedRealtime()
             logLatency("first_model_audio", firstModelAudioAtMs - sessionStartedAtMs)
+            if (lastSpeechEndAtMs != 0L) {
+                logLatency("speech_end_to_first_model_audio", firstModelAudioAtMs - lastSpeechEndAtMs)
+            }
         }
         // Keep the queue bounded. Drop stale audio rather than letting playback lag grow.
         if (!playbackQueue.offerLast(pcm)) {
