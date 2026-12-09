@@ -14,6 +14,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 data class PoriChatMessage(val role: String, val text: String)
+data class PoriGroundingSource(val title: String, val url: String)
+data class PoriGroundedReply(
+    val text: String,
+    val sources: List<PoriGroundingSource>,
+    val searchSuggestionsHtml: String?
+)
 
 object PoriAiClient {
     private const val MAX_ATTEMPTS = 3
@@ -47,6 +53,81 @@ object PoriAiClient {
                 lastError
             )
         }
+
+
+    /**
+     * Explicit Google Search grounding. Uses the Gemini Interactions API and does not
+     * store the interaction server-side. Call only after the user enables web search.
+     */
+    suspend fun chatWithGoogleSearch(
+        messages: List<PoriChatMessage>,
+        settings: PoriSettings
+    ): PoriGroundedReply = withContext(Dispatchers.IO) {
+        require(settings.provider == PoriProvider.GEMINI) { "Google Search grounding-এর জন্য Gemini provider দরকার।" }
+        require(settings.apiKey.isNotBlank()) { "সেটিংসে Gemini API Key যোগ করো।" }
+        require(settings.model.isNotBlank()) { "সেটিংসে Model ID লিখো।" }
+        require(messages.isNotEmpty()) { "কোনো মেসেজ পাওয়া যায়নি।" }
+
+        val prompt = messages.takeLast(34).joinToString("\\n\\n") { message ->
+            when (message.role) {
+                "system", "developer" -> "PORI নির্দেশনা:\\n${message.text}"
+                "assistant" -> "Emilia: ${message.text}"
+                else -> "ব্যবহারকারী: ${message.text}"
+            }
+        } + "\\n\\nসাম্প্রতিক তথ্যের প্রয়োজন হলে Google Search ব্যবহার করো। উত্তর বাংলায় দাও, যাচাইযোগ্য তথ্যের সঙ্গে উৎসের উল্লেখ রাখো, এবং উৎস না পেলে তা স্পষ্ট বলো।"
+
+        val body = JSONObject()
+            .put("model", settings.model)
+            .put("input", prompt)
+            .put("tools", JSONArray().put(JSONObject().put("type", "google_search")))
+            .put("store", false)
+        val endpoint = "${settings.baseUrl.trimEnd('/')}/interactions"
+        val response = request(endpoint, body, "x-goog-api-key", settings.apiKey)
+
+        val sources = linkedMapOf<String, PoriGroundingSource>()
+        var answer = response.optString("output_text").trim()
+        var suggestions: String? = null
+        val steps = response.optJSONArray("steps")
+        if (steps != null) {
+            for (i in 0 until steps.length()) {
+                val step = steps.optJSONObject(i) ?: continue
+                when (step.optString("type")) {
+                    "google_search_result" -> {
+                        val results = step.optJSONArray("result")
+                        if (results != null) {
+                            for (j in 0 until results.length()) {
+                                val result = results.optJSONObject(j) ?: continue
+                                result.optString("search_suggestions")
+                                    .takeIf { it.isNotBlank() }?.let { suggestions = it }
+                            }
+                        }
+                    }
+                    "model_output" -> {
+                        val content = step.optJSONArray("content") ?: continue
+                        for (j in 0 until content.length()) {
+                            val block = content.optJSONObject(j) ?: continue
+                            if (block.optString("type") == "text") {
+                                val text = block.optString("text")
+                                if (text.isNotBlank() && answer.isBlank()) answer = text.trim()
+                                val annotations = block.optJSONArray("annotations") ?: continue
+                                for (k in 0 until annotations.length()) {
+                                    val annotation = annotations.optJSONObject(k) ?: continue
+                                    if (annotation.optString("type") != "url_citation") continue
+                                    val url = annotation.optString("url").trim()
+                                    if (url.startsWith("https://")) {
+                                        val title = annotation.optString("title").ifBlank { url }
+                                        sources.putIfAbsent(url, PoriGroundingSource(title, url))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (answer.isBlank()) throw IOException("Google Search-সহ Gemini কোনো উত্তর দেয়নি।")
+        PoriGroundedReply(answer, sources.values.toList(), suggestions)
+    }
 
     suspend fun analyzeImage(bitmap: Bitmap, settings: PoriSettings, promptOverride: String? = null): String = withContext(Dispatchers.IO) {
         require(settings.apiKey.isNotBlank()) { "সেটিংসে API Key যোগ করো।" }
