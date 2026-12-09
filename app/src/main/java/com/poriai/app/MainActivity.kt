@@ -461,74 +461,13 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     MaterialTheme(colorScheme = if (darkMode) darkColorScheme(primary = Color(0xFF00D9FF), secondary = Color(0xFF8A7CFF), tertiary = Color(0xFF4DFFD2), background = Color(0xFF030A18), surface = Color(0xFF08182A), onPrimary = Color(0xFF00131D), onSurface = Color(0xFFEAFBFF)) else lightColorScheme(primary = Color(0xFF007F9E), secondary = Color(0xFF6253C7), tertiary = Color(0xFF008C70)) ) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("PORI AI", color = Color(0xFFE8FFFF), fontSize = 23.sp, fontWeight = FontWeight.Black)
-                        Text("HOLOGRAPHIC INTELLIGENCE", color = Color(0xFF70DDE0), fontSize = 9.sp, letterSpacing = 2.sp)
-                    }
-                    Text("● ONLINE", color = Color(0xFF70F5D0), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    IconButton(onClick = { showSettings = !showSettings }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings", tint = Color(0xFF8AF7F0))
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(228.dp).padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.width(94.dp).fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PoriNavTile("♡", "HEART", Color(0xFFFF8FCB), onClick = { activePanel = "COMPANION"; showSettings = false })
-                        PoriNavTile("◉", "MEMORY", Color(0xFF55E8F0), onClick = { activePanel = "MEMORY"; showSettings = false })
-                        PoriNavTile("▣", "SKILLS", Color(0xFF69F5B1), onClick = { activePanel = "SKILLS"; showSettings = false })
-                        PoriNavTile("⚙", "SETTING", Color(0xFF8FCBFF), onClick = { showSettings = !showSettings; activePanel = "CHAT" })
-                    }
-                    PoriFairyAvatar(
-                        state = avatarState,
-                        mouthOpen = mouthOpen,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        size = 212.dp
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("• VISUAL HUB  " + avatarState.name, color = Color(0xFF70DDE0), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { activePanel = "GESTURE"; showSettings = false }) {
-                            Text("GESTURE", color = Color(0xFF8AA9B9), fontSize = 9.sp)
-                        }
-                        TextButton(onClick = { activePanel = "VOICE"; showSettings = false }) {
-                            Text("VOICE", color = Color(0xFF8AA9B9), fontSize = 9.sp)
-                        }
-                        TextButton(onClick = { activePanel = "NOTES"; showSettings = false }) {
-                            Text("NOTES", color = Color(0xFF8AA9B9), fontSize = 9.sp)
-                        }
-                        TextButton(onClick = { activePanel = "AGENT"; showSettings = false }) {
-                            Text("AGENT", color = Color(0xFF8AA9B9), fontSize = 9.sp)
-                        }
-                        TextButton(onClick = { activePanel = "REMINDER"; showSettings = false }) {
-                            Text("REMIND", color = Color(0xFF8AA9B9), fontSize = 9.sp)
-                        }
-                        TextButton(onClick = { activePanel = "GOALS"; showSettings = false }) {
-                            Text("GOALS", color = Color(0xFF8AA9B9), fontSize = 9.sp)
-                        }
-                        TextButton(onClick = { activePanel = "AWARENESS"; showSettings = false }) {
-                            Text("AWARENESS", color = Color(0xFF8AA9B9), fontSize = 9.sp)
-                        }
-                        TextButton(onClick = { activePanel = "BRAIN"; showSettings = false }) {
-                            Text("BRAIN", color = Color(0xFF65E6FF), fontSize = 9.sp)
-                        }
-                        TextButton(onClick = { activePanel = "HISTORY"; showSettings = false }) {
-                            Text("HISTORY", color = Color(0xFF8AA9B9), fontSize = 9.sp)
-                        }
-                    }
-                }
+                PoriHolographicDashboard(
+                    avatarState = avatarState,
+                    mouthOpen = mouthOpen,
+                    liveVoiceActive = liveVoiceActive,
+                    onPanel = { panel -> activePanel = panel; showSettings = false },
+                    onSettings = { showSettings = true; activePanel = "CHAT" }
+                )
 
                 if (!showSettings && activePanel != "CHAT") {
                     Card(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1725)), shape = RoundedCornerShape(12.dp)) {
