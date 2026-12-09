@@ -4,7 +4,7 @@
 
 - Captures 16 kHz, mono, signed 16-bit PCM in 40 ms frames (1,280 bytes).
 - Uses Gemini Live's current `realtimeInput.audio` payload instead of the deprecated `mediaChunks` field.
-- Keeps server-side automatic activity detection enabled and configures a short 350 ms end-of-speech silence window with 120 ms prefix padding.
+- Keeps server-side automatic activity detection enabled, emits explicit VAD events, and configures a short 350 ms end-of-speech silence window with 120 ms prefix padding.
 - Queues model audio on a bounded playback queue and writes it on a dedicated worker, so a blocking AudioTrack write cannot block WebSocket message reception.
 - Drops the oldest queued playback frame when the bounded queue is full, preferring current speech over increasingly stale audio.
 - Flushes queued audio on server-reported interruption.
@@ -29,11 +29,15 @@ Run on each target Android device with a stable Wi-Fi connection, then repeat on
 Filter Logcat for `PoriLiveVoice`. The controller records:
 
 - `first_mic_frame_ms`: session start to first captured microphone frame.
-- `first_model_audio_ms`: session start to first model audio frame received.
-- `first_audio_write_ms`: session start to first PCM write submitted to AudioTrack.
+- `first_model_audio_session_ms`: session start to first model audio frame received.
+- `speech_start_to_first_model_audio`: server VAD speech-start event to first model audio frame for that turn.
+- `first_audio_write_session_ms`: session start to first PCM write submitted to AudioTrack.
+- `speech_start_to_first_audio_write`: server VAD speech-start event to first AudioTrack write.
+- `speech_end_to_first_model_audio`: server VAD speech-end event to first model audio frame.
+- `speech_end_to_first_audio_write`: server VAD speech-end event to first AudioTrack write.
 - `model_audio_to_audio_write_ms`: first model audio received to first AudioTrack write.
 
-These are diagnostic timestamps, not acoustic measurements of when sound reaches the user's ear. Use OboeTester or an external loopback measurement for actual device input/output and round-trip audio latency. Measure end-of-speech-to-first-audible-response separately with synchronized external audio capture.
+These are diagnostic timestamps, not acoustic measurements of when sound reaches the user's ear. The speech-end measurement depends on the server emitting its explicit VAD event. Use OboeTester or an external loopback measurement for actual device input/output and round-trip audio latency. Measure end-of-speech-to-first-audible-response separately with synchronized external audio capture.
 
 ## Acceptance criteria
 
