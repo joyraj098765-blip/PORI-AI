@@ -41,7 +41,7 @@ private object PoriBrainRegistry {
         BrainModule(19, "Associative Memory", "Semantic links across saved memories", BrainReadiness.PLANNED),
         BrainModule(20, "Multi-Agent Intelligence", "Planner, specialist and reviewer passes", BrainReadiness.PARTIAL),
         BrainModule(21, "Strategic Intelligence", "Long-horizon goal planning", BrainReadiness.PLANNED),
-        BrainModule(22, "Knowledge Verification", "Source-backed factual verification", BrainReadiness.PLANNED),
+        BrainModule(22, "Knowledge Verification", "Optional Gemini Google Search grounding with cited sources; broader verification pending", BrainReadiness.PARTIAL),
         BrainModule(23, "Emotional Intelligence", "Local explicit Bengali/English/Arabic text cues with opt-out; not mood diagnosis", BrainReadiness.PARTIAL),
         BrainModule(24, "Creative Intelligence", "Dedicated creative workflows", BrainReadiness.PLANNED),
         BrainModule(25, "Simulation Intelligence", "Sandboxed what-if simulation", BrainReadiness.PLANNED),
@@ -63,7 +63,7 @@ private object PoriBrainRegistry {
         BrainModule(41, "Explainable Intelligence", "Conclusion, supporting criteria, assumptions and limitations in answers", BrainReadiness.PARTIAL),
         BrainModule(42, "Decision Intelligence", "Consistent option criteria, trade-offs and preference-aware recommendations", BrainReadiness.PARTIAL),
         BrainModule(43, "Resource Optimization", "Resource metrics visible; active optimization policies pending", BrainReadiness.PARTIAL),
-        BrainModule(44, "Source Grounding Intelligence", "Citations and source traceability", BrainReadiness.PLANNED),
+        BrainModule(44, "Source Grounding Intelligence", "Gemini Search citations and required Search Suggestions; provider-wide source grounding pending", BrainReadiness.PARTIAL),
         BrainModule(45, "Conversation Management", "Conversation organization and topic lifecycle", BrainReadiness.PARTIAL)
     )
 }
