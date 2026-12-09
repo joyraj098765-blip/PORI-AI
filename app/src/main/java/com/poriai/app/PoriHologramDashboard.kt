@@ -84,7 +84,7 @@ internal fun PoriNavTile(
 }
 
 @Composable
-internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Modifier) {
+internal fun PoriHologramVisual(state: PoriAvatarState, mouthOpen: Float = 0f, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "pori-hologram")
     val pulse by transition.animateFloat(
         initialValue = 0.72f, targetValue = 1.12f,
@@ -223,6 +223,29 @@ internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Mod
                 )
             }
         }
-        Text(status, color = cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(status, color = cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            if (state == PoriAvatarState.SPEAKING) {
+                Row(
+                    modifier = Modifier.height(13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    repeat(7) { index ->
+                        val variation = if (index % 2 == 0) 1f else 0.62f
+                        Box(
+                            modifier = Modifier
+                                .width(2.dp)
+                                .height((2.5f + mouthOpen.coerceIn(0f, 1f) * 10f * variation).dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(cyan.copy(alpha = 0.55f + mouthOpen.coerceIn(0f, 1f) * 0.45f))
+                        )
+                    }
+                }
+            }
+        }
     }
 }
