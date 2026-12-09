@@ -41,6 +41,13 @@ The Hindi dub is a **style reference only**. Do not copy, clone, or imitate the 
 - Playback can be stopped or interrupted, and a newer reply does not overlap stale speech.
 - Tests cover configuration persistence, fallback, and speech lifecycle; final voice quality is verified on a physical Android device.
 
-## Current status
+## Implementation status
 
-This document records the agreed product specification only. The current app still uses the device's default Bengali Android TTS voice. The signature voice is **not implemented or device-tested yet**.
+- Added `PoriEmiliaVoiceEngine`, which requests Bengali speech from Gemini 3.8 Flash TTS using the prebuilt `Kore` voice and a consistent gentle/warm/friendly delivery instruction.
+- Routed normal chat replies through this engine when the saved Gemini API key is available.
+- Added an in-app voice preview in Settings.
+- Falls back to the phone's Bengali Android TTS if the network, API request, or audio playback fails.
+- The API key is reused from the existing encrypted Gemini settings; no additional key field is introduced.
+- The generated reply text is sent to Google's TTS endpoint. Network access and possible API usage charges apply. The app discloses this in Settings.
+- This is an original prebuilt-voice configuration, not a clone of the Re:Zero Hindi voice actor. The selected prebuilt voice may not sound exactly like the reference.
+- Build/CI and physical Android pronunciation/latency checks are still pending. Voice quality must be listened to on the target phone before calling this feature production-ready.
