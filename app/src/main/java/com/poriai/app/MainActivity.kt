@@ -424,6 +424,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                     }
                     PoriHologramVisual(
                         state = avatarState,
+                        mouthOpen = mouthOpen,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     // Right rail: assistant capabilities remain connected to their existing panels.
