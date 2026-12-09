@@ -78,7 +78,7 @@ internal fun PoriHolographicDashboard(
     )
 
     Column(
-        Modifier.fillMaxSize()
+        Modifier.fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color(0xFF071326), Color(0xFF0B1230), Color(0xFF100E2B))))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -100,22 +100,22 @@ internal fun PoriHolographicDashboard(
         }
 
         Card(
-            Modifier.fillMaxWidth().height(260.dp),
+            Modifier.fillMaxWidth().height(210.dp),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF101D3B).copy(alpha = 0.76f)),
             border = BorderStroke(1.dp, Brush.linearGradient(listOf(cyan.copy(alpha = 0.7f), violet.copy(alpha = 0.45f), Color.Transparent)))
         ) {
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF453B78).copy(alpha = 0.42f), Color(0xFF111B38), Color(0xFF0A1429))))) {
                 Box(
-                    Modifier.align(Alignment.Center).size(220.dp).scale(pulse)
+                    Modifier.align(Alignment.Center).size(180.dp).scale(pulse)
                         .border(1.dp, cyan.copy(alpha = shimmer * 0.45f), CircleShape)
                         .padding(10.dp).border(1.dp, violet.copy(alpha = 0.38f), CircleShape)
                 )
                 PoriFairyAvatar(
                     state = avatarState,
                     mouthOpen = mouthOpen,
-                    modifier = Modifier.align(Alignment.Center).size(220.dp),
-                    size = 220.dp
+                    modifier = Modifier.align(Alignment.Center).size(180.dp),
+                    size = 180.dp
                 )
                 Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("EMILIA", color = Color(0xFFF3EFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
@@ -143,7 +143,7 @@ internal fun PoriHolographicDashboard(
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxWidth().height(186.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
