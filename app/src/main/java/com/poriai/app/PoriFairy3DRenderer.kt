@@ -47,14 +47,14 @@ internal class PoriFairy3DRenderer : GLSurfaceView.Renderer {
         modelHandle = GLES20.glGetUniformLocation(program, "uModel")
         colorHandle = GLES20.glGetUniformLocation(program, "uColor")
         createSphere()
-        Matrix.setLookAtM(view, 0, 0f, 0.05f, 5.0f, 0f, -0.02f, 0f, 0f, 1f, 0f)
+        Matrix.setLookAtM(view, 0, 0f, 0.05f, 5.3f, 0f, -0.55f, 0f, 0f, 1f, 0f)
         startTime = System.nanoTime()
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
         val aspect = width.toFloat() / height.coerceAtLeast(1)
-        Matrix.perspectiveM(projection, 0, 34f, aspect, 0.1f, 30f)
+        Matrix.perspectiveM(projection, 0, 39f, aspect, 0.1f, 30f)
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -84,11 +84,27 @@ internal class PoriFairy3DRenderer : GLSurfaceView.Renderer {
             drawSphere(x, y + floatY, -0.12f, 0.035f, 0.035f, 0.035f, aura)
         }
 
-        // Back hair, shoulders and lilac dress.
+        // Hair, shoulders and layered lilac dress.
         drawSphere(0f, 0.02f + floatY, -0.20f, 0.78f, 1.18f, 0.48f, color(0xFFB9ADD8))
         drawSphere(0f, -1.12f + floatY, -0.02f, 0.78f, 0.76f, 0.43f, color(0xFFEDE7FA))
         drawSphere(0f, -1.23f + floatY, 0.20f, 0.60f, 0.62f, 0.34f, color(0xFFD8C7F3))
         drawSphere(0f, -0.58f + floatY, 0.12f, 0.20f, 0.30f, 0.19f, color(0xFFF4DAD9))
+
+        // Full-body limbs: gentle arm gestures and visible legs/boots make the character read as 3D.
+        val gesture = when (state) {
+            PoriAvatarState.LISTENING -> sin(seconds * 2.3f) * 5.0f
+            PoriAvatarState.THINKING -> sin(seconds * 1.4f) * 3.0f
+            PoriAvatarState.SPEAKING -> sin(seconds * 5.0f) * 8.0f
+            PoriAvatarState.IDLE -> sin(seconds * 0.8f) * 1.5f
+        }
+        for (side in listOf(-1f, 1f)) {
+            val armAngle = side * (8f + gesture)
+            drawSphere(side * 0.66f, -0.48f + floatY, 0.18f, 0.17f, 0.48f, 0.17f, color(0xFFFFE8E2), 0f, armAngle)
+            drawSphere(side * 0.83f, -0.88f + floatY, 0.23f, 0.14f, 0.42f, 0.14f, color(0xFFFFE8E2), 0f, armAngle * 0.45f)
+            drawSphere(side * 0.88f, -1.20f + floatY, 0.25f, 0.16f, 0.15f, 0.14f, color(0xFFFFE8E2))
+            drawSphere(side * 0.27f, -1.78f + floatY, 0.12f, 0.19f, 0.43f, 0.18f, color(0xFFFFE8E2))
+            drawSphere(side * 0.29f, -2.13f + floatY, 0.20f, 0.23f, 0.14f, 0.30f, color(0xFFB9ADD8))
+        }
 
         // Face and head turn.
         drawSphere(0f, 0.13f + floatY, 0.10f, 0.66f, 0.82f, 0.48f, color(0xFFFFE8E2), turn)
@@ -121,11 +137,13 @@ internal class PoriFairy3DRenderer : GLSurfaceView.Renderer {
         x: Float, y: Float, z: Float,
         sx: Float, sy: Float, sz: Float,
         rgba: FloatArray,
-        rotationY: Float = 0f
+        rotationY: Float = 0f,
+        rotationZ: Float = 0f
     ) {
         Matrix.setIdentityM(model, 0)
         Matrix.translateM(model, 0, x, y, z)
         if (rotationY != 0f) Matrix.rotateM(model, 0, rotationY, 0f, 1f, 0f)
+        if (rotationZ != 0f) Matrix.rotateM(model, 0, rotationZ, 0f, 0f, 1f)
         Matrix.scaleM(model, 0, sx, sy, sz)
         Matrix.multiplyMM(mv, 0, view, 0, model, 0)
         Matrix.multiplyMM(mvp, 0, projection, 0, mv, 0)
