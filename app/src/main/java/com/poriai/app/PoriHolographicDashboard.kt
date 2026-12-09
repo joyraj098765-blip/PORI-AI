@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -95,7 +96,7 @@ internal fun PoriHolographicDashboard(
             ) {
                 Text("● ONLINE", color = Color(0xFF8DFFD9), fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
-            Text("⚙", Modifier.padding(start = 12.dp).size(30.dp).background(Color(0xFF152442), CircleShape).clip(CircleShape).padding(5.dp), color = cyan, fontSize = 17.sp)
+            TextButton(onClick = onSettings, modifier = Modifier.padding(start = 4.dp)) { Text("⚙", color = cyan, fontSize = 19.sp) }
         }
 
         Card(
@@ -172,10 +173,12 @@ internal fun PoriHolographicDashboard(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            listOf("⌂" to "HOME", "▦" to "DASHBOARD", "◉" to "VOICE", "♡" to "COMPANION", "⋯" to "MORE").forEach { (icon, label) ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(icon, color = cyan, fontSize = 17.sp)
-                    Text(label, color = Color(0xFFB7C8E2), fontSize = 7.sp, letterSpacing = 0.3.sp)
+            listOf(Triple("⌂", "HOME", "CHAT"), Triple("▦", "DASHBOARD", "CHAT"), Triple("◉", "VOICE", "VOICE"), Triple("♡", "COMPANION", "COMPANION"), Triple("⋯", "MORE", "SETTING")).forEach { (icon, label, panel) ->
+                TextButton(onClick = { if (panel == "SETTING") onSettings() else onPanel(panel) }) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(icon, color = cyan, fontSize = 17.sp)
+                        Text(label, color = Color(0xFFB7C8E2), fontSize = 7.sp, letterSpacing = 0.3.sp)
+                    }
                 }
             }
         }
