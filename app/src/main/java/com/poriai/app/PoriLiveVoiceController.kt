@@ -53,6 +53,7 @@ internal class PoriLiveVoiceController(
     @Volatile private var firstModelAudioAtMs = 0L
     @Volatile private var firstPlaybackAtMs = 0L
     @Volatile private var lastSpeechEndAtMs = 0L
+    @Volatile private var speechStartedAtMs = 0L
 
     fun start(apiKey: String) {
         if (running.get()) return
@@ -110,11 +111,13 @@ internal class PoriLiveVoiceController(
 
                     val voiceActivity = root.optJSONObject("voiceActivity")
                     when (voiceActivity?.optString("type")) {
-                        "ACTIVITY_START" -> lastSpeechEndAtMs = 0L
-                        "ACTIVITY_END" -> {
-                            lastSpeechEndAtMs = SystemClock.elapsedRealtime()
-                            logLatency("speech_end_to_now", 0L)
+                        "ACTIVITY_START" -> {
+                            speechStartedAtMs = SystemClock.elapsedRealtime()
+                            lastSpeechEndAtMs = 0L
+                            firstModelAudioAtMs = 0L
+                            firstPlaybackAtMs = 0L
                         }
+                        "ACTIVITY_END" -> lastSpeechEndAtMs = SystemClock.elapsedRealtime()
                     }
 
                     val serverContent = root.optJSONObject("serverContent")
@@ -239,7 +242,10 @@ internal class PoriLiveVoiceController(
                     }
                     if (firstPlaybackAtMs == 0L && offset > 0) {
                         firstPlaybackAtMs = SystemClock.elapsedRealtime()
-                        logLatency("first_audio_write", firstPlaybackAtMs - sessionStartedAtMs)
+                        logLatency("first_audio_write_session_ms", firstPlaybackAtMs - sessionStartedAtMs)
+                        if (speechStartedAtMs != 0L) {
+                            logLatency("speech_start_to_first_audio_write", firstPlaybackAtMs - speechStartedAtMs)
+                        }
                         if (firstModelAudioAtMs != 0L) {
                             logLatency("model_audio_to_audio_write", firstPlaybackAtMs - firstModelAudioAtMs)
                         }
@@ -285,7 +291,10 @@ internal class PoriLiveVoiceController(
         if (!running.get() || pcm.isEmpty()) return
         if (firstModelAudioAtMs == 0L) {
             firstModelAudioAtMs = SystemClock.elapsedRealtime()
-            logLatency("first_model_audio", firstModelAudioAtMs - sessionStartedAtMs)
+            logLatency("first_model_audio_session_ms", firstModelAudioAtMs - sessionStartedAtMs)
+            if (speechStartedAtMs != 0L) {
+                logLatency("speech_start_to_first_model_audio", firstModelAudioAtMs - speechStartedAtMs)
+            }
             if (lastSpeechEndAtMs != 0L) {
                 logLatency("speech_end_to_first_model_audio", firstModelAudioAtMs - lastSpeechEndAtMs)
             }
