@@ -25,13 +25,18 @@ internal object PoriIntelligenceRuntime {
         memories: List<String>,
         agentMode: Boolean,
         goals: List<String> = emptyList(),
-        companionStyle: String = "NEUTRAL"
+        companionStyle: String = "NEUTRAL",
+        emotionUnderstandingEnabled: Boolean = true
     ): PoriBrainRun {
         val cleanQuestion = question.trim()
         val recent = conversation.takeLast(MAX_CONTEXT_MESSAGES)
         val bounded = trimContext(recent, MAX_CONTEXT_CHARS)
         val recalled = retrieveRelevantMemories(cleanQuestion, memories)
-        val emotionSignal = PoriEmotionUnderstanding.analyze(cleanQuestion)
+        val emotionSignal = if (emotionUnderstandingEnabled) {
+            PoriEmotionUnderstanding.analyze(cleanQuestion)
+        } else {
+            PoriEmotionSignal(PoriEmotion.NEUTRAL, 0, false)
+        }
         val plan = createPlan(cleanQuestion)
         val taskModules = classifyTask(cleanQuestion)
         // Only modules with an implemented local integration may appear as active.
