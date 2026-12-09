@@ -422,7 +422,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                 activeBrainModuleIds = brainRun.activeModuleIds
                 val savedSettings = settingsStore.load()
                 val groundedReply = if (
-                    webSearchEnabled && !agentMode &&
+                    webSearchEnabled && !agentMode && !fastResponse &&
                     provider == PoriProvider.GEMINI &&
                     savedSettings.provider == PoriProvider.GEMINI
                 ) {
