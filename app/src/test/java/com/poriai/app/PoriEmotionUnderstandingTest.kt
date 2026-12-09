@@ -27,4 +27,10 @@ class PoriEmotionUnderstandingTest {
     @Test fun ignoresBlankMessages() {
         assertFalse(PoriEmotionUnderstanding.analyze("   ").hasSignal)
     }
+
+    @Test fun detectsArabicJoyCue() {
+        val signal = PoriEmotionUnderstanding.analyze("أنا سعيد اليوم")
+        assertEquals(PoriEmotion.JOY, signal.emotion)
+        assertTrue(signal.hasSignal)
+    }
 }
