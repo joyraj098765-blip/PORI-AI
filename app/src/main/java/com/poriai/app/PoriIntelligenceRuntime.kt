@@ -31,11 +31,13 @@ internal object PoriIntelligenceRuntime {
         val recent = conversation.takeLast(MAX_CONTEXT_MESSAGES)
         val bounded = trimContext(recent, MAX_CONTEXT_CHARS)
         val recalled = retrieveRelevantMemories(cleanQuestion, memories)
+        val emotionSignal = PoriEmotionUnderstanding.analyze(cleanQuestion)
         val plan = createPlan(cleanQuestion)
         val taskModules = classifyTask(cleanQuestion)
         // Only modules with an implemented local integration may appear as active.
         val active = linkedSetOf(1, 2, 3, 8, 45)
         active.addAll(taskModules.intersect(INTEGRATED_MODULE_IDS))
+        if (emotionSignal.hasSignal) active.add(23)
         if (recalled.isNotEmpty()) active.add(4)
         if (agentMode) active.addAll(listOf(5, 9, 20, 26))
         if (goals.isNotEmpty()) active.add(39)
