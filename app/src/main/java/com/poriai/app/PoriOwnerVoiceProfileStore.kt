@@ -111,7 +111,8 @@ internal class PoriOwnerVoiceProfileStore(context: Context) {
         }
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         if (keyStore.containsAlias(KEY_ALIAS)) {
-            check(keyStore.deleteEntry(KEY_ALIAS)) {
+            keyStore.deleteEntry(KEY_ALIAS)
+            check(!keyStore.containsAlias(KEY_ALIAS)) {
                 "Could not destroy the owner voice encryption key."
             }
         }
