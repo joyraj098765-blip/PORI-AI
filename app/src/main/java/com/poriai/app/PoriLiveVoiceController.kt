@@ -207,8 +207,11 @@ internal class PoriLiveVoiceController(
                                     .put("data", Base64.encodeToString(chunk, Base64.NO_WRAP))
                             )
                         )
-                        if (socket?.send(packet.toString()) != true && running.get()) {
-                            onError("লাইভ অডিও পাঠানো যাচ্ছে না।")
+                        val liveSocket = socket
+                        if (liveSocket == null || liveSocket.queueSize() > MAX_PENDING_WEBSOCKET_BYTES ||
+                            !liveSocket.send(packet.toString())
+                        ) {
+                            if (running.get()) onError("লাইভ অডিও পাঠানো যাচ্ছে না বা নেটওয়ার্ক ধীর হয়ে গেছে।")
                             stop()
                             break
                         }
@@ -242,6 +245,7 @@ internal class PoriLiveVoiceController(
                         )
                         if (written < 0) {
                             onError("অডিও প্লেব্যাকে সমস্যা হয়েছে: $written")
+                            stop()
                             break
                         }
                         if (written == 0) break
@@ -289,7 +293,7 @@ internal class PoriLiveVoiceController(
                 .setSampleRate(sampleRateOut)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-            .setBufferSizeInBytes(maxOf(min, sampleRateOut * PCM_BYTES_PER_SAMPLE * 100 / 1_000, firstChunkBytes))
+            .setBufferSizeInBytes(maxOf(min, firstChunkBytes))
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         require(track.state == AudioTrack.STATE_INITIALIZED) { "অডিও প্লেয়ার চালু করা যায়নি।" }
@@ -309,10 +313,18 @@ internal class PoriLiveVoiceController(
                 logLatency("speech_end_to_first_model_audio", firstModelAudioAtMs - lastSpeechEndAtMs)
             }
         }
-        // Keep the queue bounded. Drop stale audio rather than letting playback lag grow.
-        if (!playbackQueue.offerLast(pcm)) {
-            playbackQueue.pollFirst()
-            playbackQueue.offerLast(pcm)
+        // Split model packets into 40 ms frames so the queue has a predictable latency bound.
+        val outputFrameBytes = sampleRateOut * PCM_BYTES_PER_SAMPLE * INPUT_FRAME_MS / 1_000
+        var offset = 0
+        while (offset < pcm.size && running.get()) {
+            val end = minOf(offset + outputFrameBytes, pcm.size)
+            val frame = pcm.copyOfRange(offset, end)
+            // Keep the queue bounded. Drop stale audio rather than letting playback lag grow.
+            if (!playbackQueue.offerLast(frame)) {
+                playbackQueue.pollFirst()
+                playbackQueue.offerLast(frame)
+            }
+            offset = end
         }
     }
 
@@ -366,5 +378,6 @@ internal class PoriLiveVoiceController(
         private const val PCM_BYTES_PER_SAMPLE = 2
         private const val INPUT_FRAME_MS = 40
         private const val MAX_QUEUED_AUDIO_FRAMES = 12
+        private const val MAX_PENDING_WEBSOCKET_BYTES = 64 * 1024L
     }
 }
