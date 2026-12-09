@@ -420,9 +420,11 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         PoriNavTile("▣", "SKILLS", Color(0xFF69F5B1), onClick = { activePanel = "SKILLS"; showSettings = false })
                         PoriNavTile("⚙", "SETTING", Color(0xFF8FCBFF), onClick = { showSettings = !showSettings; activePanel = "CHAT" })
                     }
-                    PoriHologramVisual(
+                    PoriFairyAvatar(
                         state = avatarState,
-                        modifier = Modifier.weight(1f).fillMaxHeight()
+                        mouthOpen = mouthOpen,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        size = 212.dp
                     )
                 }
 
