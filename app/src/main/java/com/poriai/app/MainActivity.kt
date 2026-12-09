@@ -372,7 +372,8 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                     memories = if (companionSettings.personalMemory) memoryStore.all() else emptyList(),
                     agentMode = agentMode,
                     goals = goalStore.all().filter { it.completedAt == null }.map { it.title },
-                    companionStyle = if (companionSettings.affectionatePersonality) companionSettings.personality else "NEUTRAL"
+                    companionStyle = if (companionSettings.affectionatePersonality) companionSettings.personality else "NEUTRAL",
+                    emotionUnderstandingEnabled = companionSettings.emotionUnderstanding
                 )
                 activeBrainModuleIds = brainRun.activeModuleIds
                 val reply = if (agentMode) {
