@@ -282,7 +282,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         apiKey = saved.apiKey
         model = saved.model
         baseUrl = saved.baseUrl
-        (context as? MainActivity)?.setEmiliaApiKey(saved.apiKey)
+        (context as? MainActivity)?.setEmiliaApiKey(if (saved.provider == PoriProvider.GEMINI) saved.apiKey else "")
         settingsLoaded = true
     }
 
@@ -312,7 +312,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
 
     fun saveSettings() {
         settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
-        (context as? MainActivity)?.setEmiliaApiKey(apiKey)
+        (context as? MainActivity)?.setEmiliaApiKey(if (provider == PoriProvider.GEMINI) apiKey else "")
         showSettings = false
         messages.add(ChatMessage("সেটিংস সেভ হয়েছে। এখন AI-এর সঙ্গে কথা বলতে পারো।", false))
     }
