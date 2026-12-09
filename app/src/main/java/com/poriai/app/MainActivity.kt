@@ -2,6 +2,9 @@ package com.poriai.app
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.RecognitionListener
@@ -34,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.clickable
 import androidx.core.content.ContextCompat
 import android.content.pm.PackageManager
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +48,12 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private data class ChatMessage(val text: String, val fromUser: Boolean)
+private data class ChatMessage(
+    val text: String,
+    val fromUser: Boolean,
+    val sources: List<PoriGroundingSource> = emptyList(),
+    val searchSuggestionsHtml: String? = null
+)
 
 class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
@@ -195,6 +205,27 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+
+@Composable
+private fun PoriSearchSuggestions(html: String) {
+    AndroidView(
+        factory = { context ->
+            WebView(context).apply {
+                settings.javaScriptEnabled = false
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                settings.domStorageEnabled = false
+                webViewClient = WebViewClient()
+                loadDataWithBaseURL("https://www.google.com", html, "text/html", "UTF-8", null)
+            }
+        },
+        update = { view ->
+            view.loadDataWithBaseURL("https://www.google.com", html, "text/html", "UTF-8", null)
+        },
+        modifier = Modifier.fillMaxWidth().height(76.dp)
+    )
+}
+
 @Composable
 private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     var darkMode by remember { mutableStateOf(true) }
@@ -210,6 +241,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     val companionStore = remember { PoriCompanionStore(context) }
     var companionSettings by remember { mutableStateOf(companionStore.load()) }
     var emotionCheckRequested by remember { mutableStateOf(false) }
+    var webSearchEnabled by remember { mutableStateOf(false) }
     var liveVoiceStatus by remember { mutableStateOf("লাইভ ভয়েস বন্ধ") }
     var liveVoiceActive by remember { mutableStateOf(false) }
     fun startLiveVoiceService() {
@@ -379,12 +411,27 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                     emotionUnderstandingEnabled = companionSettings.emotionUnderstanding
                 )
                 activeBrainModuleIds = brainRun.activeModuleIds
-                val reply = if (agentMode) {
-                    PoriMultiAgentOrchestrator.execute(brainRun, settingsStore.load())
+                val savedSettings = settingsStore.load()
+                val groundedReply = if (
+                    webSearchEnabled && !agentMode &&
+                    provider == PoriProvider.GEMINI &&
+                    savedSettings.provider == PoriProvider.GEMINI
+                ) {
+                    PoriAiClient.chatWithGoogleSearch(brainRun.promptMessages, savedSettings)
+                } else null
+                val reply = groundedReply?.text ?: if (agentMode) {
+                    PoriMultiAgentOrchestrator.execute(brainRun, savedSettings)
                 } else {
-                    PoriAiClient.chat(brainRun.promptMessages, settingsStore.load())
+                    PoriAiClient.chat(brainRun.promptMessages, savedSettings)
                 }
-                messages.add(ChatMessage(reply, false))
+                messages.add(
+                    ChatMessage(
+                        reply,
+                        false,
+                        groundedReply?.sources.orEmpty(),
+                        groundedReply?.searchSuggestionsHtml
+                    )
+                )
                 if (voiceOutputEnabled) {
                     avatarState = PoriAvatarState.SPEAKING
                     onSpeak(reply, cloudTtsConsent && provider == PoriProvider.GEMINI)
@@ -783,6 +830,17 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                                 }, label = { Text("العربية") })
                             }
                             Text("এটি শুধু মাইক্রোফোনে তোমার কথা শনাক্ত করার ভাষা বদলায়। Emilia-র উত্তর ও কণ্ঠ বাংলা থাকবে।", color = muted, fontSize = 10.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Google Search grounding", color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("সাম্প্রতিক তথ্যের জন্য Google Search ব্যবহার করবে। প্রতি search query-তে খরচ হতে পারে; প্রশ্ন/প্রাসঙ্গিক কথোপকথন Google-এ পাঠানো হবে।", color = muted, fontSize = 10.sp)
+                                }
+                                Switch(
+                                    checked = webSearchEnabled,
+                                    onCheckedChange = { webSearchEnabled = it },
+                                    enabled = provider == PoriProvider.GEMINI && !agentMode
+                                )
+                            }
                             Text(
                                 "API Key Android Keystore দিয়ে এনক্রিপ্ট করে রাখা হয়। Key চ্যাটে বা লগে দেখানো হয় না।",
                                 color = muted,
@@ -845,6 +903,26 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(message.text, color = if (message.fromUser) Color.White else fg)
+                                if (!message.fromUser && message.sources.isNotEmpty()) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("উৎস", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    message.sources.take(6).forEach { source ->
+                                        Text(
+                                            source.title,
+                                            color = accent,
+                                            fontSize = 11.sp,
+                                            modifier = Modifier.fillMaxWidth().clickable {
+                                                runCatching {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(source.url)))
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                                if (!message.fromUser && !message.searchSuggestionsHtml.isNullOrBlank()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    PoriSearchSuggestions(message.searchSuggestionsHtml)
+                                }
                             }
                         }
                     }
