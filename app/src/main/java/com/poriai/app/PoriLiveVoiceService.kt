@@ -57,11 +57,16 @@ class PoriLiveVoiceService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                val apiKey = intent.getStringExtra(EXTRA_API_KEY).orEmpty()
-                if (apiKey.isBlank()) {
+                // Read the encrypted saved key locally and enforce the provider here too.
+                // Never accept an API key through an Intent extra.
+                val savedSettings = PoriSettingsStore(this).load()
+                if (savedSettings.provider != PoriProvider.GEMINI || savedSettings.apiKey.isBlank()) {
+                    stopVoiceSession()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     return START_NOT_STICKY
                 }
+                val apiKey = savedSettings.apiKey
                 val notification = buildNotification("ইন্টারনেট যাচাই হয়েছে — Live Voice চালু")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
@@ -144,7 +149,6 @@ class PoriLiveVoiceService : Service() {
     companion object {
         const val ACTION_START = "com.poriai.app.action.START_LIVE_VOICE"
         const val ACTION_STOP = "com.poriai.app.action.STOP_LIVE_VOICE"
-        const val EXTRA_API_KEY = "api_key"
         private const val CHANNEL_ID = "pori_live_voice"
         private const val NOTIFICATION_ID = 4107
     }
