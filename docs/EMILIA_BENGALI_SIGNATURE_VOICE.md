@@ -45,6 +45,7 @@ The Hindi dub is a **style reference only**. Do not copy, clone, or imitate the 
 
 - Added `PoriEmiliaVoiceEngine`, which requests Bengali speech from Gemini 3.8 Flash TTS using the prebuilt `Kore` voice and a consistent gentle/warm/friendly delivery instruction.
 - Routed normal chat replies through this engine when the saved Gemini API key is available.
+- Added an explicit per-session opt-in before any reply text is sent to Google's cloud TTS; the default is off and Android Bengali TTS remains the local fallback.
 - Added an in-app voice preview in Settings.
 - Falls back to the phone's Bengali Android TTS if the network, API request, or audio playback fails.
 - The API key is reused from the existing encrypted Gemini settings; no additional key field is introduced.
