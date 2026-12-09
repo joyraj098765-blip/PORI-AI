@@ -17,6 +17,25 @@ Voice matching is not sufficient by itself for high-impact actions. Replay and g
 - The encrypted payload is authenticated with fixed additional authenticated data and validated on read.
 - The store does not save raw audio recordings.
 
+## Research candidate for on-device speaker embeddings
+
+A candidate for a later Android prototype is the Apache-2.0 ECAPA-TDNN ONNX export from
+[MPAI Community's 3D-Speaker model](https://huggingface.co/mpai-community/ecapa-tdnn-3dspeaker-onnx).
+Its model card describes a 192-dimensional embedding, a fixed 3.6-second input, and
+SpeechBrain/3D-Speaker-style 16 kHz mono log-Mel features (80 bins, 360 frames).
+The model card explicitly warns that cosine similarity thresholds must be calibrated for
+the actual users/devices and that voice matching alone is not a security mechanism.
+
+This is a research candidate, **not an approved production model**. Before packaging it:
+- verify the exact model file, checksum, provenance, and Apache-2.0 license notices;
+- reproduce the expected preprocessing exactly and validate tensor names/shapes with ONNX Runtime Android;
+- benchmark latency and memory on the owner's Android phone;
+- measure false-accept and false-reject rates with representative Bengali speech, different microphones, noise, and speaking styles;
+- add a separately validated anti-spoof/liveness mechanism; do not treat ECAPA similarity as replay/deepfake detection.
+
+Model card: https://huggingface.co/mpai-community/ecapa-tdnn-3dspeaker-onnx
+Upstream project: https://github.com/alibaba-damo-academy/3D-Speaker
+
 ## Not implemented yet — do not treat as authentication
 
 - In-app microphone enrollment flow and quality checks.
