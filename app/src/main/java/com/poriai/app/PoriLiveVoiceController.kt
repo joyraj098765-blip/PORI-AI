@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.os.Process
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
@@ -180,11 +181,12 @@ internal class PoriLiveVoiceController(
 
             val thread = Thread({
                 // 640 samples = 40 ms at 16 kHz, mono, 16-bit PCM.
+                Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
                 val buffer = ByteArray(inputFrameBytes)
                 while (running.get() && !Thread.currentThread().isInterrupted) {
                     val count = audioRecord.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
-                    if (count == AudioRecord.ERROR_DEAD_OBJECT || count == AudioRecord.ERROR_INVALID_OPERATION) {
-                        if (running.get()) onError("মাইক্রোফোন স্ট্রিম বন্ধ হয়ে গেছে।")
+                    if (count < 0) {
+                        if (running.get()) onError("মাইক্রোফোন স্ট্রিমে ত্রুটি হয়েছে: $count")
                         break
                     }
                     if (count > 0) {
@@ -209,7 +211,7 @@ internal class PoriLiveVoiceController(
                     }
                 }
             }, "PoriLiveAudioCapture").also {
-                it.priority = Thread.MAX_PRIORITY
+                it.priority = Thread.NORM_PRIORITY
                 captureThread = it
                 it.start()
             }
@@ -224,6 +226,7 @@ internal class PoriLiveVoiceController(
         if (!running.get() || !playbackStarted.compareAndSet(false, true)) return
         playbackThread = Thread({
             try {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
                 while (running.get() && !Thread.currentThread().isInterrupted) {
                     val pcm = playbackQueue.pollFirst(100, TimeUnit.MILLISECONDS) ?: continue
                     if (player == null) createPlayer(pcm.size)
@@ -261,7 +264,7 @@ internal class PoriLiveVoiceController(
                 if (running.get()) onError("অডিও চালানো যায়নি: ${error.message ?: "unknown"}")
             }
         }, "PoriLiveAudioPlayback").also {
-            it.priority = Thread.MAX_PRIORITY
+            it.priority = Thread.NORM_PRIORITY
             it.start()
         }
     }
