@@ -8,6 +8,10 @@ A Bengali-first Android AI assistant built with Jetpack Compose.
 - API key encrypted at rest with Android Keystore (AES-GCM)
 - Scrollable provider settings, Save API Key, and Test Connection controls
 - Android speech recognition input and Bengali Text-to-Speech replies
+- Optional Gemini 3.8 Bengali TTS for Emilia; cloud synthesis is opt-in each app session and local Android TTS remains the default
+- Optional Gemini Google Search grounding with source citations and the required Search Suggestions widget; disabled by default and may incur per-query charges
+- Bengali, English, and Arabic speech-input language selection while Emilia's spoken replies remain Bengali
+- Local, non-persistent explicit emotion phrase cues with an opt-out setting; no mental-state diagnosis
 - Gemini Live bidirectional audio session using `gemini-3.8-live` (requires microphone permission and compatible API access; physical-device validation is still required)
 - CameraX + MediaPipe gesture recognition with explicit camera permission
 - On-device OCR using ML Kit for user-selected images
@@ -16,7 +20,7 @@ A Bengali-first Android AI assistant built with Jetpack Compose.
 - Local chat history (up to 500 messages)
 - Explicit, user-controlled local memory (up to 100 entries)
 - Local notes (up to 200 entries)
-- Holographic Compose dashboard and animated particle-human hologram
+- Holographic Compose dashboard with a locally rendered OpenGL ES 2.0 3D fairy avatar, facial blink, TTS-driven mouth movement, and state-based body gestures
 - Memory, Skills, Character, Settings, Voice, Gesture, Notes, Agent, Awareness, and History panels
 - GitHub Actions debug APK workflow
 
@@ -44,7 +48,7 @@ The app encrypts the API key with an AES key held by Android Keystore. The key i
 
 This repository is an evolving Android assistant, not a fully autonomous general-purpose agent.
 
-- The avatar is a procedural animated particle human silhouette, not a production rigged photorealistic 3D model.
+- The current avatar is a procedural low-poly 3D character rendered locally with OpenGL ES 2.0. It is not a high-detail imported character model or professional skeletal animation rig; device-level visual/performance validation is still required.
 - Awareness supports local OCR and provider-based analysis of user-selected still images; live continuous scene understanding from the camera is not implemented.
 - Agent mode creates a plan and safety guidance; it does not execute arbitrary actions in other apps.
 - Skills runtime currently provides a small built-in set of confirmed Android intents, not a downloadable third-party plugin runtime. SMS and email open composers; PORI does not send messages itself.

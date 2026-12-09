@@ -52,9 +52,16 @@ internal class PoriLiveVoiceController(
                 val setup = JSONObject()
                     .put("setup", JSONObject()
                         .put("model", "models/gemini-3.8-live")
-                        .put("generationConfig", JSONObject().put("responseModalities", org.json.JSONArray().put("AUDIO")))
+                        .put("generationConfig", JSONObject()
+                            .put("responseModalities", org.json.JSONArray().put("AUDIO"))
+                            .put("speechConfig", JSONObject()
+                                .put("voiceConfig", JSONObject()
+                                    .put("prebuiltVoiceConfig", JSONObject().put("voiceName", "Kore"))
+                                )
+                            )
+                        )
                         .put("systemInstruction", JSONObject().put("parts", org.json.JSONArray().put(
-                            JSONObject().put("text", "You are PORI, a warm, helpful multilingual voice assistant. Speak naturally and reply in the language the user uses.")
+                            JSONObject().put("text", "তুমি PORI AI-এর Emilia। সব সময় বাংলায় কথা বলবে। ব্যবহারকারী বাংলা, ইংরেজি বা আরবিতে বললেও উত্তর বাংলায় দেবে। কণ্ঠের ভঙ্গি হবে কোমল, মিষ্টি, বন্ধুত্বপূর্ণ, উষ্ণ ও আবেগ-সচেতন; পরিষ্কার উচ্চারণ ও স্বাভাবিক বিরতি রাখবে। কোনো নির্দিষ্ট অভিনেতা বা চরিত্রের কণ্ঠ নকল করবে না। ব্যবহারকারী কথা থামালে মনোযোগ দিয়ে শুনবে এবং সংক্ষিপ্ত, স্বাভাবিক turn-taking বজায় রাখবে।")
                         )))
                     )
                 webSocket.send(setup.toString())
@@ -68,6 +75,10 @@ internal class PoriLiveVoiceController(
                         startCapture()
                     }
                     val serverContent = root.optJSONObject("serverContent")
+                    if (serverContent?.optBoolean("interrupted") == true) {
+                        interruptPlayback()
+                        onStatus("তোমার কথা শুনছি…")
+                    }
                     val parts = serverContent?.optJSONObject("modelTurn")?.optJSONArray("parts")
                     if (parts != null) {
                         for (i in 0 until parts.length()) {
@@ -135,6 +146,16 @@ internal class PoriLiveVoiceController(
     }
 
     @Synchronized
+    /** Flush queued assistant audio as soon as Live API reports barge-in. */
+    private fun interruptPlayback() {
+        val track = player ?: return
+        runCatching {
+            track.pause()
+            track.flush()
+            if (running.get()) track.play()
+        }
+    }
+
     private fun playAudio(pcm: ByteArray) {
         if (!running.get() || pcm.isEmpty()) return
         try {
