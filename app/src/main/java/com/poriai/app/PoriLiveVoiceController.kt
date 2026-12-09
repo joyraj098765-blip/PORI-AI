@@ -75,6 +75,10 @@ internal class PoriLiveVoiceController(
                         startCapture()
                     }
                     val serverContent = root.optJSONObject("serverContent")
+                    if (serverContent?.optBoolean("interrupted") == true) {
+                        interruptPlayback()
+                        onStatus("তোমার কথা শুনছি…")
+                    }
                     val parts = serverContent?.optJSONObject("modelTurn")?.optJSONArray("parts")
                     if (parts != null) {
                         for (i in 0 until parts.length()) {
@@ -142,6 +146,16 @@ internal class PoriLiveVoiceController(
     }
 
     @Synchronized
+    /** Flush queued assistant audio as soon as Live API reports barge-in. */
+    private fun interruptPlayback() {
+        val track = player ?: return
+        runCatching {
+            track.pause()
+            track.flush()
+            if (running.get()) track.play()
+        }
+    }
+
     private fun playAudio(pcm: ByteArray) {
         if (!running.get() || pcm.isEmpty()) return
         try {
