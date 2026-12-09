@@ -62,6 +62,7 @@ public:
         inputFilter_ = 0.0f;
         outputPrimed_ = false;
         flushRequested_.store(false);
+        streamError_.store(false, std::memory_order_relaxed);
         inputRead_.store(0);
         inputWrite_.store(0);
         outputRead_.store(0);
@@ -150,6 +151,8 @@ public:
         env->ReleaseByteArrayElements(source, raw, JNI_ABORT);
         return static_cast<jint>(accepted * 2);
     }
+
+    bool hasError() const { return streamError_.load(std::memory_order_relaxed); }
 
     void flushOutput() {
         // The real-time output callback remains the sole writer of outputRead_.
@@ -301,6 +304,12 @@ Java_com_poriai_app_PoriOboeAudioEngine_nativeWriteOutput(JNIEnv* env, jobject,
                                                           jint requestedBytes) {
     auto* engine = engineFrom(handle);
     return engine == nullptr ? 0 : engine->writeOutput(env, source, requestedBytes);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_poriai_app_PoriOboeAudioEngine_nativeHasError(JNIEnv*, jobject, jlong handle) {
+    auto* engine = engineFrom(handle);
+    return engine != nullptr && engine->hasError() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
