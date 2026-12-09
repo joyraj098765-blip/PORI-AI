@@ -230,7 +230,13 @@ internal class PoriLiveVoiceController(
     private fun startNativeCapture(engine: PoriOboeAudioEngine) {
         captureThread = Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+            var nextStatsAt = SystemClock.elapsedRealtime()
             while (running.get() && !Thread.currentThread().isInterrupted) {
+                val now = SystemClock.elapsedRealtime()
+                if (now >= nextStatsAt) {
+                    Log.i(TAG, "oboe_audio_stats=${engine.stats()}")
+                    nextStatsAt = now + 5_000
+                }
                 if (engine.hasError()) {
                     onError("Native অডিও স্ট্রিম বন্ধ হয়েছে। সেশনটি পুনরায় চালু করো।")
                     stop()
