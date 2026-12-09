@@ -33,13 +33,15 @@ class PoriEmiliaVoiceEngine(context: Context) {
 
     fun speak(text: String, apiKey: String, onFallback: () -> Unit) {
         val cleanText = text.trim()
+        val id = requestId.incrementAndGet()
+        pending?.cancel(true)
+        main.post { releasePlayer() }
         if (cleanText.isEmpty() || apiKey.isBlank()) {
-            onFallback()
+            main.post {
+                if (requestId.get() == id) onFallback()
+            }
             return
         }
-        val id = requestId.incrementAndGet()
-        main.post { releasePlayer() }
-        pending?.cancel(true)
         pending = executor.submit {
             try {
                 val annotation = JSONObject()
