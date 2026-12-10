@@ -954,7 +954,6 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
                 }
-                }
                 PoriBottomNavigation(
                     activePanel = activePanel,
                     settingsOpen = showSettings,
@@ -964,4 +963,3 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
             }
         }
     }
-}
