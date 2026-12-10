@@ -2,64 +2,89 @@ package com.poriai.app
 
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 import java.util.Locale
+import java.io.BufferedReader
+import java.io.InputStreamReader
 
 data class PoriWebPage(val url: String, val title: String, val text: String)
 
-/**
- * Read-only public-web page reader. It deliberately does not execute scripts,
- * submit forms, log in, or access private/local network addresses.
- */
+/** Read-only public HTTPS reader. Scripts are never executed and forms are never submitted. */
 internal object PoriWebResearch {
-    fun readPublicPage(rawUrl: String, maxChars: Int = 14_000): PoriWebPage {
+    fun isAllowedUrl(rawUrl: String): Boolean = runCatching {
         val parsed = URL(rawUrl.trim())
-        require(parsed.protocol.equals("https", true)) { "শুধু HTTPS ওয়েবসাইট বিশ্লেষণ করা যাবে।" }
-        val host = parsed.host.lowercase(Locale.ROOT)
-        require(host.isNotBlank() && host != "localhost" && !host.endsWith(".local")) {
-            "এই ওয়েব ঠিকানাটি নিরাপদ নয়।"
-        }
-        require(!host.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))) {
-            "সরাসরি IP ঠিকানা বিশ্লেষণ করা যাবে না।"
-        }
-        val connection = (parsed.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 12_000
-            readTimeout = 18_000
-            instanceFollowRedirects = false
-            setRequestProperty("User-Agent", "PORI-AI-WebResearch/1.0")
-            setRequestProperty("Accept", "text/html,application/xhtml+xml,text/plain")
-        }
-        try {
-            val status = connection.responseCode
-            if (status !in 200..299) throw IOException("ওয়েবসাইট HTTP $status উত্তর দিয়েছে।")
-            val type = connection.contentType.orEmpty().lowercase(Locale.ROOT)
-            if (!type.contains("text/html") && !type.contains("text/plain") && !type.contains("application/xhtml")) {
-                throw IOException("এই ফাইলের ধরনটি এখন বিশ্লেষণ করা যাচ্ছে না: $type")
+        parsed.protocol.equals("https", true) && parsed.host.isNotBlank() && isPublicHost(parsed.host)
+    }.getOrDefault(false)
+
+    fun readPublicPage(rawUrl: String, maxChars: Int = 14_000): PoriWebPage {
+        var current = URL(rawUrl.trim())
+        repeat(5) { redirectCount ->
+            require(current.protocol.equals("https", true)) { "শুধু HTTPS ওয়েবসাইট বিশ্লেষণ করা যাবে।" }
+            require(isPublicHost(current.host)) { "এই ওয়েব ঠিকানাটি নিরাপদ নয় বা ব্যক্তিগত নেটওয়ার্কে নির্দেশ করছে।" }
+            val connection = (current.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 12_000
+                readTimeout = 18_000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "PORI-AI-WebResearch/1.0")
+                setRequestProperty("Accept", "text/html,application/xhtml+xml,text/plain")
             }
-            val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(1_000_000) }
-            val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1)
-                ?.replace(Regex("<[^>]+>"), " ")?.decodeEntities()?.trim().orEmpty().ifBlank { parsed.host }
-            val body = html
-                .replace(Regex("(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\\1>"), " ")
-                .replace(Regex("(?i)<(br|/p|/div|/li|/h[1-6]|/tr)[^>]*>"), "\\n")
-                .replace(Regex("<[^>]+>"), " ")
-                .decodeEntities()
-                .replace(Regex("[\\t\\x0B\\f\\r ]+"), " ")
-                .replace(Regex("\\n\\s*\\n+"), "\\n")
-                .trim()
-            if (body.isBlank()) throw IOException("ওয়েবপেজে পড়ার মতো লেখা পাওয়া যায়নি।")
-            return PoriWebPage(parsed.toString(), title, body.take(maxChars))
-        } finally {
-            connection.disconnect()
+            try {
+                val status = connection.responseCode
+                if (status in listOf(301, 302, 303, 307, 308)) {
+                    if (redirectCount == 4) throw IOException("ওয়েবসাইট অতিরিক্ত redirect দিয়েছে।")
+                    val location = connection.getHeaderField("Location") ?: throw IOException("Redirect URL পাওয়া যায়নি।")
+                    current = URL(current, location)
+                    return@repeat
+                }
+                if (status !in 200..299) throw IOException("ওয়েবসাইট HTTP $status উত্তর দিয়েছে।")
+                val type = connection.contentType.orEmpty().lowercase(Locale.ROOT)
+                if (!type.contains("text/html") && !type.contains("text/plain") && !type.contains("application/xhtml")) {
+                    throw IOException("এই ফাইলের ধরনটি এখন বিশ্লেষণ করা যাচ্ছে না: $type")
+                }
+                val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { readBounded(it, 1_000_000) }
+                val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1)
+                    ?.replace(Regex("<[^>]+>"), " ")?.decodeEntities()?.trim().orEmpty().ifBlank { current.host }
+                val body = html
+                    .replace(Regex("(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\\\\1>"), " ")
+                    .replace(Regex("(?i)<(br|/p|/div|/li|/h[1-6]|/tr)[^>]*>"), "\\n")
+                    .replace(Regex("<[^>]+>"), " ")
+                    .decodeEntities()
+                    .replace(Regex("[\\\\t\\\\x0B\\\\f\\\\r ]+"), " ")
+                    .replace(Regex("\\n\\\\s*\\n+"), "\\n")
+                    .trim()
+                if (body.isBlank()) throw IOException("ওয়েবপেজে পড়ার মতো লেখা পাওয়া যায়নি।")
+                return PoriWebPage(current.toString(), title, body.take(maxChars))
+            } finally { connection.disconnect() }
         }
+        throw IOException("ওয়েবপেজ খোলা যায়নি।")
+    }
+
+    private fun isPublicHost(host: String): Boolean {
+        val normalized = host.lowercase(Locale.ROOT).trimEnd('.')
+        if (normalized == "localhost" || normalized.endsWith(".localhost") || normalized.endsWith(".local") || normalized.endsWith(".internal")) return false
+        return try {
+            InetAddress.getAllByName(normalized).isNotEmpty() && InetAddress.getAllByName(normalized).all { address ->
+                !address.isAnyLocalAddress && !address.isLoopbackAddress && !address.isLinkLocalAddress &&
+                    !address.isSiteLocalAddress && !address.isMulticastAddress
+            }
+        } catch (_: Exception) { false }
+    }
+
+    private fun readBounded(reader: BufferedReader, maxChars: Int): String {
+        val out = StringBuilder()
+        val buffer = CharArray(8192)
+        while (out.length < maxChars) {
+            val count = reader.read(buffer, 0, minOf(buffer.size, maxChars - out.length))
+            if (count < 0) break
+            out.append(buffer, 0, count)
+        }
+        return out.toString()
     }
 
     private fun String.decodeEntities(): String = this
-        .replace("&nbsp;", " ", true)
-        .replace("&amp;", "&", true)
-        .replace("&lt;", "<", true)
-        .replace("&gt;", ">", true)
-        .replace("&quot;", "\"", true)
-        .replace("&#39;", "'", true)
+        .replace("&nbsp;", " ", true).replace("&amp;", "&", true)
+        .replace("&lt;", "<", true).replace("&gt;", ">", true)
+        .replace("&quot;", "\\\"", true).replace("&#39;", "'", true)
 }
