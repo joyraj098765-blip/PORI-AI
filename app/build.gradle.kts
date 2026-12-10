@@ -41,7 +41,15 @@ android {
 
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("stableDebug")
+            // Use the stable project key when configured; otherwise let AGP use its
+            // default debug key so CI can still compile/test without private secrets.
+            val stableKeyPath = System.getenv("PORI_DEBUG_KEYSTORE_PATH")
+            val stableKeyConfigured = !stableKeyPath.isNullOrBlank() &&
+                !System.getenv("PORI_DEBUG_KEYSTORE_PASSWORD").isNullOrBlank() &&
+                !System.getenv("PORI_DEBUG_KEY_ALIAS").isNullOrBlank() &&
+                !System.getenv("PORI_DEBUG_KEY_PASSWORD").isNullOrBlank() &&
+                file(stableKeyPath).isFile
+            if (stableKeyConfigured) signingConfig = signingConfigs.getByName("stableDebug")
         }
     }
 
