@@ -2,19 +2,33 @@
 
 ```text
 PORI-AI/
+├── app/
+│   ├── build.gradle.kts
+│   └── src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml
+│       │   └── java/com/poriai/app/
+│       │       ├── MainActivity.kt
+│       │       ├── PoriAgentWorkerClient.kt
+│       │       ├── PoriAiClient.kt
+│       │       ├── PoriIntelligenceRuntime.kt
+│       │       ├── PoriMultiAgentOrchestrator.kt
+│       │       ├── PoriSkillRuntime.kt
+│       │       └── other PORI UI, voice, memory and skill modules
+│       └── test/
 ├── worker/
 │   └── src/
 │       └── index.js
-├── android/
-│   └── app/
-│       └── src/main/java/com/example/poriai/
-├── assets/
-│   ├── images/
-│   └── audio/
+├── supabase/
+│   └── migrations/
 ├── docs/
 │   ├── PROJECT_STRUCTURE.md
 │   └── WORKER_SETUP.md
-└── README.md
+├── .github/workflows/
+│   └── android.yml
+├── README.md
+├── build.gradle.kts
+└── settings.gradle.kts
 ```
 
-The Android application source already lives in the repository's Android module. The Worker and its setup documentation are maintained alongside it.
+The Android app and Cloudflare Worker are maintained in this same repository. Agent requests are routed through the Worker; the Android app owns the allowlist, user confirmation, and local execution of supported Android intents.
