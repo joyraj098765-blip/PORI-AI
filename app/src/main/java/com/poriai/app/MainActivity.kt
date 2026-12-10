@@ -320,7 +320,7 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
     }
     var provider by remember { mutableStateOf(PoriProvider.GEMINI) }
     var apiKey by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf("gemini-3.5-flash-lite") }
+    var model by remember { mutableStateOf("gemini-4-carbon") }
     var baseUrl by remember { mutableStateOf("https://generativelanguage.googleapis.com/v1beta") }
     var settingsLoaded by remember { mutableStateOf(false) }
     var connectionTestStatus by remember { mutableStateOf("") }
@@ -758,6 +758,11 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                 Text("Gemini model shortcut", color = muted, fontSize = 12.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     FilterChip(
+                                        selected = model == "gemini-4-carbon",
+                                        onClick = { model = "gemini-4-carbon"; connectionTestStatus = "" },
+                                        label = { Text("4 Carbon • Quality") }
+                                    )
+                                    FilterChip(
                                         selected = model == "gemini-3.5-flash-lite",
                                         onClick = { model = "gemini-3.5-flash-lite"; connectionTestStatus = "" },
                                         label = { Text("3.5 Flash-Lite") }
@@ -775,7 +780,7 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                         label = { Text("2.5 Flash-Lite (legacy)") }
                                     )
                                 }
-                                Text("নতুন ব্যবহারের জন্য 3.5 Flash-Lite বেছে নাও। Flash-Lite মডেল Gemini Live অডিও সেশনের বিকল্প নয়।", color = muted, fontSize = 10.sp)
+                                Text("গভীর বিশ্লেষণের জন্য Gemini 4 Carbon; দ্রুত উত্তরের জন্য Flash-Lite ব্যবহার করো। Flash-Lite মডেল Gemini Live অডিও সেশনের বিকল্প নয়।", color = muted, fontSize = 10.sp)
                             }
                             OutlinedTextField(
                                 value = apiKey,
