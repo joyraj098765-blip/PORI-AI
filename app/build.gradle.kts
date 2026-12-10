@@ -12,8 +12,27 @@ android {
         applicationId = "com.poriai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            val storePath = System.getenv("PORI_RELEASE_STORE_FILE")
+            if (!storePath.isNullOrBlank()) {
+                storeFile = file(storePath)
+            }
+            storePassword = System.getenv("PORI_RELEASE_STORE_PASSWORD")
+            keyAlias = System.getenv("PORI_RELEASE_KEY_ALIAS")
+            keyPassword = System.getenv("PORI_RELEASE_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
 
     buildFeatures {
