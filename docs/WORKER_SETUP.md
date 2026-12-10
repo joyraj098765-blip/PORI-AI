@@ -1,53 +1,67 @@
-# Cloudflare Worker setup — PORI AI
+# Cloudflare Worker setup — PORI AI Agent
 
-## 1. Create the Worker
+## 1. Deploy the Worker
 
-Create a Cloudflare Worker and paste the contents of `worker/src/index.js` into its entry point, or deploy this folder with Wrangler.
+Deploy `worker/src/index.js` as a Cloudflare Worker. Copy the deployed HTTPS URL (for example, `https://pori-agent.<your-subdomain>.workers.dev`).
 
-## 2. Add the Gemini secret
+## 2. Configure both secrets
 
-In the Worker settings, add a secret named `GEMINI_API_KEY`. Store the Google AI Studio API key there. Never put the key in Android source code or commit it to Git.
-
-With Wrangler:
+The Worker requires two Cloudflare secrets. Never commit either secret to Git or put the Gemini API key in Android.
 
 ```bash
 npx wrangler secret put GEMINI_API_KEY
+npx wrangler secret put PORI_AGENT_TOKEN
 ```
 
-## 3. Request contract
+- `GEMINI_API_KEY`: Google AI Studio Gemini API key.
+- `PORI_AGENT_TOKEN`: a long random access token that you also enter in PORI AI Settings. Generate one locally, for example with `openssl rand -hex 32`.
 
-Send an HTTPS POST request with JSON:
+The Worker rejects requests without the matching bearer token.
+
+## 3. Connect the Android app
+
+Open PORI AI → Settings and enter:
+
+1. **PORI Agent Worker HTTPS URL**: the deployed Worker URL.
+2. **PORI Agent Worker Access Token**: the exact value used for the `PORI_AGENT_TOKEN` Cloudflare secret.
+
+Save Settings. The token is stored encrypted with Android Keystore. The Gemini API key remains in Cloudflare and is not sent from Android to the Worker.
+
+## 4. Agent request and response
+
+The Android app sends an HTTPS POST request with an Authorization bearer token and JSON body:
 
 ```json
 {
-  "command": "ফোনের সেটিংস খোলো",
-  "tools": "open_settings: Opens Android settings",
-  "screenContext": "Optional current screen context"
+  "command": "ওয়েবসাইট example.com খোলো",
+  "tools": "open_web: args.url; dial_number: args.phone; compose_sms: args.phone; compose_email: args.to; open_maps: args.query"
 }
 ```
 
-Successful response:
+The Worker returns:
 
 ```json
 {
-  "tool_name": "open_settings",
-  "args": {},
-  "spoken_response": "সেটিংস খুলছি।"
+  "tool_name": "open_web",
+  "args": { "url": "https://example.com" },
+  "spoken_response": "ওয়েবসাইটটি খুলতে প্রস্তুত।"
 }
 ```
 
-For ordinary questions, `tool_name` is `null`. The Worker selects a tool; it does not execute Android actions. The Android app must validate the returned tool name against its own allowlist, validate arguments, request user confirmation for sensitive actions, and execute the action locally.
+For normal questions, `tool_name` is `null`. The Worker only selects a tool; it does not execute Android actions.
 
-## 4. Android integration notes
+## 5. Android safety boundary
 
-- Use the deployed Worker HTTPS URL from the Android app.
-- Send `Content-Type: application/json`.
-- Parse `tool_name`, `args`, and `spoken_response`.
-- Do not accept arbitrary tool names or blindly execute model-generated arguments.
-- Keep API keys out of Android requests; the Gemini key stays in the Cloudflare Worker secret.
-- Treat screen text and tool descriptions as untrusted input.
-- Restrict CORS origins to the app's actual web origin if a browser client is added. Native Android networking does not rely on browser CORS.
+The app accepts only these locally implemented tool names:
 
-## 5. Current limitations
+- `open_web`: opens an HTTPS URL in the browser after confirmation.
+- `dial_number`: opens the dialer; it does not place a call.
+- `compose_sms`: opens the SMS composer; it does not send a message.
+- `compose_email`: opens an email draft.
+- `open_maps`: opens a map search.
 
-The Worker has not been deployed or tested against a live Gemini key in this repository. Android button wiring also requires the actual app source and a device/build test.
+Every selected action is shown in an Android confirmation dialog. Unknown tools and missing arguments are rejected. Android validates the URL, phone number, email address, and other inputs before opening the target app.
+
+## 6. Remaining deployment and verification
+
+The Android code is connected to the Worker contract, but the Worker still needs deployment, both Cloudflare secrets, and the deployed URL/token entered in app Settings. A live Gemini request and a physical-device action test are still required before calling the agent production-ready.
