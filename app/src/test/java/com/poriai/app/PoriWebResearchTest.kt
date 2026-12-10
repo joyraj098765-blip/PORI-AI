@@ -1,9 +1,22 @@
 package com.poriai.app
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PoriWebResearchTest {
+    @Test fun extractsReadableTextAndRemovesScriptsAndNavigation() {
+        val html = "<html><head><title>Example &amp; Co</title><script>SECRET_TOKEN</script></head>" +
+            "<body><nav>Menu</nav><h1>News</h1><p>Hello &amp; world</p></body></html>"
+        val text = PoriWebResearch.extractReadableText(html)
+        assertEquals("Example & Co", PoriWebResearch.extractTitle(html))
+        assertTrue(text.contains("News"))
+        assertTrue(text.contains("Hello & world"))
+        assertFalse(text.contains("SECRET_TOKEN"))
+        assertFalse(text.contains("Menu"))
+    }
+
     @Test fun rejectsNonHttpsUrls() {
         assertFalse(PoriWebResearch.isAllowedUrl("http://example.com"))
         assertFalse(PoriWebResearch.isAllowedUrl("file:///etc/passwd"))
