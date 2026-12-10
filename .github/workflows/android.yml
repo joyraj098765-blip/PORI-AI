@@ -44,8 +44,12 @@ jobs:
         env:
           PORI_DEBUG_KEYSTORE_BASE64: ${{ secrets.PORI_DEBUG_KEYSTORE_BASE64 }}
         run: |
-          printf '%s' "$PORI_DEBUG_KEYSTORE_BASE64" | base64 --decode > app/pori-debug.keystore
-          test -s app/pori-debug.keystore
+          if [ -n "$PORI_DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$PORI_DEBUG_KEYSTORE_BASE64" | base64 --decode > app/pori-debug.keystore
+            test -s app/pori-debug.keystore
+          else
+            echo "::warning::Stable signing key is not configured; default debug signing will be used."
+          fi
 
       - name: Build debug APK
         env:
