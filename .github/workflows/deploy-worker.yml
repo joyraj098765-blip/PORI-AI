@@ -34,13 +34,10 @@ jobs:
           PORI_AGENT_TOKEN: ${{ secrets.PORI_AGENT_TOKEN }}
         run: |
           set -eu
-          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID GEMINI_API_KEY PORI_AGENT_TOKEN; do
-            eval "value=\${$name}"
-            if [ -z "$value" ]; then
-              echo "::error::Missing GitHub Actions secret: $name"
-              exit 1
-            fi
-          done
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$GEMINI_API_KEY" ] || [ -z "$PORI_AGENT_TOKEN" ]; then
+            echo "::error::One or more required GitHub Actions secrets are missing. See docs/WORKER_SETUP.md."
+            exit 1
+          fi
 
       - name: Deploy Worker
         env:
