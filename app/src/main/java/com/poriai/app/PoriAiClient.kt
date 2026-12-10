@@ -216,7 +216,10 @@ object PoriAiClient {
         withContext(Dispatchers.IO) {
             require(urls.isNotEmpty()) { "বিশ্লেষণের জন্য কোনো ওয়েব URL নেই।" }
             require(urls.size <= 3) { "একবারে সর্বোচ্চ ৩টি ওয়েবসাইট বিশ্লেষণ করা যাবে।" }
-            val pages = urls.distinct().map(PoriWebResearch::readPublicPage)
+            val uniqueUrls = urls.distinct()
+            val pages = uniqueUrls.flatMap { url ->
+                PoriWebResearch.readPublicWebsite(url, if (uniqueUrls.size == 1) 3 else 1)
+            }.distinctBy { it.url }.take(3)
             val pageContext = pages.mapIndexed { index, page ->
                 "উৎস ${index + 1}: ${page.url}\nশিরোনাম: ${page.title}\nপেজের লেখা:\n${page.text}"
             }.joinToString("\n\n---\n\n")
