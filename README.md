@@ -46,7 +46,7 @@ This repository is an evolving Android assistant, not a fully autonomous general
 
 - The avatar is a procedural animated particle human silhouette, not a production rigged photorealistic 3D model.
 - Awareness supports local OCR and provider-based analysis of user-selected still images; live continuous scene understanding from the camera is not implemented.
-- Agent mode creates a plan and safety guidance; it does not execute arbitrary actions in other apps.
+- Agent mode can route a command through the authenticated Cloudflare Worker and propose one of five allowlisted Android intents (browser, dialer, SMS draft, email draft, Maps); every action requires an in-app confirmation and the app validates its arguments. This is a limited tool-using agent, not unrestricted phone control.
 - Skills runtime currently provides a small built-in set of confirmed Android intents, not a downloadable third-party plugin runtime. SMS and email open composers; PORI does not send messages itself.
 - Character controls currently include voice output and theme; richer personality and voice configuration remain future work.
 - No silent SMS, calls, WhatsApp/Instagram actions, arbitrary screen tapping, or remote PC control.
@@ -75,6 +75,6 @@ No license has been selected yet. Until a license is added, do not assume the co
 
 ## Cloudflare Worker tool router
 
-The `worker/src/index.js` Cloudflare Worker routes Android agent commands through Gemini and returns structured JSON containing `tool_name`, `args`, and `spoken_response`. The Android app remains responsible for validating and executing approved tools.
+The `worker/src/index.js` Cloudflare Worker routes Android agent commands through Gemini and returns structured JSON containing `tool_name`, `args`, and `spoken_response`. The Android app accepts only its built-in allowlist, validates arguments, and asks for confirmation before opening an external app. Requests require a `PORI_AGENT_TOKEN` bearer token; the Android app stores that token encrypted with Android Keystore.
 
-See [Worker setup](docs/WORKER_SETUP.md) and [project structure](docs/PROJECT_STRUCTURE.md). Set `GEMINI_API_KEY` as a Cloudflare Worker secret; never commit API keys.
+See [Worker setup](docs/WORKER_SETUP.md) for deployment, both Cloudflare secrets, and the Android Settings fields. The Worker is not considered live until deployed and tested with both secrets.
