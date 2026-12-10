@@ -18,7 +18,8 @@ A Bengali-first Android AI assistant built with Jetpack Compose.
 - Local notes (up to 200 entries)
 - Holographic Compose dashboard and animated particle-human hologram
 - Memory, Skills, Character, Settings, Voice, Gesture, Notes, Agent, Awareness, and History panels
-- GitHub Actions debug APK workflow
+- Antigravity managed autonomous agent backend (background tasks, status polling, resumable remote sandbox sessions; Android UI integration pending)
+- GitHub Actions debug and signed release APK workflows
 
 ## Configure an AI provider
 
