@@ -9,7 +9,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.mlkit.vision.common.InputImage
@@ -18,7 +17,6 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 
 @Composable
 internal fun PoriVisionPanel(analysisPrompt: String? = null, onSceneQuestion: (Bitmap) -> Unit) {
-    val context = LocalContext.current
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var status by remember { mutableStateOf("ক্যামেরা দিয়ে ছবি তোলো, তারপর OCR বা AI দৃশ্য বিশ্লেষণ চালাও।") }
     var extractedText by remember { mutableStateOf("") }
