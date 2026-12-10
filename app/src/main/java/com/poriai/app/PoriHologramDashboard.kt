@@ -163,12 +163,20 @@ internal fun PoriHologramVisual(state: PoriAvatarState, mouthOpen: Float = 0f, m
                     alpha = 0.88f,
                     colorFilter = ColorFilter.tint(cyan.copy(alpha = 0.22f), BlendMode.Screen)
                 )
-            } ?: PoriFairyAvatar(
-                state = state,
-                mouthOpen = mouthOpen,
-                modifier = Modifier.align(Alignment.Center),
-                size = 136.dp
-            )
+            } ?: Box(
+                Modifier.align(Alignment.Center).size(136.dp)
+                    .border(1.dp, cyan.copy(alpha = 0.75f), RoundedCornerShape(68.dp))
+                    .background(
+                        Brush.radialGradient(listOf(cyan.copy(alpha = 0.22f), Color(0xFF070D18), Color.Transparent)),
+                        RoundedCornerShape(68.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("EMILIA", color = cyan, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("HOLOGRAM", color = cyan.copy(alpha = 0.72f), fontSize = 8.sp, letterSpacing = 1.sp)
+                }
+            }
             Canvas(Modifier.fillMaxSize()) {
                 val cx = size.width * 0.5f
                 val cy = size.height * 0.52f
