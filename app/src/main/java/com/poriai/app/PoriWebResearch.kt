@@ -65,11 +65,11 @@ internal object PoriWebResearch {
         .replace(Regex("(?is)<nav[^>]*>.*?</nav>"), " ")
         .replace(Regex("(?is)<footer[^>]*>.*?</footer>"), " ")
         .replace(Regex("(?is)<header[^>]*>.*?</header>"), " ")
-        .replace(Regex("(?i)<(br|/p|/div|/li|/h[1-6]|/tr)[^>]*>"), "\\n")
+        .replace(Regex("(?i)<(br|/p|/div|/li|/h[1-6]|/tr)[^>]*>"), "\n")
         .replace(Regex("<[^>]+>"), " ")
         .decodeEntities()
-        .replace(Regex("""[\\t\\x0B\\f\\r ]+"""), " ")
-        .replace(Regex("""\\n\\s*\\n+"""), "\\n")
+        .replace(Regex("""[\t\x0B\f\r ]+"""), " ")
+        .replace(Regex("""\n\s*\n+"""), "\n")
         .trim()
 
     private fun isPublicHost(host: String): Boolean {
@@ -98,5 +98,5 @@ internal object PoriWebResearch {
     private fun String.decodeEntities(): String = this
         .replace("&nbsp;", " ", true).replace("&amp;", "&", true)
         .replace("&lt;", "<", true).replace("&gt;", ">", true)
-        .replace("&quot;", "\\\"", true).replace("&#39;", "'", true)
+        .replace("&quot;", "\"", true).replace("&#39;", "'", true)
 }
