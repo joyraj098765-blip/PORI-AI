@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_description">PORI AI can read visible interface labels and perform screen gestures only when you enable this service and approve an agent action. Password and editable field contents are excluded from screen summaries.</string>
+</resources>
