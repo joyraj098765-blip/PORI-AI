@@ -450,7 +450,15 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                 ) {
                     PoriAiClient.chatWithGoogleSearch(personaMessages, savedSettings)
                 } else null
-                val reply = groundedReply?.text ?: when {
+                val publicUrl = Regex("https://[^\\s<>]+", RegexOption.IGNORE_CASE)
+                    .find(question)?.value?.trimEnd('.', ',', ')', ']', '!')
+                val reply = if (publicUrl != null && !fastResponse) {
+                    PoriAiClient.analyzePublicWebsite(
+                        publicUrl,
+                        personaMessages + PoriChatMessage("user", question.replace(publicUrl, "উপরের URL-এর ওয়েবপেজ বিশ্লেষণ করো।")),
+                        savedSettings
+                    )
+                } else groundedReply?.text ?: when {
                     fastResponse -> PoriAiClient.chatFast(
                         personaMessages + PoriChatMessage(
                             "system",
