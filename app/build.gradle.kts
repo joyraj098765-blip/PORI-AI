@@ -9,12 +9,21 @@ android {
     compileSdk = 35
     ndkVersion = "27.2.12479018"
 
+    signingConfigs {
+        create("stableDebug") {
+            storeFile = file(System.getenv("PORI_DEBUG_KEYSTORE_PATH") ?: "pori-debug.keystore")
+            storePassword = System.getenv("PORI_DEBUG_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("PORI_DEBUG_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("PORI_DEBUG_KEY_PASSWORD") ?: ""
+        }
+    }
+
     defaultConfig {
         applicationId = "com.poriai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -28,6 +37,12 @@ android {
         }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("stableDebug")
+        }
     }
 
     buildFeatures {
