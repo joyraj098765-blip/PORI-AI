@@ -84,13 +84,21 @@ object PoriAiClient {
         require(messages.isNotEmpty()) { "কোনো মেসেজ পাওয়া যায়নি।" }
 
         // Send only the latest conversational turns; omit local memories and internal system context.
-        val prompt = messages
+        val personaInstructions = messages
+            .filter { it.role == "system" || it.role == "developer" }
+            .joinToString("\n\n") { it.text.take(4_000) }
+        val conversationText = messages
             .filter { it.role == "user" || it.role == "assistant" }
             .takeLast(8)
             .joinToString("\n\n") { message ->
                 val boundedText = message.text.takeLast(2_000)
-                if (message.role == "assistant") "Emilia: $boundedText" else "ব্যবহারকারী: $boundedText"
-            } + "\n\nসাম্প্রতিক তথ্যের প্রয়োজন হলে Google Search ব্যবহার করো। উত্তর বাংলায় দাও, যাচাইযোগ্য তথ্যের সঙ্গে উৎসের উল্লেখ রাখো, এবং উৎস না পেলে তা স্পষ্ট বলো।"
+                if (message.role == "assistant") "সহকারী: $boundedText" else "ব্যবহারকারী: $boundedText"
+            }
+        val prompt = buildString {
+            if (personaInstructions.isNotBlank()) append(personaInstructions).append("\n\n")
+            append(conversationText)
+            append("\n\nসাম্প্রতিক তথ্যের প্রয়োজন হলে Google Search ব্যবহার করো। উত্তর বাংলায় দাও, যাচাইযোগ্য তথ্যের সঙ্গে উৎসের উল্লেখ রাখো, এবং উৎস না পেলে তা স্পষ্ট বলো।")
+        }
 
         val body = JSONObject()
             .put("model", settings.model)
