@@ -71,3 +71,10 @@ Open the project in Android Studio or use the GitHub Actions workflow. The workf
 ## License
 
 No license has been selected yet. Until a license is added, do not assume the code is open for reuse by others.
+
+
+## Cloudflare Worker tool router
+
+The `worker/src/index.js` Cloudflare Worker routes Android agent commands through Gemini and returns structured JSON containing `tool_name`, `args`, and `spoken_response`. The Android app remains responsible for validating and executing approved tools.
+
+See [Worker setup](docs/WORKER_SETUP.md) and [project structure](docs/PROJECT_STRUCTURE.md). Set `GEMINI_API_KEY` as a Cloudflare Worker secret; never commit API keys.
