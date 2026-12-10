@@ -248,6 +248,8 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
     val settingsStore = remember { PoriSettingsStore(context) }
     val personaStore = remember { PoriPersonaStore(context) }
     var selectedPersona by remember { mutableStateOf(personaStore.load()) }
+    var autoRoutingEnabled by remember { mutableStateOf(true) }
+    var activeResponsePersona by remember { mutableStateOf(PoriPersona.PORI) }
     val companionStore = remember { PoriCompanionStore(context) }
     var companionSettings by remember { mutableStateOf(companionStore.load()) }
     var emotionCheckRequested by remember { mutableStateOf(false) }
@@ -425,11 +427,22 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                     emotionUnderstandingEnabled = companionSettings.emotionUnderstanding
                 )
                 activeBrainModuleIds = brainRun.activeModuleIds
-                val personaMessages = brainRun.promptMessages + PoriChatMessage("system", selectedPersona.systemPrompt)
+                val routing = if (autoRoutingEnabled) {
+                    PoriAutoRouter.route(question, fastResponse)
+                } else {
+                    PoriAutoRouter.Route(selectedPersona, collaborate = agentMode && !fastResponse, reason = "ব্যবহারকারীর ম্যানুয়াল নির্বাচন")
+                }
+                val responsePersona = routing.persona
+                activeResponsePersona = responsePersona
+                val personaMessages = brainRun.promptMessages + PoriChatMessage(
+                    "system",
+                    responsePersona.systemPrompt + "\n\n" + routing.instructions
+                )
                 val personaBrainRun = brainRun.copy(promptMessages = personaMessages)
                 val savedSettings = settingsStore.load()
+                val useCollaboration = routing.collaborate && !fastResponse
                 val groundedReply = if (
-                    webSearchEnabled && !agentMode && !fastResponse &&
+                    webSearchEnabled && !useCollaboration && !agentMode && !fastResponse &&
                     provider == PoriProvider.GEMINI &&
                     savedSettings.provider == PoriProvider.GEMINI
                 ) {
@@ -443,7 +456,7 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                         ),
                         savedSettings
                     )
-                    agentMode -> PoriMultiAgentOrchestrator.execute(personaBrainRun, savedSettings)
+                    useCollaboration -> PoriMultiAgentOrchestrator.execute(personaBrainRun, savedSettings)
                     else -> PoriAiClient.chat(personaMessages, savedSettings)
                 }
                 messages.add(
@@ -456,7 +469,7 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                 )
                 if (voiceOutputEnabled) {
                     avatarState = PoriAvatarState.SPEAKING
-                    onSpeak(reply, !fastResponse && cloudTtsConsent && provider == PoriProvider.GEMINI && selectedPersona == PoriPersona.PORI, selectedPersona)
+                    onSpeak(reply, !fastResponse && cloudTtsConsent && provider == PoriProvider.GEMINI && responsePersona == PoriPersona.PORI, responsePersona)
                 }
                 avatarState = PoriAvatarState.IDLE
             } catch (error: Exception) {
@@ -492,10 +505,16 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        FilterChip(
+                            selected = autoRoutingEnabled,
+                            onClick = { autoRoutingEnabled = true },
+                            label = { Text("AUTO") }
+                        )
                         PoriPersona.values().forEach { persona ->
                             FilterChip(
-                                selected = selectedPersona == persona,
+                                selected = !autoRoutingEnabled && selectedPersona == persona,
                                 onClick = {
+                                    autoRoutingEnabled = false
                                     selectedPersona = persona
                                     personaStore.save(persona)
                                 },
