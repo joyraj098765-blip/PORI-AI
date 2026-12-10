@@ -440,15 +440,16 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                     responsePersona.systemPrompt + "\n\n" + routing.instructions
                 )
                 val personaBrainRun = brainRun.copy(promptMessages = personaMessages)
-                val savedSettings = settingsStore.load()
+                val configuredSettings = settingsStore.loadConfigured()
+                val preferredSettings = settingsStore.load()
+                val savedSettings = PoriModelRouter.select(question, configuredSettings, preferredSettings)
+                val searchSettings = PoriModelRouter.searchProvider(configuredSettings)
                 val useCollaboration = routing.collaborate && !fastResponse
                 val groundedReply = if (
                     (webSearchEnabled || (autoRoutingEnabled && detectedRoute.useGoogleSearch)) &&
-                    !useCollaboration && !agentMode && !fastResponse &&
-                    provider == PoriProvider.GEMINI &&
-                    savedSettings.provider == PoriProvider.GEMINI
+                    !useCollaboration && !agentMode && !fastResponse && searchSettings != null
                 ) {
-                    PoriAiClient.chatWithGoogleSearch(personaMessages, savedSettings)
+                    PoriAiClient.chatWithGoogleSearch(personaMessages, searchSettings)
                 } else null
                 val publicUrl = Regex("https://[^\\s<>]+", RegexOption.IGNORE_CASE)
                     .find(question)?.value?.trimEnd('.', ',', ')', ']', '!')
@@ -466,7 +467,7 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                         ),
                         savedSettings
                     )
-                    useCollaboration -> PoriMultiAgentOrchestrator.execute(personaBrainRun, savedSettings)
+                    useCollaboration -> PoriMultiAgentOrchestrator.executeAcrossProviders(personaBrainRun, configuredSettings, savedSettings)
                     else -> PoriAiClient.chat(personaMessages, savedSettings)
                 }
                 messages.add(
@@ -869,7 +870,7 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                 Switch(
                                     checked = webSearchEnabled,
                                     onCheckedChange = { webSearchEnabled = it },
-                                    enabled = provider == PoriProvider.GEMINI && !agentMode
+                                    enabled = settingsStore.load(PoriProvider.GEMINI).apiKey.isNotBlank() && !agentMode
                                 )
                             }
                             Text(
