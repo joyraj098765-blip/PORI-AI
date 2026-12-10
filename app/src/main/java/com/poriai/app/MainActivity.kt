@@ -451,12 +451,12 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                 ) {
                     PoriAiClient.chatWithGoogleSearch(personaMessages, searchSettings)
                 } else null
-                val publicUrl = Regex("https://[^\\s<>]+", RegexOption.IGNORE_CASE)
-                    .find(question)?.value?.trimEnd('.', ',', ')', ']', '!')
-                val reply = if (publicUrl != null && !fastResponse) {
-                    PoriAiClient.analyzePublicWebsite(
-                        publicUrl,
-                        personaMessages + PoriChatMessage("user", question.replace(publicUrl, "উপরের URL-এর ওয়েবপেজ বিশ্লেষণ করো।")),
+                val publicUrls = Regex("https://[^\\s<>]+", RegexOption.IGNORE_CASE)
+                    .findAll(question).map { it.value.trimEnd('.', ',', ')', ']', '!') }.distinct().take(3).toList()
+                val reply = if (publicUrls.isNotEmpty() && !fastResponse) {
+                    PoriAiClient.analyzePublicWebsites(
+                        publicUrls,
+                        personaMessages + PoriChatMessage("user", "এই URL-গুলোর ওয়েবপেজ বিশ্লেষণ ও তুলনা করো: " + publicUrls.joinToString(", ")),
                         savedSettings
                     )
                 } else groundedReply?.text ?: when {
