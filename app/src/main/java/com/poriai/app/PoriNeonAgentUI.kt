@@ -53,10 +53,11 @@ internal fun PoriNeonHomeScreen(
     statusText: String,
     avatarState: PoriAvatarState,
     mouthOpen: Float,
-    onNavigate: (String) -> Unit
+    onNavigate: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
-        Modifier.fillMaxSize()
+        modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFF0C1232), PoriDeepBg)))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
