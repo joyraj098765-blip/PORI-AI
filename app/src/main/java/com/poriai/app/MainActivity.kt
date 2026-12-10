@@ -522,6 +522,12 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                             )
                         }
                     }
+                    Text(
+                        text = if (autoRoutingEnabled) "স্বয়ংক্রিয় নির্বাচন • বর্তমান: ${activeResponsePersona.label}" else "ম্যানুয়াল নির্বাচন • ${selectedPersona.label}",
+                        color = Color(0xFF80F4EF),
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
                 }
 
                 if (!showSettings && activePanel != "CHAT") {
