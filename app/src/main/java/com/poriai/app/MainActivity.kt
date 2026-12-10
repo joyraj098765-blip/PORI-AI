@@ -453,7 +453,8 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                 ) {
                     PoriAiClient.chatWithGoogleSearch(brainRun.promptMessages, savedSettings)
                 } else null
-                if (agentMode && !fastResponse) {
+                if (agentMode) {
+                    // Voice fast-response requests also pass through the tool router when Agent Mode is enabled.
                     val toolPlan = voiceAgentTools.plan(question, savedSettings)
                     if (toolPlan.toolName != null) {
                         if (toolPlan.requiresConfirmation) {
