@@ -221,6 +221,44 @@ internal fun PoriHologramVisual(state: PoriAvatarState, mouthOpen: Float = 0f, m
                     end = Offset(size.width * 0.88f, scanY),
                     strokeWidth = 0.8.dp.toPx()
                 )
+
+                // Projection HUD corner brackets, matching the supplied HTML reference.
+                val pad = 9.dp.toPx()
+                val arm = 15.dp.toPx()
+                val corners = listOf(
+                    Triple(Offset(pad, pad), 1f, 1f),
+                    Triple(Offset(size.width - pad, pad), -1f, 1f),
+                    Triple(Offset(pad, size.height - pad), 1f, -1f),
+                    Triple(Offset(size.width - pad, size.height - pad), -1f, -1f)
+                )
+                corners.forEach { (origin, dx, dy) ->
+                    drawLine(cyan.copy(alpha = 0.68f), origin, Offset(origin.x + dx * arm, origin.y), 1.3.dp.toPx())
+                    drawLine(cyan.copy(alpha = 0.68f), origin, Offset(origin.x, origin.y + dy * arm), 1.3.dp.toPx())
+                }
+
+                // Hologram projector light column and animated base rings.
+                val baseY = size.height * 0.88f
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, cyan.copy(alpha = 0.10f * pulse)),
+                        startY = baseY - size.height * 0.22f,
+                        endY = baseY
+                    ),
+                    topLeft = Offset(size.width * 0.22f, baseY - size.height * 0.22f),
+                    size = Size(size.width * 0.56f, size.height * 0.22f)
+                )
+                drawOval(
+                    color = cyan.copy(alpha = 0.70f),
+                    topLeft = Offset(size.width * 0.20f, baseY - 7.dp.toPx()),
+                    size = Size(size.width * 0.60f, 14.dp.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
+                drawOval(
+                    color = cyan.copy(alpha = 0.35f),
+                    topLeft = Offset(size.width * (0.29f + 0.006f * sin(spin / 18f)), baseY - 4.dp.toPx()),
+                    size = Size(size.width * 0.42f, 8.dp.toPx()),
+                    style = Stroke(width = 0.9.dp.toPx())
+                )
             }
         }
         Text(status, color = cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
