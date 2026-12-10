@@ -45,6 +45,7 @@ jobs:
         run: gradle :app:testDebugUnitTest
 
       - name: Build APK (signed release when signing secrets are configured)
+        id: build_apk
         env:
           PORI_RELEASE_KEYSTORE_BASE64: ${{ secrets.PORI_RELEASE_KEYSTORE_BASE64 }}
           PORI_RELEASE_STORE_PASSWORD: ${{ secrets.PORI_RELEASE_STORE_PASSWORD }}
@@ -53,22 +54,21 @@ jobs:
         run: |
           if [ -n "$PORI_RELEASE_KEYSTORE_BASE64" ] && [ -n "$PORI_RELEASE_STORE_PASSWORD" ] && [ -n "$PORI_RELEASE_KEY_ALIAS" ] && [ -n "$PORI_RELEASE_KEY_PASSWORD" ]; then
             echo "$PORI_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pori-release.jks"
-            echo "PORI_RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/pori-release.jks" >> "$GITHUB_ENV"
-            echo "PORI_RELEASE_STORE_PASSWORD=$PORI_RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "PORI_RELEASE_KEY_ALIAS=$PORI_RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
-            echo "PORI_RELEASE_KEY_PASSWORD=$PORI_RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
+            export PORI_RELEASE_KEYSTORE_PATH="$RUNNER_TEMP/pori-release.jks"
             gradle :app:assembleRelease
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+            echo "apk_path=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
+            echo "Built and verified signed release APK."
           else
             echo "Release signing secrets are not configured; building debug APK."
             gradle :app:assembleDebug
+            echo "apk_path=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: PORI-AI-apk
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            app/build/outputs/apk/release/app-release.apk
+          path: ${{ steps.build_apk.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 30
