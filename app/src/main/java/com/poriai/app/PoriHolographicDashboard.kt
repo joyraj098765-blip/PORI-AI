@@ -102,11 +102,11 @@ internal fun PoriHolographicDashboard(
             ) {
                 Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF453B78).copy(alpha = 0.42f), Color(0xFF111B38), Color(0xFF0A1429))))) {
                     Box(Modifier.align(Alignment.Center).size(180.dp).scale(pulse).border(1.dp, cyan.copy(alpha = shimmer * 0.45f), CircleShape).padding(10.dp).border(1.dp, violet.copy(alpha = 0.38f), CircleShape))
-                    PoriFairyAvatar(state = avatarState, mouthOpen = mouthOpen, modifier = Modifier.align(Alignment.Center).size(180.dp), size = 180.dp)
-                    Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("EMILIA", color = Color(0xFFF3EFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
-                        Text(when { liveVoiceActive -> "● LISTENING • I'M HERE"; avatarState == PoriAvatarState.SPEAKING -> "✦ SPEAKING"; avatarState == PoriAvatarState.THINKING -> "◌ THINKING"; else -> "♡ YOUR AI COMPANION" }, color = cyan, fontSize = 9.sp, letterSpacing = 1.4.sp)
-                    }
+                    PoriHologramVisual(
+                        state = avatarState,
+                        mouthOpen = mouthOpen,
+                        modifier = Modifier.align(Alignment.Center).size(180.dp)
+                    )
                     Text("⋆  ·  ✧  ·  ⋆", Modifier.align(Alignment.TopCenter).padding(top = 12.dp).alpha(shimmer), color = violet, fontSize = 18.sp)
                 }
             }
