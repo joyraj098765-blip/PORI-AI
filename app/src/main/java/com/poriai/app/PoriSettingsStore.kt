@@ -39,11 +39,13 @@ class PoriSettingsStore(context: Context) {
             PoriProvider.OPENAI_COMPATIBLE -> "https://api.openai.com/v1"
             PoriProvider.ANTHROPIC -> "https://api.anthropic.com/v1"
         }
+        val storedModel = prefs.getString("model_$suffix", null) ?: (if (legacyProvider) prefs.getString("model", null) else null)
+        val storedBase = prefs.getString("base_url_$suffix", null) ?: (if (legacyProvider) prefs.getString("base_url", null) else null)
         return PoriSettings(
             provider = selected,
             apiKey = runCatching { decrypt(encrypted).trim() }.getOrDefault(""),
-            model = prefs.getString("model_$suffix", null) ?: if (legacyProvider) prefs.getString("model", null) else null ?: defaultModel,
-            baseUrl = prefs.getString("base_url_$suffix", null) ?: if (legacyProvider) prefs.getString("base_url", null) else null ?: defaultBase
+            model = storedModel ?: defaultModel,
+            baseUrl = storedBase ?: defaultBase
         )
     }
 
