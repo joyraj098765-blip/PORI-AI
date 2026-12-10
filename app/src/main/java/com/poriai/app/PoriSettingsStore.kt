@@ -55,25 +55,22 @@ class PoriSettingsStore(context: Context) {
         val encryptedKey = if (settings.apiKey.isBlank()) null else encrypt(settings.apiKey.trim())
         val suffix = settings.provider.name.lowercase()
         val editor = prefs.edit()
-        // Preserve a pre-multi-provider installation's legacy Gemini profile before
-        // the shared legacy keys are updated for the newly selected provider.
+        // Preserve a legacy Gemini profile before replacing the old shared settings.
         if (prefs.getString("api_key_gemini", null) == null &&
             prefs.getString("provider", PoriProvider.GEMINI.name) == PoriProvider.GEMINI.name) {
             editor.putString("api_key_gemini", prefs.getString("api_key", null))
                 .putString("model_gemini", prefs.getString("model", null))
                 .putString("base_url_gemini", prefs.getString("base_url", null))
         }
-        editor
-            .putString("provider", settings.provider.name)
+        editor.putString("provider", settings.provider.name)
             .putString("api_key_$suffix", encryptedKey)
             .putString("model_$suffix", settings.model.trim())
-NaN
+            .putString("base_url_$suffix", settings.baseUrl.trim().trimEnd('/'))
             .putString("api_key", encryptedKey)
             .putString("model", settings.model.trim())
-NaN
+            .putString("base_url", settings.baseUrl.trim().trimEnd('/'))
             .apply()
     }
-
     private fun encrypt(value: String): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
