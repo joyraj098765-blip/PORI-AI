@@ -27,8 +27,8 @@ function fallbackResponse(message = "উত্তর তৈরি করা য�
 function extractJson(text) {
   if (typeof text !== "string" || !text.trim()) return null;
   const cleaned = text
-    .replace(/^\`\`\`(?:json)?\\s*/i, "")
-    .replace(/\\s*\`\`\`$/, "")
+    .replace(/^\`\`\`(?:json)?\s*/i, "")
+    .replace(/\s*\`\`\`$/, "")
     .trim();
 
   try {
@@ -96,7 +96,7 @@ export default {
 উপলব্ধ টুলসমূহ:
 ${toolsSpec}
 
-${screenContext ? `বর্তমান ফোনের স্ক্রিন তথ্য:\\n${screenContext}\\n` : ""}
+${screenContext ? `বর্তমান ফোনের স্ক্রিন তথ্য:\n${screenContext}\n` : ""}
 
 শুধুমাত্র এই JSON কাঠামোয় উত্তর দাও:
 {
