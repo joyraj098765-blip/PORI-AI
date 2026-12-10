@@ -434,13 +434,13 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                 activeBrainModuleIds = brainRun.activeModuleIds
                 val savedSettings = settingsStore.load()
                 val groundedReply = if (
-                    webSearchEnabled && !agentMode && !fastResponse &&
+                    webSearchEnabled && !fastResponse &&
                     provider == PoriProvider.GEMINI &&
                     savedSettings.provider == PoriProvider.GEMINI
                 ) {
                     PoriAiClient.chatWithGoogleSearch(brainRun.promptMessages, savedSettings)
                 } else null
-                val reply = groundedReply?.text ?: when {
+                val reply = when {
                     fastResponse -> PoriAiClient.chatFast(
                         brainRun.promptMessages + PoriChatMessage(
                             "system",
@@ -448,7 +448,8 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                         ),
                         savedSettings
                     )
-                    agentMode -> PoriMultiAgentOrchestrator.execute(brainRun, savedSettings)
+                    agentMode -> PoriMultiAgentOrchestrator.execute(brainRun, savedSettings, groundedReply)
+                    groundedReply != null -> groundedReply.text
                     else -> PoriAiClient.chat(brainRun.promptMessages, savedSettings)
                 }
                 messages.add(
@@ -848,7 +849,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                                 Switch(
                                     checked = webSearchEnabled,
                                     onCheckedChange = { webSearchEnabled = it },
-                                    enabled = provider == PoriProvider.GEMINI && !agentMode
+                                    enabled = provider == PoriProvider.GEMINI
                                 )
                             }
                             Text(
