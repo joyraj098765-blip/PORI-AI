@@ -20,7 +20,8 @@ data class PoriSettings(
     val apiKey: String = "",
     val model: String = "gemini-3.5-flash-lite",
     val baseUrl: String = "https://generativelanguage.googleapis.com/v1beta",
-    val agentWorkerUrl: String = ""
+    val agentWorkerUrl: String = "",
+    val agentWorkerToken: String = ""
 )
 
 class PoriSettingsStore(context: Context) {
@@ -39,7 +40,8 @@ class PoriSettingsStore(context: Context) {
             } else {
                 "https://api.openai.com/v1"
             },
-            agentWorkerUrl = prefs.getString("agent_worker_url", null).orEmpty()
+            agentWorkerUrl = prefs.getString("agent_worker_url", null).orEmpty(),
+            agentWorkerToken = runCatching { decrypt(prefs.getString("agent_worker_token", null)).trim() }.getOrDefault("")
         )
     }
 
@@ -51,6 +53,7 @@ class PoriSettingsStore(context: Context) {
             .putString("model", settings.model.trim())
             .putString("base_url", settings.baseUrl.trim().trimEnd('/'))
             .putString("agent_worker_url", settings.agentWorkerUrl.trim())
+            .putString("agent_worker_token", if (settings.agentWorkerToken.isBlank()) null else encrypt(settings.agentWorkerToken.trim()))
             .apply()
     }
 
