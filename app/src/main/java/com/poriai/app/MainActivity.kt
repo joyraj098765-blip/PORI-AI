@@ -295,6 +295,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     var memoryDraft by remember { mutableStateOf("") }
     var memoryRevision by remember { mutableIntStateOf(0) }
     var agentMode by remember { mutableStateOf(false) }
+    var pendingDeviceCommand by remember { mutableStateOf<PoriDeviceCommand?>(null) }
     var activeBrainModuleIds by remember { mutableStateOf(setOf<Int>()) }
     var voiceOutputEnabled by remember { mutableStateOf(true) }
     // Cloud synthesis is opt-in each app session; local Android TTS remains the default.
@@ -366,6 +367,17 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     fun sendMessage(messageOverride: String? = null, fastResponse: Boolean = false) {
         val question = (messageOverride ?: input).trim()
         if (question.isEmpty() || isLoading) return
+        val deviceCommand = PoriCommandEngine.parse(question)
+        if (deviceCommand != null) {
+            messages.add(ChatMessage(question, true))
+            input = ""
+            if (deviceCommand.requiresConfirmation) {
+                pendingDeviceCommand = deviceCommand
+            } else {
+                messages.add(ChatMessage(PoriCommandEngine.execute(context, deviceCommand), false))
+            }
+            return
+        }
         if (question.startsWith("মনে রাখো:")) {
             if (!companionSettings.personalMemory) {
                 messages.add(ChatMessage(question, true))
@@ -472,6 +484,26 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     MaterialTheme(colorScheme = if (darkMode) darkColorScheme(primary = Color(0xFF00D9FF), secondary = Color(0xFF8A7CFF), tertiary = Color(0xFF4DFFD2), background = Color(0xFF030A18), surface = Color(0xFF08182A), onPrimary = Color(0xFF00131D), onSurface = Color(0xFFEAFBFF)) else lightColorScheme(primary = Color(0xFF007F9E), secondary = Color(0xFF6253C7), tertiary = Color(0xFF008C70)) ) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                pendingDeviceCommand?.let { command ->
+                    AlertDialog(
+                        onDismissRequest = { pendingDeviceCommand = null },
+                        title = { Text(command.confirmTitle) },
+                        text = { Text(command.confirmMessage) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val result = PoriCommandEngine.execute(context, command)
+                                pendingDeviceCommand = null
+                                messages.add(ChatMessage(result, false))
+                            }) { Text("চালিয়ে যাও") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                pendingDeviceCommand = null
+                                messages.add(ChatMessage("কাজটি বাতিল করা হয়েছে।", false))
+                            }) { Text("বাতিল") }
+                        }
+                    )
+                }
                 if (!showSettings && activePanel == "HOME") {
                     PoriHolographicDashboard(
                         avatarState = avatarState,
