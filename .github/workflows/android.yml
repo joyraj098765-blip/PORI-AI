@@ -10,6 +10,10 @@ on:
       - "fix/**"
   pull_request:
 
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -43,23 +47,23 @@ jobs:
         env:
           PORI_DEBUG_KEYSTORE_BASE64: ${{ secrets.PORI_DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ -z "$PORI_DEBUG_KEYSTORE_BASE64" ]; then
-            echo "::error::Missing repository secret PORI_DEBUG_KEYSTORE_BASE64. Configure the stable signing secrets before building the APK."
-            exit 1
+          if [ -n "$PORI_DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$PORI_DEBUG_KEYSTORE_BASE64" | base64 --decode > app/pori-debug.keystore
+            test -s app/pori-debug.keystore
+          else
+            echo "::warning::Stable signing key is not configured; default debug signing will be used."
           fi
-          printf '%s' "$PORI_DEBUG_KEYSTORE_BASE64" | base64 --decode > app/pori-debug.keystore
-          test -s app/pori-debug.keystore
 
-      - name: Build signed debug APK
+      - name: Build debug APK
         env:
           PORI_DEBUG_KEYSTORE_PATH: ${{ github.workspace }}/app/pori-debug.keystore
           PORI_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.PORI_DEBUG_KEYSTORE_PASSWORD }}
           PORI_DEBUG_KEY_ALIAS: ${{ secrets.PORI_DEBUG_KEY_ALIAS }}
           PORI_DEBUG_KEY_PASSWORD: ${{ secrets.PORI_DEBUG_KEY_PASSWORD }}
         run: |
-          if [ -z "$PORI_DEBUG_KEYSTORE_PASSWORD" ] || [ -z "$PORI_DEBUG_KEY_ALIAS" ] || [ -z "$PORI_DEBUG_KEY_PASSWORD" ]; then
-            echo "::error::Missing one or more stable signing secrets."
-            exit 1
+          if [ ! -s app/pori-debug.keystore ]; then
+            echo "::warning::Stable signing key is not configured; using Android's default debug signing key. This APK may not update an existing installation."
+            unset PORI_DEBUG_KEYSTORE_PATH PORI_DEBUG_KEYSTORE_PASSWORD PORI_DEBUG_KEY_ALIAS PORI_DEBUG_KEY_PASSWORD
           fi
           gradle :app:assembleDebug
 

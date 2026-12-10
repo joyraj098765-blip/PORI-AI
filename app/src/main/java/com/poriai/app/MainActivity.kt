@@ -320,7 +320,7 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
     }
     var provider by remember { mutableStateOf(PoriProvider.GEMINI) }
     var apiKey by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf("gemini-3.5-flash-lite") }
+    var model by remember { mutableStateOf("gemini-4-carbon") }
     var baseUrl by remember { mutableStateOf("https://generativelanguage.googleapis.com/v1beta") }
     var settingsLoaded by remember { mutableStateOf(false) }
     var connectionTestStatus by remember { mutableStateOf("") }
@@ -440,17 +440,31 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                     responsePersona.systemPrompt + "\n\n" + routing.instructions
                 )
                 val personaBrainRun = brainRun.copy(promptMessages = personaMessages)
-                val savedSettings = settingsStore.load()
+                val configuredSettings = settingsStore.loadConfigured()
+                val preferredSettings = settingsStore.load()
+                val savedSettings = PoriModelRouter.select(question, configuredSettings, preferredSettings)
+                val searchSettings = PoriModelRouter.searchProvider(configuredSettings)
                 val useCollaboration = routing.collaborate && !fastResponse
                 val groundedReply = if (
                     (webSearchEnabled || (autoRoutingEnabled && detectedRoute.useGoogleSearch)) &&
-                    !useCollaboration && !agentMode && !fastResponse &&
-                    provider == PoriProvider.GEMINI &&
-                    savedSettings.provider == PoriProvider.GEMINI
+                    !useCollaboration && !agentMode && !fastResponse && searchSettings != null
                 ) {
-                    PoriAiClient.chatWithGoogleSearch(personaMessages, savedSettings)
+                    if (searchSettings.provider == PoriProvider.GEMINI) {
+                        PoriAiClient.chatWithGoogleSearch(personaMessages, searchSettings)
+                    } else {
+                        PoriAiClient.chatWithOpenAiWebSearch(personaMessages, searchSettings)
+                    }
                 } else null
-                val reply = groundedReply?.text ?: when {
+                val publicUrls = Regex("https://[^\\s<>]+", RegexOption.IGNORE_CASE)
+                    .findAll(question).map { it.value.trimEnd('.', ',', ')', ']', '!') }.distinct().take(3).toList()
+                val websiteResult = if (publicUrls.isNotEmpty() && !fastResponse) {
+                    PoriAiClient.analyzePublicWebsites(
+                        publicUrls,
+                        personaMessages + PoriChatMessage("user", "এই URL-গুলোর ওয়েবপেজ বিশ্লেষণ ও তুলনা করো: " + publicUrls.joinToString(", ")),
+                        savedSettings
+                    )
+                } else null
+                val reply = websiteResult?.text ?: groundedReply?.text ?: when {
                     fastResponse -> PoriAiClient.chatFast(
                         personaMessages + PoriChatMessage(
                             "system",
@@ -458,14 +472,14 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                         ),
                         savedSettings
                     )
-                    useCollaboration -> PoriMultiAgentOrchestrator.execute(personaBrainRun, savedSettings)
+                    useCollaboration -> PoriMultiAgentOrchestrator.executeAcrossProviders(personaBrainRun, configuredSettings, savedSettings)
                     else -> PoriAiClient.chat(personaMessages, savedSettings)
                 }
                 messages.add(
                     ChatMessage(
                         reply,
                         false,
-                        groundedReply?.sources.orEmpty(),
+                        websiteResult?.sources ?: groundedReply?.sources.orEmpty(),
                         groundedReply?.searchSuggestionsHtml
                     )
                 )
@@ -617,7 +631,8 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                         isLoading = true
                                         scope.launch {
                                             try {
-                                                val answer = PoriAiClient.analyzeImage(image, settingsStore.load(), if (emotionCheckRequested) "এই ছবিতে যদি মানুষের মুখ স্পষ্ট থাকে, শুধু দৃশ্যমান মুখের অভিব্যক্তি (যেমন হাসি/ভ্রু কুঁচকানো) নিরপেক্ষভাবে বর্ণনা করো। ব্যক্তির প্রকৃত অনুভূতি বা মানসিক অবস্থা নিশ্চিত করে বলবে না; সম্ভাব্য ব্যাখ্যা হিসেবে বলবে এবং ব্যবহারকারীকে নিজে কেমন অনুভব করছে জিজ্ঞেস করবে। মুখ না থাকলে তা জানাও।" else null)
+                                                val visionSettings = settingsStore.loadConfigured().firstOrNull() ?: throw IllegalStateException("ছবি বিশ্লেষণের জন্য Gemini বা OpenAI API Key যোগ করো।")
+                                                val answer = PoriAiClient.analyzeImage(image, visionSettings, if (emotionCheckRequested) "এই ছবিতে যদি মানুষের মুখ স্পষ্ট থাকে, শুধু দৃশ্যমান মুখের অভিব্যক্তি (যেমন হাসি/ভ্রু কুঁচকানো) নিরপেক্ষভাবে বর্ণনা করো। ব্যক্তির প্রকৃত অনুভূতি বা মানসিক অবস্থা নিশ্চিত করে বলবে না; সম্ভাব্য ব্যাখ্যা হিসেবে বলবে এবং ব্যবহারকারীকে নিজে কেমন অনুভব করছে জিজ্ঞেস করবে। মুখ না থাকলে তা জানাও।" else null)
                                                 activeBrainModuleIds = if (emotionCheckRequested) setOf(11, 23, 34) else setOf(11, 34)
                                                 emotionCheckRequested = false
                                                 messages.add(ChatMessage("ছবি বিশ্লেষণ: $answer", false))
@@ -706,8 +721,11 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                     selected = provider == PoriProvider.GEMINI,
                                     onClick = {
                                         provider = PoriProvider.GEMINI
-                                        model = "gemini-3.5-flash-lite"
-                                        baseUrl = "https://generativelanguage.googleapis.com/v1beta"
+                                        val saved = settingsStore.load(PoriProvider.GEMINI)
+                                        apiKey = saved.apiKey
+                                        model = saved.model
+                                        baseUrl = saved.baseUrl
+                                        connectionTestStatus = ""
                                     },
                                     label = { Text("Gemini") }
                                 )
@@ -715,15 +733,35 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                     selected = provider == PoriProvider.OPENAI_COMPATIBLE,
                                     onClick = {
                                         provider = PoriProvider.OPENAI_COMPATIBLE
-                                        model = "gpt-4o-mini"
-                                        baseUrl = "https://api.openai.com/v1"
+                                        val saved = settingsStore.load(PoriProvider.OPENAI_COMPATIBLE)
+                                        apiKey = saved.apiKey
+                                        model = saved.model
+                                        baseUrl = saved.baseUrl
+                                        connectionTestStatus = ""
                                     },
-                                    label = { Text("OpenAI-compatible") }
+                                    label = { Text("OpenAI") }
+                                )
+                                FilterChip(
+                                    selected = provider == PoriProvider.ANTHROPIC,
+                                    onClick = {
+                                        provider = PoriProvider.ANTHROPIC
+                                        val saved = settingsStore.load(PoriProvider.ANTHROPIC)
+                                        apiKey = saved.apiKey
+                                        model = saved.model
+                                        baseUrl = saved.baseUrl
+                                        connectionTestStatus = ""
+                                    },
+                                    label = { Text("Claude") }
                                 )
                             }
                             if (provider == PoriProvider.GEMINI) {
                                 Text("Gemini model shortcut", color = muted, fontSize = 12.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(
+                                        selected = model == "gemini-4-carbon",
+                                        onClick = { model = "gemini-4-carbon"; connectionTestStatus = "" },
+                                        label = { Text("4 Carbon • Quality") }
+                                    )
                                     FilterChip(
                                         selected = model == "gemini-3.5-flash-lite",
                                         onClick = { model = "gemini-3.5-flash-lite"; connectionTestStatus = "" },
@@ -742,20 +780,20 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                         label = { Text("2.5 Flash-Lite (legacy)") }
                                     )
                                 }
-                                Text("নতুন ব্যবহারের জন্য 3.5 Flash-Lite বেছে নাও। Flash-Lite মডেল Gemini Live অডিও সেশনের বিকল্প নয়।", color = muted, fontSize = 10.sp)
+                                Text("গভীর বিশ্লেষণের জন্য Gemini 4 Carbon; দ্রুত উত্তরের জন্য Flash-Lite ব্যবহার করো। Flash-Lite মডেল Gemini Live অডিও সেশনের বিকল্প নয়।", color = muted, fontSize = 10.sp)
                             }
                             OutlinedTextField(
                                 value = apiKey,
                                 onValueChange = { apiKey = it; connectionTestStatus = "" },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("API Key") },
-                                placeholder = { Text(if (apiKey.isBlank()) "Gemini API Key এখানে Paste করো" else "Key সেট করা আছে — পরিবর্তন করতে নতুন Key লিখো") },
+                                placeholder = { Text(if (apiKey.isBlank()) "Provider API Key এখানে Paste করো" else "Key সেট করা আছে — পরিবর্তন করতে নতুন Key লিখো") },
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation()
                             )
                             Text(
                                 if (apiKey.isNotBlank()) "API Key: CONFIGURED • নিরাপদে সংরক্ষিত"
-                                else "API Key: NOT SET • Gemini Key প্রয়োজন",
+                                else "API Key: NOT SET • Provider Key প্রয়োজন",
                                 color = if (apiKey.isNotBlank()) Color(0xFF70F5D0) else Color(0xFFFFC477),
                                 fontSize = 11.sp
                             )
@@ -780,7 +818,7 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                 OutlinedButton(
                                     onClick = {
                                         isTestingConnection = true
-                                        connectionTestStatus = "Gemini সংযোগ পরীক্ষা হচ্ছে…"
+                                        connectionTestStatus = "Provider সংযোগ পরীক্ষা হচ্ছে…"
                                         scope.launch {
                                             try {
                                                 settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
@@ -837,13 +875,13 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                             Text("এটি শুধু মাইক্রোফোনে তোমার কথা শনাক্ত করার ভাষা বদলায়। Emilia-র উত্তর ও কণ্ঠ বাংলা থাকবে।", color = muted, fontSize = 10.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Google Search grounding", color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text("সাম্প্রতিক তথ্যের জন্য Google Search ব্যবহার করবে। প্রতি search query-তে খরচ হতে পারে; প্রশ্ন/প্রাসঙ্গিক কথোপকথন Google-এ পাঠানো হবে।", color = muted, fontSize = 10.sp)
+                                    Text("ওয়েব সার্চ", color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("সাম্প্রতিক তথ্যের জন্য সংযুক্ত Gemini অথবা OpenAI web search ব্যবহার করবে। সার্চে প্রশ্ন ও প্রাসঙ্গিক কথোপকথন নির্বাচিত provider-এর কাছে যাবে; provider অনুযায়ী খরচ হতে পারে।", color = muted, fontSize = 10.sp)
                                 }
                                 Switch(
                                     checked = webSearchEnabled,
                                     onCheckedChange = { webSearchEnabled = it },
-                                    enabled = provider == PoriProvider.GEMINI && !agentMode
+                                    enabled = settingsStore.loadConfigured().any { it.provider == PoriProvider.GEMINI || it.provider == PoriProvider.OPENAI_COMPATIBLE } && !agentMode
                                 )
                             }
                             Text(

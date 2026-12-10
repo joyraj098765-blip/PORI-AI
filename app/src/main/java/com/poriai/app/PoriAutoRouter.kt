@@ -26,10 +26,10 @@ internal object PoriAutoRouter {
             "i feel", "lonely", "sad", "upset", "anxious", "comfort me"
         )
         val complexWork = has(
-            "তৈরি কর", "বানিয়ে দাও", "বাস্তবায়ন", "ডেভেলপ", "কোড লিখ",
+            "তৈরি কর", "বানিয়ে দাও", "বাস্তবায়ন", "ডেভেলপ", "কোড লিখ", "কোড", "সমস্যা ঠিক", "বাগ",
             "পরিকল্পনা", "ধাপে ধাপে", "বিশ্লেষণ", "তুলনা করে সিদ্ধান্ত",
             "গবেষণা", "debug", "implement", "develop", "build", "architecture",
-            "compare", "analyze", "research", "multi-step", "step by step"
+            "compare", "analyze", "research", "multi-step", "step by step", "code", "fix", "bug", "refactor", "optimize", "implementation"
         )
         val explicitTeam = has(
             "একসাথে কাজ", "সবাই মিলে", "একাধিক এআই", "team", "collaborate",
