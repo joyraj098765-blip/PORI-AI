@@ -7,17 +7,54 @@ plugins {
 android {
     namespace = "com.poriai.app"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
+
+    signingConfigs {
+        create("stableDebug") {
+            storeFile = file(System.getenv("PORI_DEBUG_KEYSTORE_PATH") ?: "pori-debug.keystore")
+            storePassword = System.getenv("PORI_DEBUG_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("PORI_DEBUG_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("PORI_DEBUG_KEY_PASSWORD") ?: ""
+        }
+    }
 
     defaultConfig {
         applicationId = "com.poriai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
+
+        externalNativeBuild {
+            cmake {
+                cppFlags += listOf("-std=c++17", "-O3")
+                arguments += listOf("-DANDROID_STL=c++_shared")
+            }
+        }
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("stableDebug")
+        }
     }
 
     buildFeatures {
         compose = true
+        prefab = true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     compileOptions {
@@ -48,6 +85,10 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.1")
     implementation("com.google.mediapipe:tasks-vision:0.10.14")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.oboe:oboe:1.11.0")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:rules:1.6.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }
