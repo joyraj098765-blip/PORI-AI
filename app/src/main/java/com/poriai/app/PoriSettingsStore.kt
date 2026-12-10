@@ -17,7 +17,7 @@ enum class PoriProvider(val label: String) {
 data class PoriSettings(
     val provider: PoriProvider = PoriProvider.GEMINI,
     val apiKey: String = "",
-    val model: String = "gemini-3.5-flash-lite",
+    val model: String = "gemini-4-carbon",
     val baseUrl: String = "https://generativelanguage.googleapis.com/v1beta"
 )
 
@@ -30,7 +30,7 @@ class PoriSettingsStore(context: Context) {
         val legacyProvider = prefs.getString("provider", PoriProvider.GEMINI.name) == selected.name
         val encrypted = prefs.getString("api_key_$suffix", null) ?: if (legacyProvider) prefs.getString("api_key", null) else null
         val defaultModel = when (selected) {
-            PoriProvider.GEMINI -> "gemini-3.5-flash-lite"
+            PoriProvider.GEMINI -> "gemini-4-carbon"
             PoriProvider.OPENAI_COMPATIBLE -> "gpt-6.2-astra"
             PoriProvider.ANTHROPIC -> "claude-opus-5-5"
         }
