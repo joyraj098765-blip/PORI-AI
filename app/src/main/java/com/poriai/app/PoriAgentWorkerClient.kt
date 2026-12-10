@@ -1,6 +1,5 @@
 package com.poriai.app
 
-import android.content.Context
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -30,11 +29,12 @@ open_maps: args.query (place or address). Opens a map search only after user con
 Do not select a tool if required arguments are missing. For any unsupported action, return tool_name null and explain.
 """
 
-    suspend fun route(workerUrl: String, command: String): PoriAgentRoute = withContext(Dispatchers.IO) {
+    suspend fun route(workerUrl: String, workerToken: String, command: String): PoriAgentRoute = withContext(Dispatchers.IO) {
         val endpoint = workerUrl.trim()
         require(endpoint.startsWith("https://") && URL(endpoint).host.isNotBlank()) {
             "Agent Worker URL অবশ্যই বৈধ HTTPS URL হতে হবে।"
         }
+        require(workerToken.isNotBlank()) { "PORI Agent Worker Token Settings-এ যোগ করো।" }
         require(command.isNotBlank() && command.length <= 8000) { "কমান্ডটি ফাঁকা অথবা অতিরিক্ত বড়।" }
         val body = JSONObject()
             .put("command", command)
@@ -46,6 +46,7 @@ Do not select a tool if required arguments are missing. For any unsupported acti
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Accept", "application/json")
+            setRequestProperty("Authorization", "Bearer $workerToken")
         }
         try {
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
