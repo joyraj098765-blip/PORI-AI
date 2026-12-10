@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -44,6 +48,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -62,6 +67,12 @@ internal fun PoriHolographicDashboard(
     var profileOpen by remember { mutableStateOf(false) }
     val cyan = Color(0xFF72F5FF)
     val violet = Color(0xFFB79AFF)
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val contentWidthDp = screenWidthDp.coerceAtMost(1100)
+    val horizontalPadding = if (screenWidthDp >= 600) 24.dp else 12.dp
+    val gridColumns = PoriAdaptiveLayoutSpec.columnsForWidth(screenWidthDp)
+    val avatarHeight = PoriAdaptiveLayoutSpec.avatarHeightForWidth(screenWidthDp).dp
+    val avatarSize = PoriAdaptiveLayoutSpec.avatarSizeForWidth(screenWidthDp).dp
     val transition = rememberInfiniteTransition(label = "pori-dashboard")
     val pulse by transition.animateFloat(0.94f, 1.04f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "aura-pulse")
     val shimmer by transition.animateFloat(0.25f, 0.78f, infiniteRepeatable(tween(2400), RepeatMode.Reverse), label = "aura-shimmer")
@@ -76,9 +87,15 @@ internal fun PoriHolographicDashboard(
         DashboardAction("⚙", "SETTINGS", "SETTING", Color(0xFF91C5FF)),
         DashboardAction("✦", "ABOUT PORI AI", "ABOUT", Color(0xFFFFA7DB))
     )
+    val gridRows = (actions.size + gridColumns - 1) / gridColumns
+    val availableWidth = contentWidthDp.dp - horizontalPadding * 2
+    val featureCardWidth = (availableWidth - 8.dp * (gridColumns - 1)) / gridColumns
+    val featureCardHeight = featureCardWidth / 1.25f
+    val featureGridHeight = featureCardHeight * gridRows + 8.dp * (gridRows - 1)
 
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
     Column(
-        Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF071326), Color(0xFF0B1230), Color(0xFF100E2B)))).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().widthIn(max = 1100.dp).background(Brush.verticalGradient(listOf(Color(0xFF071326), Color(0xFF0B1230), Color(0xFF100E2B)))).padding(horizontal = horizontalPadding, vertical = 8.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -102,14 +119,14 @@ internal fun PoriHolographicDashboard(
             )
         } else {
             Card(
-                Modifier.fillMaxWidth().height(210.dp),
+                Modifier.fillMaxWidth().height(avatarHeight),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF101D3B).copy(alpha = 0.76f)),
                 border = BorderStroke(1.dp, Brush.linearGradient(listOf(cyan.copy(alpha = 0.7f), violet.copy(alpha = 0.45f), Color.Transparent)))
             ) {
                 Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF453B78).copy(alpha = 0.42f), Color(0xFF111B38), Color(0xFF0A1429))))) {
-                    Box(Modifier.align(Alignment.Center).size(180.dp).scale(pulse).border(1.dp, cyan.copy(alpha = shimmer * 0.45f), CircleShape).padding(10.dp).border(1.dp, violet.copy(alpha = 0.38f), CircleShape))
-                    PoriFairyAvatar(state = avatarState, mouthOpen = mouthOpen, modifier = Modifier.align(Alignment.Center).size(180.dp), size = 180.dp)
+                    Box(Modifier.align(Alignment.Center).size(avatarSize).scale(pulse).border(1.dp, cyan.copy(alpha = shimmer * 0.45f), CircleShape).padding(10.dp).border(1.dp, violet.copy(alpha = 0.38f), CircleShape))
+                    PoriFairyAvatar(state = avatarState, mouthOpen = mouthOpen, modifier = Modifier.align(Alignment.Center).size(avatarSize), size = avatarSize)
                     Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("EMILIA", color = Color(0xFFF3EFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
                         Text(when { liveVoiceActive -> "● LISTENING • I'M HERE"; avatarState == PoriAvatarState.SPEAKING -> "✦ SPEAKING"; avatarState == PoriAvatarState.THINKING -> "◌ THINKING"; else -> "♡ YOUR AI COMPANION" }, color = cyan, fontSize = 9.sp, letterSpacing = 1.4.sp)
@@ -124,9 +141,9 @@ internal fun PoriHolographicDashboard(
                 }
                 Text("FEATURES", color = Color(0xFF83EFD0), fontSize = 8.sp, letterSpacing = 0.8.sp)
             }
-            LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.fillMaxWidth().height(186.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyVerticalGrid(columns = GridCells.Fixed(gridColumns), modifier = Modifier.fillMaxWidth().height(featureGridHeight), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(actions) { action ->
-                    Card(onClick = { if (action.panel == "SETTING") onSettings() else onPanel(action.panel) }, modifier = Modifier.fillMaxWidth().aspectRatio(1.02f), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF152440).copy(alpha = 0.88f)), border = BorderStroke(1.dp, action.tint.copy(alpha = 0.38f))) {
+                    Card(onClick = { if (action.panel == "SETTING") onSettings() else onPanel(action.panel) }, modifier = Modifier.fillMaxWidth().aspectRatio(1.25f), shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF152440).copy(alpha = 0.88f)), border = BorderStroke(1.dp, action.tint.copy(alpha = 0.38f))) {
                         Column(Modifier.fillMaxSize().padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Text(action.icon, color = action.tint, fontSize = 24.sp)
                             Text(action.title, color = Color(0xFFE5F2FF), fontSize = 8.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, lineHeight = 10.sp)
@@ -136,7 +153,7 @@ internal fun PoriHolographicDashboard(
             }
         }
 
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF172744)).border(1.dp, cyan.copy(alpha = 0.25f), RoundedCornerShape(18.dp)).padding(vertical = 7.dp, horizontal = 3.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).clip(RoundedCornerShape(18.dp)).background(Color(0xFF172744)).border(1.dp, cyan.copy(alpha = 0.25f), RoundedCornerShape(18.dp)).padding(vertical = 7.dp, horizontal = 3.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             listOf(Triple("⌂", "HOME", "HOME"), Triple("▦", "DASH", "DASH"), Triple("◉", "VOICE", "VOICE"), Triple("♙", "PER", "PROFILE"), Triple("♡", "BOND", "COMPANION"), Triple("⚙", "SET", "SETTINGS")).forEach { (icon, label, target) ->
                 TextButton(onClick = { when(target) { "PROFILE" -> profileOpen = true; "SETTINGS" -> onSettings(); "HOME", "DASH" -> { profileOpen = false; onPanel("CHAT") }; else -> { profileOpen = false; onPanel(target) } } }) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -146,6 +163,7 @@ internal fun PoriHolographicDashboard(
                 }
             }
         }
+    }
     }
 }
 
