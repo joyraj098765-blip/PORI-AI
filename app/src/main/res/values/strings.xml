@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="accessibility_service_description">PORI AI can read visible interface labels and perform screen gestures only when you enable this service and approve an agent action. Password and editable field contents are excluded from screen summaries.</string>
+    <string name="accessibility_service_description">স্ক্রিনের দৃশ্যমান উপাদান ও লেবেল পড়ে বিশ্লেষণ করা এবং অনুমোদিত ভয়েস কমান্ড অনুযায়ী স্ক্রিনে ক্লিক বা স্ক্রল করার জন্য ব্যবহৃত হয়। পাসওয়ার্ড ও সম্পাদনাযোগ্য ইনপুটের লেখা স্ক্রিন বিশ্লেষণে অন্তর্ভুক্ত করা হয় না।</string>
 </resources>
