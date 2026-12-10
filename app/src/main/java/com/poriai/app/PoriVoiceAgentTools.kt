@@ -22,7 +22,7 @@ internal data class PoriAutoCommandPlan(
     val confirmationMessage: String
 )
 
-private interface PoriAgentTool {
+internal interface PoriAgentTool {
     val name: String
     val description: String
     val requiresConfirmation: (JSONObject) -> Boolean
@@ -33,7 +33,8 @@ private interface PoriAgentTool {
 internal class PoriVoiceAgentTools(
     private val context: Context,
     private val memoryStore: PoriMemoryStore,
-    private val notesStore: PoriNotesStore
+    private val notesStore: PoriNotesStore,
+    private val analyzeScreenWithAi: suspend (screenContext: String, userGoal: String) -> String
 ) {
     private val tools: Map<String, PoriAgentTool> = listOf(
         object : PoriAgentTool {
@@ -88,6 +89,7 @@ internal class PoriVoiceAgentTools(
                 }
             }
         },
+        PoriScreenControlTool(analyzeScreenWithAi),
         object : PoriAgentTool {
             override val name = "device_action"
             override val description = "Open an installed Android app or open the Android share sheet. args: action=open_app|share_text, package_name, text"
@@ -144,6 +146,8 @@ internal class PoriVoiceAgentTools(
             - অজানা Tool বা action বানাবে না।
             - reminder চাইলে trigger_at_millis-এ ভবিষ্যতের নির্দিষ্ট Unix milliseconds দাও; সময়/তারিখ অস্পষ্ট হলে Tool নির্বাচন কোরো না।
             - অ্যাপ খোলার জন্য package_name সঠিক না জানলে Tool নির্বাচন কোরো না।
+            - স্ক্রিন পড়া/বিশ্লেষণ/ট্যাপ/স্ক্রল করতে screen_vision_control ব্যবহার করো। action হবে analyze_screen, click_xy, scroll_down অথবা scroll_up।
+            - স্ক্রিনের লেখা সংবেদনশীল হতে পারে; বিশ্লেষণ, ট্যাপ ও স্ক্রলের আগে ব্যবহারকারীর নিশ্চিতকরণ লাগবে।
             - মেমোরিতে শুধু ব্যবহারকারী স্পষ্টভাবে মনে রাখতে বললে save করো।
             - JSON ছাড়া কিছু লিখবে না।
             Schema: {"tool_name":null,"args":{},"spoken_response":"সংক্ষিপ্ত বাংলা উত্তর"}
@@ -172,6 +176,13 @@ internal class PoriVoiceAgentTools(
                 else -> "এই ডিভাইস অ্যাকশনটি চালাতে অনুমতি দেবে?"
             }
             "note_reminder" -> "এই রিমাইন্ডারটি নির্ধারণ করব? ${args.optString("title")}"
+            "screen_vision_control" -> when (args.optString("action")) {
+                "analyze_screen" -> "বর্তমান স্ক্রিনের লেখা AI বিশ্লেষণের জন্য পাঠাব? এতে ব্যক্তিগত তথ্য থাকতে পারে। লক্ষ্য: ${args.optString("goal").take(240)}"
+                "click_xy" -> "বর্তমান স্ক্রিনে (${args.optString("x")}, ${args.optString("y")}) স্থানে ট্যাপ করব?"
+                "scroll_down" -> "বর্তমান স্ক্রিন নিচে স্ক্রল করব?"
+                "scroll_up" -> "বর্তমান স্ক্রিন ওপরে স্ক্রল করব?"
+                else -> "এই স্ক্রিন অ্যাকশনটি চালাব?"
+            }
             else -> ""
         }
         return plan.copy(requiresConfirmation = needsApproval, confirmationMessage = summary)
