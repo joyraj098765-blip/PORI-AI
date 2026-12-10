@@ -96,10 +96,13 @@ internal object PoriCommandEngine {
         when (command.kind) {
             PoriDeviceCommand.Kind.OPEN_APP -> {
                 val launch = context.packageManager.getLaunchIntentForPackage(command.target)
-                    ?: return "এই অ্যাপটি ইনস্টল করা নেই অথবা Android এটি খুঁজে পায়নি।"
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(launch)
-                "${command.payload} খোলার নির্দেশ পাঠানো হয়েছে।"
+                if (launch == null) {
+                    "এই অ্যাপটি ইনস্টল করা নেই অথবা Android এটি খুঁজে পায়নি।"
+                } else {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(launch)
+                    "${command.payload} খোলার নির্দেশ পাঠানো হয়েছে।"
+                }
             }
             PoriDeviceCommand.Kind.OPEN_SETTINGS -> {
                 val action = when (command.target) {
