@@ -428,7 +428,7 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                 )
                 activeBrainModuleIds = brainRun.activeModuleIds
                 val routing = if (autoRoutingEnabled) {
-                    PoriAutoRouter.route(question, fastResponse)
+                    PoriAutoRouter.route(question, fastResponse, agentMode)
                 } else {
                     PoriAutoRouter.Route(selectedPersona, collaborate = agentMode && !fastResponse, reason = "ব্যবহারকারীর ম্যানুয়াল নির্বাচন")
                 }
