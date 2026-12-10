@@ -371,7 +371,14 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                 activeBrainModuleIds = brainRun.activeModuleIds
                 val currentSettings = settingsStore.load()
                 val reply = if (agentMode && currentSettings.agentWorkerUrl.isNotBlank()) {
-                    val route = PoriAgentWorkerClient.route(currentSettings.agentWorkerUrl, currentSettings.agentWorkerToken, question)
+                    val agentContext = conversation.dropLast(1).takeLast(12)
+                        .joinToString("\n") { "${it.role}: ${it.text.take(1800)}" }
+                    val route = PoriAgentWorkerClient.route(
+                        currentSettings.agentWorkerUrl,
+                        currentSettings.agentWorkerToken,
+                        question,
+                        agentContext
+                    )
                     val action = PoriAgentWorkerClient.toPendingAction(route)
                     if (route.toolName != null && action == null) {
                         messages.add(ChatMessage("নিরাপত্তার কারণে অচেনা বা অসম্পূর্ণ টুল চালানো হয়নি। ${route.spokenResponse}", false))
@@ -558,7 +565,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 "AGENT" -> {
                                     Text("PORI Autonomous Agent", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                      Text(
-                                         if (settingsStore.load().agentWorkerUrl.isNotBlank())
+                                         if (settingsStore.load().agentWorkerUrl.isNotBlank() && settingsStore.load().agentWorkerToken.isNotBlank())
                                              "Worker Agent চালু থাকলে PORI কমান্ড বুঝে অনুমোদিত Android টুল বেছে নেবে। কোনো বাহ্যিক কাজের আগে তোমার নিশ্চিতকরণ লাগবে।"
                                          else
                                              "Worker URL সেট না করা পর্যন্ত Agent Mode Planner, Specialist ও Reviewer ব্যবহার করবে। Worker URL Settings-এ যোগ করলে অনুমোদিত Android টুল নির্বাচন সক্রিয় হবে।",
