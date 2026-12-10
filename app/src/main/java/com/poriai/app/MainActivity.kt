@@ -188,11 +188,14 @@ class MainActivity : ComponentActivity() {
                 })
             }
         }
-        setContent { PoriApp(onSpeak = { text, cloudTts -> speak(text, cloudTts) }, mouthOpen = mouthOpen) }
+        setContent { PoriApp(onSpeak = { text, cloudTts, persona -> speak(text, cloudTts, persona) }, mouthOpen = mouthOpen) }
     }
 
-    private fun speak(text: String, useCloudTts: Boolean) {
-        emiliaVoiceEngine.speak(text, if (useCloudTts) emiliaApiKey else "") {
+    private fun speak(text: String, useCloudTts: Boolean, persona: PoriPersona) {
+        val (rate, pitch) = persona.voiceProfile
+        tts?.setSpeechRate(rate)
+        tts?.setPitch(pitch)
+        emiliaVoiceEngine.speak(text, if (useCloudTts && persona == PoriPersona.PORI) emiliaApiKey else "") {
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pori_reply_fallback")
         }
     }
@@ -232,7 +235,7 @@ private fun PoriSearchSuggestions(html: String) {
 }
 
 @Composable
-private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
+private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: Float) {
     var darkMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
@@ -243,6 +246,8 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     val context = LocalContext.current
     var speechLanguageTag by remember { mutableStateOf(PoriLanguageSupport.loadPreferredSpeechLanguage(context)) }
     val settingsStore = remember { PoriSettingsStore(context) }
+    val personaStore = remember { PoriPersonaStore(context) }
+    var selectedPersona by remember { mutableStateOf(personaStore.load()) }
     val companionStore = remember { PoriCompanionStore(context) }
     var companionSettings by remember { mutableStateOf(companionStore.load()) }
     var emotionCheckRequested by remember { mutableStateOf(false) }
@@ -420,24 +425,26 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                     emotionUnderstandingEnabled = companionSettings.emotionUnderstanding
                 )
                 activeBrainModuleIds = brainRun.activeModuleIds
+                val personaMessages = brainRun.promptMessages + PoriChatMessage("system", selectedPersona.systemPrompt)
+                val personaBrainRun = brainRun.copy(promptMessages = personaMessages)
                 val savedSettings = settingsStore.load()
                 val groundedReply = if (
                     webSearchEnabled && !agentMode && !fastResponse &&
                     provider == PoriProvider.GEMINI &&
                     savedSettings.provider == PoriProvider.GEMINI
                 ) {
-                    PoriAiClient.chatWithGoogleSearch(brainRun.promptMessages, savedSettings)
+                    PoriAiClient.chatWithGoogleSearch(personaMessages, savedSettings)
                 } else null
                 val reply = groundedReply?.text ?: when {
                     fastResponse -> PoriAiClient.chatFast(
-                        brainRun.promptMessages + PoriChatMessage(
+                        personaMessages + PoriChatMessage(
                             "system",
                             "এটি কথোপকথনের ভয়েস উত্তর। প্রথমেই সরাসরি উত্তর দাও; স্বাভাবিকভাবে সংক্ষিপ্ত, পরিষ্কার ও কথ্য বাংলায় বলো। অপ্রয়োজনীয় ভূমিকা, পুনরুক্তি ও দীর্ঘ বিশ্লেষণ বাদ দাও। প্রশ্নে একাধিক অংশ থাকলে সব অংশের উত্তর সংক্ষেপে দাও। জটিল বা নিরাপত্তা-সংবেদনশীল বিষয়ে প্রয়োজনীয় সতর্কতা বাদ দেবে না।"
                         ),
                         savedSettings
                     )
-                    agentMode -> PoriMultiAgentOrchestrator.execute(brainRun, savedSettings)
-                    else -> PoriAiClient.chat(brainRun.promptMessages, savedSettings)
+                    agentMode -> PoriMultiAgentOrchestrator.execute(personaBrainRun, savedSettings)
+                    else -> PoriAiClient.chat(personaMessages, savedSettings)
                 }
                 messages.add(
                     ChatMessage(
@@ -449,7 +456,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                 )
                 if (voiceOutputEnabled) {
                     avatarState = PoriAvatarState.SPEAKING
-                    onSpeak(reply, !fastResponse && cloudTtsConsent && provider == PoriProvider.GEMINI)
+                    onSpeak(reply, !fastResponse && cloudTtsConsent && provider == PoriProvider.GEMINI && selectedPersona == PoriPersona.PORI, selectedPersona)
                 }
                 avatarState = PoriAvatarState.IDLE
             } catch (error: Exception) {
@@ -479,6 +486,24 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                     onPanel = { panel -> activePanel = panel; showSettings = false },
                     onSettings = { showSettings = true; activePanel = "CHAT" }
                 )
+                if (!showSettings && activePanel == "CHAT") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PoriPersona.values().forEach { persona ->
+                            FilterChip(
+                                selected = selectedPersona == persona,
+                                onClick = {
+                                    selectedPersona = persona
+                                    personaStore.save(persona)
+                                },
+                                label = { Text(persona.label) }
+                            )
+                        }
+                    }
+                }
 
                 if (!showSettings && activePanel != "CHAT") {
                     Card(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1725)), shape = RoundedCornerShape(12.dp)) {
@@ -849,7 +874,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                                     ).padding(13.dp)
                             ) {
                                 Text(
-                                    if (message.fromUser) "তুমি" else "PORI AI",
+                                    if (message.fromUser) "তুমি" else selectedPersona.replyLabel,
                                     color = if (message.fromUser) Color.White else accent,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
