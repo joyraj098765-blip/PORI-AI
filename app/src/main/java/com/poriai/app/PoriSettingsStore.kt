@@ -12,8 +12,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 enum class PoriProvider(val label: String) {
     GEMINI("Gemini"),
-    OPENAI_COMPATIBLE("OpenAI"),
-    ANTHROPIC("Claude")
+    OPENAI_COMPATIBLE("OpenAI-compatible")
 }
 
 data class PoriSettings(
@@ -32,12 +31,10 @@ class PoriSettingsStore(context: Context) {
         }.getOrDefault(PoriProvider.GEMINI)
         return PoriSettings(
             provider = provider,
-            apiKey = runCatching { decrypt(prefs.getString("api_key_${provider.name}", prefs.getString("api_key", null))).trim() }.getOrDefault(""),
-            model = prefs.getString("model_${provider.name}", prefs.getString("model", null)) ?: when (provider) { PoriProvider.GEMINI -> "gemini-3.5-flash-lite"; PoriProvider.OPENAI_COMPATIBLE -> "gpt-6.2-astra"; PoriProvider.ANTHROPIC -> "claude-opus-5-5" },
+            apiKey = runCatching { decrypt(prefs.getString("api_key", null)).trim() }.getOrDefault(""),
+            model = prefs.getString("model", null) ?: if (provider == PoriProvider.GEMINI) "gemini-3.5-flash-lite" else "",
             baseUrl = prefs.getString("base_url", null) ?: if (provider == PoriProvider.GEMINI) {
                 "https://generativelanguage.googleapis.com/v1beta"
-            } else if (provider == PoriProvider.ANTHROPIC) {
-                "https://api.anthropic.com/v1"
             } else {
                 "https://api.openai.com/v1"
             }
@@ -48,8 +45,6 @@ class PoriSettingsStore(context: Context) {
         val encryptedKey = if (settings.apiKey.isBlank()) null else encrypt(settings.apiKey.trim())
         prefs.edit()
             .putString("provider", settings.provider.name)
-            .putString("api_key_${settings.provider.name}", encryptedKey)
-            .putString("model_${settings.provider.name}", settings.model.trim())
             .putString("api_key", encryptedKey)
             .putString("model", settings.model.trim())
             .putString("base_url", settings.baseUrl.trim().trimEnd('/'))
