@@ -54,7 +54,16 @@ class PoriSettingsStore(context: Context) {
     fun save(settings: PoriSettings) {
         val encryptedKey = if (settings.apiKey.isBlank()) null else encrypt(settings.apiKey.trim())
         val suffix = settings.provider.name.lowercase()
-        prefs.edit()
+        val editor = prefs.edit()
+        // Preserve a pre-multi-provider installation's legacy Gemini profile before
+        // the shared legacy keys are updated for the newly selected provider.
+        if (prefs.getString("api_key_gemini", null) == null &&
+            prefs.getString("provider", PoriProvider.GEMINI.name) == PoriProvider.GEMINI.name) {
+            editor.putString("api_key_gemini", prefs.getString("api_key", null))
+                .putString("model_gemini", prefs.getString("model", null))
+                .putString("base_url_gemini", prefs.getString("base_url", null))
+        }
+        editor
             .putString("provider", settings.provider.name)
             .putString("api_key_$suffix", encryptedKey)
             .putString("model_$suffix", settings.model.trim())
