@@ -45,7 +45,12 @@ class PoriAgentAccessibilityService : AccessibilityService() {
         if (node == null || out.size >= limit) return
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
-        val label = (node.text ?: node.contentDescription)?.toString()?.trim()
+        // Never forward password contents or text typed into editable fields.
+        val label = when {
+            node.isPassword -> null
+            node.isEditable -> node.contentDescription?.toString()?.trim()
+            else -> (node.text ?: node.contentDescription)?.toString()?.trim()
+        }
         val role = when {
             node.isEditable -> "Input"
             node.isClickable -> "Clickable"
