@@ -199,7 +199,7 @@ internal class PoriVoiceAgentTools(
             - কোনো Tool দরকার না হলে tool_name null দাও।
             - অজানা Tool বা action বানাবে না।
             - reminder চাইলে trigger_at_millis-এ ভবিষ্যতের নির্দিষ্ট Unix milliseconds দাও; সময়/তারিখ অস্পষ্ট হলে Tool নির্বাচন কোরো না।
-            - অ্যাপ খোলার জন্য package_name সঠিক না জানলে Tool নির্বাচন কোরো না।
+            - ফোনের কাজের জন্য device_action ব্যবহার করো: open_app, open_settings, set_alarm, dial_number, open_url, share_text। অ্যাপের package_name সঠিক না জানলে Tool নির্বাচন কোরো না। অ্যালার্মে ২৪-ঘণ্টা hour/minute দাও; অস্পষ্ট হলে Tool নির্বাচন কোরো না।
             - স্ক্রিন পড়া/বিশ্লেষণ/ট্যাপ/স্ক্রল করতে screen_vision_control ব্যবহার করো। action হবে analyze_screen, click_xy, scroll_down অথবা scroll_up।
             - স্ক্রিনের লেখা সংবেদনশীল হতে পারে; বিশ্লেষণ, ট্যাপ ও স্ক্রলের আগে ব্যবহারকারীর নিশ্চিতকরণ লাগবে।
             - মেমোরিতে শুধু ব্যবহারকারী স্পষ্টভাবে মনে রাখতে বললে save করো।
@@ -226,6 +226,10 @@ internal class PoriVoiceAgentTools(
         val summary = when (toolName) {
             "device_action" -> when (args.optString("action")) {
                 "open_app" -> "এই অ্যাপটি খুলতে অনুমতি দেবে? ${args.optString("package_name")}"
+                "open_settings" -> "Android-এর ${args.optString("setting_type", "সাধারণ")} সেটিংস পেজ খুলব?"
+                "set_alarm" -> "Clock অ্যাপে ${args.optInt("hour", -1)}:${args.optInt("minute", -1)} অ্যালার্ম সেটআপ খুলব? সংরক্ষণের আগে সময় যাচাই করতে পারবে।"
+                "dial_number" -> "এই নম্বরটি ডায়ালারে খুলব? কল নিজে করতে হবে: ${args.optString("phone_number")}"
+                "open_url" -> "ব্রাউজারে এই URL/সার্চ খুলব? ${args.optString("text").take(240)}"
                 "share_text" -> "এই লেখা Android Share Sheet-এ পাঠাব?\n${args.optString("text").take(500)}"
                 else -> "এই ডিভাইস অ্যাকশনটি চালাতে অনুমতি দেবে?"
             }
