@@ -965,15 +965,11 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start
                         ) {
-                            Column(
+                            PoriNeonGlassBox(
                                 modifier = Modifier.widthIn(max = 310.dp)
-                                    .background(
-                                        if (message.fromUser) accent else surface,
-                                        RoundedCornerShape(18.dp)
-                                    ).padding(13.dp)
                             ) {
                                 Text(
-                                    if (message.fromUser) "তুমি" else "PORI AI",
+                                    if (message.fromUser) "তুমি" else "EMILIA",
                                     color = if (message.fromUser) Color.White else accent,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
@@ -1046,7 +1042,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "PORI AI • Bengali Voice Chat • Memory • Agent Plan",
+                    "PORI AI • EMILIA • Bengali Voice Chat • Memory • Agent Plan",
                     color = muted,
                     fontSize = 10.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
