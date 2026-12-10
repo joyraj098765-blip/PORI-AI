@@ -44,4 +44,25 @@ internal object PoriMultiAgentOrchestrator {
         )
         return PoriAiClient.chat(reviewerMessages, settings)
     }
+    /** Uses distinct configured providers for planner, specialist and reviewer when available. */
+    suspend fun executeAcrossProviders(run: PoriBrainRun, configured: List<PoriSettings>, fallback: PoriSettings): String {
+        if (configured.size < 2) return execute(run, fallback)
+        val question = run.promptMessages.lastOrNull { it.role == "user" }?.text
+            ?: error("Agent-এর জন্য ব্যবহারকারীর প্রশ্ন পাওয়া যায়নি।")
+        val planner = configured.firstOrNull { it.provider == PoriProvider.ANTHROPIC } ?: configured.first()
+        val specialist = configured.firstOrNull { it.provider == PoriProvider.OPENAI_COMPATIBLE }
+            ?: configured.firstOrNull { it.provider != planner.provider } ?: fallback
+        val reviewer = configured.firstOrNull { it.provider == PoriProvider.GEMINI && it.provider != specialist.provider }
+            ?: configured.firstOrNull { it.provider != specialist.provider && it.provider != planner.provider }
+            ?: configured.firstOrNull { it.provider != specialist.provider } ?: fallback
+        val plan = PoriAiClient.chat(listOf(
+            PoriChatMessage("system", "তুমি Planner Agent। কাজের ধাপ, প্রয়োজনীয় প্রমাণ, নির্ভরতা ও ঝুঁকি চিহ্নিত করো। কোনো কাজ হয়েছে বলে দাবি করবে না।"),
+            PoriChatMessage("user", question)
+        ), planner)
+        val draft = PoriAiClient.chat(run.promptMessages + PoriChatMessage("system", "পরিকল্পনা:\\n$plan\\nএখন কাজটি সম্পন্ন করো; অনিশ্চয়তা স্পষ্ট করো।"), specialist)
+        return PoriAiClient.chat(listOf(
+            PoriChatMessage("system", "তুমি স্বাধীন Reviewer। খসড়ার তথ্য, যুক্তি, নিরাপত্তা ও ব্যবহারকারীর শর্ত যাচাই করে সংশোধিত চূড়ান্ত উত্তর দাও। নতুন উৎস বানাবে না।"),
+            PoriChatMessage("user", "অনুরোধ:\\n$question\\n\\nখসড়া:\\n$draft\\n\\nযাচাই করে চূড়ান্ত উত্তর দাও।")
+        ), reviewer)
+    }
 }
