@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -57,9 +59,9 @@ internal fun PoriHolographicDashboard(
     mouthOpen: Float,
     liveVoiceActive: Boolean,
     onPanel: (String) -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    var profileOpen by remember { mutableStateOf(false) }
     val cyan = Color(0xFF72F5FF)
     val violet = Color(0xFFB79AFF)
     val transition = rememberInfiniteTransition(label = "pori-dashboard")
@@ -78,7 +80,7 @@ internal fun PoriHolographicDashboard(
     )
 
     Column(
-        Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF071326), Color(0xFF0B1230), Color(0xFF100E2B)))).padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).background(Brush.verticalGradient(listOf(Color(0xFF071326), Color(0xFF0B1230), Color(0xFF100E2B)))).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -92,16 +94,7 @@ internal fun PoriHolographicDashboard(
             TextButton(onClick = onSettings) { Text("⚙", color = cyan, fontSize = 19.sp) }
         }
 
-        if (profileOpen) {
-            PoriProfileScreen(
-                cyan = cyan,
-                violet = violet,
-                onBack = { profileOpen = false },
-                onPanel = { panel -> profileOpen = false; onPanel(panel) },
-                onSettings = { profileOpen = false; onSettings() }
-            )
-        } else {
-            Card(
+        Card(
                 Modifier.fillMaxWidth().height(210.dp),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF101D3B).copy(alpha = 0.76f)),
@@ -109,11 +102,11 @@ internal fun PoriHolographicDashboard(
             ) {
                 Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF453B78).copy(alpha = 0.42f), Color(0xFF111B38), Color(0xFF0A1429))))) {
                     Box(Modifier.align(Alignment.Center).size(180.dp).scale(pulse).border(1.dp, cyan.copy(alpha = shimmer * 0.45f), CircleShape).padding(10.dp).border(1.dp, violet.copy(alpha = 0.38f), CircleShape))
-                    PoriFairyAvatar(state = avatarState, mouthOpen = mouthOpen, modifier = Modifier.align(Alignment.Center).size(180.dp), size = 180.dp)
-                    Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("EMILIA", color = Color(0xFFF3EFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
-                        Text(when { liveVoiceActive -> "● LISTENING • I'M HERE"; avatarState == PoriAvatarState.SPEAKING -> "✦ SPEAKING"; avatarState == PoriAvatarState.THINKING -> "◌ THINKING"; else -> "♡ YOUR AI COMPANION" }, color = cyan, fontSize = 9.sp, letterSpacing = 1.4.sp)
-                    }
+                    PoriHologramVisual(
+                        state = avatarState,
+                        mouthOpen = mouthOpen,
+                        modifier = Modifier.align(Alignment.Center).size(180.dp)
+                    )
                     Text("⋆  ·  ✧  ·  ⋆", Modifier.align(Alignment.TopCenter).padding(top = 12.dp).alpha(shimmer), color = violet, fontSize = 18.sp)
                 }
             }
@@ -134,23 +127,11 @@ internal fun PoriHolographicDashboard(
                     }
                 }
             }
-        }
-
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF172744)).border(1.dp, cyan.copy(alpha = 0.25f), RoundedCornerShape(18.dp)).padding(vertical = 7.dp, horizontal = 3.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            listOf(Triple("⌂", "HOME", "HOME"), Triple("▦", "DASH", "DASH"), Triple("◉", "VOICE", "VOICE"), Triple("♙", "PER", "PROFILE"), Triple("♡", "BOND", "COMPANION"), Triple("⚙", "SET", "SETTINGS")).forEach { (icon, label, target) ->
-                TextButton(onClick = { when(target) { "PROFILE" -> profileOpen = true; "SETTINGS" -> onSettings(); "HOME", "DASH" -> { profileOpen = false; onPanel("CHAT") }; else -> { profileOpen = false; onPanel(target) } } }) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(icon, color = if (target == "PROFILE" && profileOpen) violet else cyan, fontSize = 17.sp)
-                        Text(label, color = Color(0xFFB7C8E2), fontSize = 7.sp, letterSpacing = 0.2.sp)
-                    }
-                }
-            }
-        }
     }
 }
 
 @Composable
-private fun PoriProfileScreen(
+internal fun PoriProfileScreen(
     cyan: Color,
     violet: Color,
     onBack: () -> Unit,
@@ -173,7 +154,7 @@ private fun PoriProfileScreen(
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = bg), border = BorderStroke(1.dp, cyan.copy(alpha = 0.65f))) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(78.dp).border(2.dp, violet, CircleShape).padding(4.dp)) {
-                    PoriFairyAvatar(state = PoriAvatarState.IDLE, mouthOpen = 0f, modifier = Modifier.fillMaxSize(), size = 70.dp)
+                    PoriHologramVisual(state = PoriAvatarState.IDLE, mouthOpen = 0f, modifier = Modifier.fillMaxSize())
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(displayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -226,6 +207,60 @@ private fun ProfileAction(icon: String, title: String, subtitle: String, tint: C
                 Text(subtitle, color = Color(0xFF9BB7D2), fontSize = 9.sp)
             }
             Text("›", color = tint, fontSize = 24.sp)
+        }
+    }
+}
+
+
+@Composable
+internal fun PoriBottomNavigation(
+    activePanel: String,
+    settingsOpen: Boolean,
+    onPanel: (String) -> Unit,
+    onSettings: () -> Unit
+) {
+    val cyan = Color(0xFF72F5FF)
+    val violet = Color(0xFFB79AFF)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF172744))
+            .border(1.dp, cyan.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
+            .padding(vertical = 3.dp, horizontal = 1.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        listOf(
+            Triple("⌂", "HOME", "HOME"),
+            Triple("▦", "DASH", "DASH"),
+            Triple("◉", "VOICE", "VOICE"),
+            Triple("♙", "PER", "PROFILE"),
+            Triple("♡", "BOND", "COMPANION"),
+            Triple("⚙", "SET", "SETTINGS")
+        ).forEach { (icon, label, target) ->
+            TextButton(
+                onClick = {
+                    when (target) {
+                        "HOME" -> onPanel("HOME")
+                        "DASH" -> onPanel("CHAT")
+                        "VOICE", "PROFILE", "COMPANION" -> onPanel(target)
+                        "SETTINGS" -> onSettings()
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val selected = when (target) {
+                        "HOME" -> activePanel == "HOME" && !settingsOpen
+                        "DASH" -> activePanel == "CHAT" && !settingsOpen
+                        "VOICE" -> activePanel == "VOICE" && !settingsOpen
+                        "PROFILE" -> activePanel == "PROFILE" && !settingsOpen
+                        "COMPANION" -> activePanel == "COMPANION" && !settingsOpen
+                        else -> settingsOpen
+                    }
+                    Text(icon, color = if (selected) violet else cyan, fontSize = 17.sp)
+                    Text(label, color = Color(0xFFB7C8E2), fontSize = 7.sp, letterSpacing = 0.2.sp)
+                }
+            }
         }
     }
 }

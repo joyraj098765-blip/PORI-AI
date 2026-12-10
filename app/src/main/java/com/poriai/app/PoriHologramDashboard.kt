@@ -71,7 +71,7 @@ internal fun PoriNavTile(
 }
 
 @Composable
-internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Modifier) {
+internal fun PoriHologramVisual(state: PoriAvatarState, mouthOpen: Float = 0f, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "pori-hologram")
     val pulse by transition.animateFloat(
         initialValue = 0.72f, targetValue = 1.12f,
@@ -92,8 +92,8 @@ internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Mod
     val status = when (state) {
         PoriAvatarState.LISTENING -> "◉ LISTENING"
         PoriAvatarState.THINKING -> "◌ PROCESSING"
-        PoriAvatarState.SPEAKING -> "● PORI IS SPEAKING"
-        PoriAvatarState.IDLE -> "● PORI IS READY"
+        PoriAvatarState.SPEAKING -> "● EMILIA IS SPEAKING"
+        PoriAvatarState.IDLE -> "● EMILIA IS READY"
     }
     val context = androidx.compose.ui.platform.LocalContext.current
     var emiliaImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
@@ -163,7 +163,20 @@ internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Mod
                     alpha = 0.88f,
                     colorFilter = ColorFilter.tint(cyan.copy(alpha = 0.22f), BlendMode.Screen)
                 )
-            } ?: Text("LOADING ORIGINAL ARTWORK…", color = cyan, fontSize = 8.sp)
+            } ?: Box(
+                Modifier.align(Alignment.Center).size(136.dp)
+                    .border(1.dp, cyan.copy(alpha = 0.75f), RoundedCornerShape(68.dp))
+                    .background(
+                        Brush.radialGradient(listOf(cyan.copy(alpha = 0.22f), Color(0xFF070D18), Color.Transparent)),
+                        RoundedCornerShape(68.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("EMILIA", color = cyan, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("HOLOGRAM", color = cyan.copy(alpha = 0.72f), fontSize = 8.sp, letterSpacing = 1.sp)
+                }
+            }
             Canvas(Modifier.fillMaxSize()) {
                 val cx = size.width * 0.5f
                 val cy = size.height * 0.52f
@@ -207,6 +220,44 @@ internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Mod
                     start = Offset(size.width * 0.12f, scanY),
                     end = Offset(size.width * 0.88f, scanY),
                     strokeWidth = 0.8.dp.toPx()
+                )
+
+                // Projection HUD corner brackets, matching the supplied HTML reference.
+                val pad = 9.dp.toPx()
+                val arm = 15.dp.toPx()
+                val corners = listOf(
+                    Triple(Offset(pad, pad), 1f, 1f),
+                    Triple(Offset(size.width - pad, pad), -1f, 1f),
+                    Triple(Offset(pad, size.height - pad), 1f, -1f),
+                    Triple(Offset(size.width - pad, size.height - pad), -1f, -1f)
+                )
+                corners.forEach { (origin, dx, dy) ->
+                    drawLine(cyan.copy(alpha = 0.68f), origin, Offset(origin.x + dx * arm, origin.y), 1.3.dp.toPx())
+                    drawLine(cyan.copy(alpha = 0.68f), origin, Offset(origin.x, origin.y + dy * arm), 1.3.dp.toPx())
+                }
+
+                // Hologram projector light column and animated base rings.
+                val baseY = size.height * 0.88f
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, cyan.copy(alpha = 0.10f * pulse)),
+                        startY = baseY - size.height * 0.22f,
+                        endY = baseY
+                    ),
+                    topLeft = Offset(size.width * 0.22f, baseY - size.height * 0.22f),
+                    size = Size(size.width * 0.56f, size.height * 0.22f)
+                )
+                drawOval(
+                    color = cyan.copy(alpha = 0.70f),
+                    topLeft = Offset(size.width * 0.20f, baseY - 7.dp.toPx()),
+                    size = Size(size.width * 0.60f, 14.dp.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
+                drawOval(
+                    color = cyan.copy(alpha = 0.35f),
+                    topLeft = Offset(size.width * (0.29f + 0.006f * sin(spin / 18f)), baseY - 4.dp.toPx()),
+                    size = Size(size.width * 0.42f, 8.dp.toPx()),
+                    style = Stroke(width = 0.9.dp.toPx())
                 )
             }
         }
