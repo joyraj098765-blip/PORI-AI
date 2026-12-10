@@ -472,17 +472,19 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     MaterialTheme(colorScheme = if (darkMode) darkColorScheme(primary = Color(0xFF00D9FF), secondary = Color(0xFF8A7CFF), tertiary = Color(0xFF4DFFD2), background = Color(0xFF030A18), surface = Color(0xFF08182A), onPrimary = Color(0xFF00131D), onSurface = Color(0xFFEAFBFF)) else lightColorScheme(primary = Color(0xFF007F9E), secondary = Color(0xFF6253C7), tertiary = Color(0xFF008C70)) ) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-                PoriHolographicDashboard(
-                    avatarState = avatarState,
-                    mouthOpen = mouthOpen,
-                    liveVoiceActive = liveVoiceActive,
-                    onPanel = { panel -> activePanel = panel; showSettings = false },
-                    onSettings = { showSettings = true; activePanel = "CHAT" }
-                )
+                if (!showSettings && activePanel == "CHAT") {
+                    PoriHolographicDashboard(
+                        avatarState = avatarState,
+                        mouthOpen = mouthOpen,
+                        liveVoiceActive = liveVoiceActive,
+                        onPanel = { panel -> activePanel = panel; showSettings = false },
+                        onSettings = { showSettings = true; activePanel = "CHAT" }
+                    )
+                }
 
                 if (!showSettings && activePanel != "CHAT") {
-                    Card(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1725)), shape = RoundedCornerShape(12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Card(modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1725)), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(activePanel, color = Color(0xFF80F4EF), fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.sp)
                                 TextButton(onClick = { activePanel = "CHAT" }) { Text("CLOSE", color = Color(0xFF80F4EF), fontSize = 10.sp) }
@@ -613,17 +615,22 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
 
                 if (showSettings) {
                     Card(
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp),
                         colors = CardDefaults.cardColors(containerColor = surface)
                     ) {
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 420.dp)
-                                .verticalScroll(rememberScrollState())                                .padding(14.dp),
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
-                            Text("AI সেটিংস", color = fg, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("AI সেটিংস", color = fg, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = { showSettings = false; activePanel = "CHAT" }) {
+                                    Text("ফিরে যাও", color = accent)
+                                }
+                            }
                             Divider(color = muted.copy(alpha = 0.35f))
                             PoriEmailOtpPanel()
                             Divider(color = muted.copy(alpha = 0.35f))
@@ -811,7 +818,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                             }
                         }
                     }
-                } else {
+                } else if (activePanel == "CHAT") {
                     Row(
                         modifier = Modifier.fillMaxWidth()
                             .padding(top = 12.dp)
@@ -831,6 +838,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                     }
                 }
 
+                if (!showSettings && activePanel == "CHAT") {
                 Spacer(Modifier.height(12.dp))
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -927,6 +935,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                     fontSize = 10.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
+                }
             }
         }
     }
