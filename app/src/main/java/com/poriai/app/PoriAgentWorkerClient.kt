@@ -29,7 +29,12 @@ open_maps: args.query (place or address). Opens a map search only after user con
 Do not select a tool if required arguments are missing. For any unsupported action, return tool_name null and explain.
 """
 
-    suspend fun route(workerUrl: String, workerToken: String, command: String): PoriAgentRoute = withContext(Dispatchers.IO) {
+    suspend fun route(
+        workerUrl: String,
+        workerToken: String,
+        command: String,
+        conversationContext: String = ""
+    ): PoriAgentRoute = withContext(Dispatchers.IO) {
         val endpoint = workerUrl.trim()
         require(endpoint.startsWith("https://") && URL(endpoint).host.isNotBlank()) {
             "Agent Worker URL অবশ্যই বৈধ HTTPS URL হতে হবে।"
@@ -39,6 +44,7 @@ Do not select a tool if required arguments are missing. For any unsupported acti
         val body = JSONObject()
             .put("command", command)
             .put("tools", TOOL_CATALOG)
+            .put("conversationContext", conversationContext.take(12_000))
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15_000
