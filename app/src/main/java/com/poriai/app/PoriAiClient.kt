@@ -286,6 +286,32 @@ object PoriAiClient {
         return answer
     }
     private fun callOpenAiCompatible(messages: List<PoriChatMessage>, settings: PoriSettings, maxOutputTokens: Int? = null): String {
+        if (settings.baseUrl.trimEnd('/').equals("https://api.openai.com/v1", ignoreCase = true)) {
+            val input = JSONArray()
+            messages.forEach { message ->
+                input.put(JSONObject().put("role", message.role).put("content", message.text))
+            }
+            val body = JSONObject().put("model", settings.model).put("input", input).put("store", false)
+            if (maxOutputTokens != null) body.put("max_output_tokens", maxOutputTokens)
+            val response = request(settings.baseUrl.trimEnd('/') + "/responses", body, "Authorization", "Bearer ${settings.apiKey}")
+            val direct = response.optString("output_text").trim()
+            if (direct.isNotBlank()) return direct
+            val output = response.optJSONArray("output") ?: throw IOException("OpenAI থেকে কোনো উত্তর আসেনি।")
+            val answer = buildString {
+                for (i in 0 until output.length()) {
+                    val content = output.optJSONObject(i)?.optJSONArray("content") ?: continue
+                    for (j in 0 until content.length()) {
+                        val block = content.optJSONObject(j) ?: continue
+                        if (block.optString("type") == "output_text") {
+                            if (isNotEmpty()) append("\\n")
+                            append(block.optString("text"))
+                        }
+                    }
+                }
+            }.trim()
+            if (answer.isBlank()) throw IOException("OpenAI খালি উত্তর দিয়েছে।")
+            return answer
+        }
         val messageArray = JSONArray()
         messages.forEach { message ->
             messageArray.put(JSONObject().put("role", message.role).put("content", message.text))
