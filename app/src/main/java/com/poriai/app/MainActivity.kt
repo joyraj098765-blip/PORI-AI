@@ -246,6 +246,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var memoryDraft by remember { mutableStateOf("") }
     var memoryRevision by remember { mutableIntStateOf(0) }
     var agentMode by remember { mutableStateOf(false) }
+    var pendingAgentAction by remember { mutableStateOf<PoriPendingAgentAction?>(null) }
     var activeBrainModuleIds by remember { mutableStateOf(setOf<Int>()) }
     var voiceOutputEnabled by remember { mutableStateOf(true) }
     val messages = remember {
@@ -264,6 +265,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var apiKey by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("gemini-3.5-flash-lite") }
     var baseUrl by remember { mutableStateOf("https://generativelanguage.googleapis.com/v1beta") }
+    var agentWorkerUrl by remember { mutableStateOf("") }
     var settingsLoaded by remember { mutableStateOf(false) }
     var connectionTestStatus by remember { mutableStateOf("") }
     var isTestingConnection by remember { mutableStateOf(false) }
@@ -275,6 +277,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         apiKey = saved.apiKey
         model = saved.model
         baseUrl = saved.baseUrl
+        agentWorkerUrl = saved.agentWorkerUrl
         settingsLoaded = true
     }
 
@@ -303,7 +306,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     val accent = Color(0xFF00D9FF)
 
     fun saveSettings() {
-        settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
+        settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl))
         showSettings = false
         messages.add(ChatMessage("সেটিংস সেভ হয়েছে। এখন AI-এর সঙ্গে কথা বলতে পারো।", false))
     }
@@ -364,12 +367,25 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                     companionStyle = if (companionSettings.affectionatePersonality) companionSettings.personality else "NEUTRAL"
                 )
                 activeBrainModuleIds = brainRun.activeModuleIds
-                val reply = if (agentMode) {
-                    PoriMultiAgentOrchestrator.execute(brainRun, settingsStore.load())
+                val currentSettings = settingsStore.load()
+                val reply = if (agentMode && currentSettings.agentWorkerUrl.isNotBlank()) {
+                    val route = PoriAgentWorkerClient.route(currentSettings.agentWorkerUrl, question)
+                    val action = PoriAgentWorkerClient.toPendingAction(route)
+                    if (route.toolName != null && action == null) {
+                        messages.add(ChatMessage("নিরাপত্তার কারণে অচেনা বা অসম্পূর্ণ টুল চালানো হয়নি। ${route.spokenResponse}", false))
+                    } else {
+                        if (action != null) pendingAgentAction = action
+                        messages.add(ChatMessage(route.spokenResponse, false))
+                    }
+                    route.spokenResponse
+                } else if (agentMode) {
+                    PoriMultiAgentOrchestrator.execute(brainRun, currentSettings)
                 } else {
-                    PoriAiClient.chat(brainRun.promptMessages, settingsStore.load())
+                    PoriAiClient.chat(brainRun.promptMessages, currentSettings)
                 }
-                messages.add(ChatMessage(reply, false))
+                if (!(agentMode && currentSettings.agentWorkerUrl.isNotBlank())) {
+                    messages.add(ChatMessage(reply, false))
+                }
                 if (voiceOutputEnabled) {
                     avatarState = PoriAvatarState.SPEAKING
                     onSpeak(reply)
@@ -538,9 +554,16 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 "REMINDER" -> PoriReminderPanel()
                                 "GOALS" -> PoriGoalPanel()
                                 "AGENT" -> {
-                                    Text("নিরাপদ Agent Planner", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text("Agent Mode চালু করলে একই AI মডেলের Planner, Specialist ও Reviewer আলাদা ধাপে কাজ করে। এটি একাধিক স্বতন্ত্র AI মডেল নয়; বাহ্যিক কাজের আগে অনুমতি প্রয়োজন।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
-                                    Button(onClick = { agentMode = !agentMode }) { Text(if (agentMode) "Agent Mode বন্ধ" else "Agent Mode চালু") }
+                                    Text("PORI Autonomous Agent", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                     Text(
+                                         if (settingsStore.load().agentWorkerUrl.isNotBlank())
+                                             "Worker Agent চালু থাকলে PORI কমান্ড বুঝে অনুমোদিত Android টুল বেছে নেবে। কোনো বাহ্যিক কাজের আগে তোমার নিশ্চিতকরণ লাগবে।"
+                                         else
+                                             "Worker URL সেট না করা পর্যন্ত Agent Mode Planner, Specialist ও Reviewer ব্যবহার করবে। Worker URL Settings-এ যোগ করলে অনুমোদিত Android টুল নির্বাচন সক্রিয় হবে।",
+                                         color = Color(0xFFB6C8D2), fontSize = 11.sp
+                                     )
+                                     Text("সমর্থিত: Browser, Dialer, SMS draft, Email draft, Maps search। কল বা মেসেজ নিজে থেকে পাঠানো হবে না।", color = Color(0xFF9DB8C9), fontSize = 10.sp)
+                                     Button(onClick = { agentMode = !agentMode }) { Text(if (agentMode) "Agent Mode বন্ধ" else "Agent Mode চালু") }
                                 }
                                 "AWARENESS" -> {
                                     PoriVisionPanel(analysisPrompt = if (emotionCheckRequested) "এই ছবিতে যদি মানুষের মুখ স্পষ্ট থাকে, শুধু দৃশ্যমান মুখের অভিব্যক্তি (যেমন হাসি/ভ্রু কুঁচকানো) নিরপেক্ষভাবে বর্ণনা করো। ব্যক্তির প্রকৃত অনুভূতি বা মানসিক অবস্থা নিশ্চিত করে বলবে না; সম্ভাব্য ব্যাখ্যা হিসেবে বলবে এবং ব্যবহারকারীকে নিজে কেমন অনুভব করছে জিজ্ঞেস করবে। মুখ না থাকলে তা জানাও।" else null) { image ->
@@ -687,7 +710,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 Button(
                                     onClick = {
                                         runCatching {
-                                            settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
+                                            settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl))
                                         }.onSuccess {
                                             connectionTestStatus = "API Key নিরাপদে সেভ হয়েছে।"
                                         }.onFailure {
@@ -702,10 +725,10 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                         connectionTestStatus = "Gemini সংযোগ পরীক্ষা হচ্ছে…"
                                         scope.launch {
                                             try {
-                                                settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
+                                                settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl))
                                                 val reply = PoriAiClient.chat(
                                                     listOf(PoriChatMessage("user", "Reply with only OK.")),
-                                                    PoriSettings(provider, apiKey, model, baseUrl)
+                                                    PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl)
                                                 )
                                                 connectionTestStatus = "সংযোগ সফল: ${reply.take(80)}"
                                             } catch (error: Exception) {
@@ -738,6 +761,15 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 label = { Text("Base URL") },
                                 singleLine = true
                             )
+                            OutlinedTextField(
+                                value = agentWorkerUrl,
+                                onValueChange = { agentWorkerUrl = it; connectionTestStatus = "" },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("PORI Agent Worker HTTPS URL") },
+                                placeholder = { Text("https://your-worker.workers.dev") },
+                                singleLine = true
+                            )
+                            Text("Cloudflare Worker deploy করার পর URL এখানে দাও। Gemini API key Worker secret-এ থাকবে; Android-এ key পাঠানো হবে না।", color = muted, fontSize = 10.sp)
                             Text(
                                 "API Key Android Keystore দিয়ে এনক্রিপ্ট করে রাখা হয়। Key চ্যাটে বা লগে দেখানো হয় না।",
                                 color = muted,
@@ -852,6 +884,33 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
             }
+        }
+        pendingAgentAction?.let { action ->
+            AlertDialog(
+                onDismissRequest = { pendingAgentAction = null },
+                title = { Text("PORI একটি কাজ করতে চায়") },
+                text = {
+                    Text("${action.title}\n${action.input}\n\nএটি চালালে সংশ্লিষ্ট Android অ্যাপ খুলবে। PORI নিজে কল করবে না বা কোনো মেসেজ পাঠাবে না।")
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val result = PoriSkillRuntime.execute(context, action.skillId, action.input)
+                        messages.add(ChatMessage(
+                            result.fold(
+                                { "নিশ্চিত করা কাজটি Android অ্যাপে খোলা হয়েছে। পরবর্তী ধাপ সংশ্লিষ্ট অ্যাপে নিজে সম্পন্ন করো।" },
+                                { "কাজটি চালানো যায়নি: ${it.message ?: "অজানা সমস্যা"}" }
+                            ), false
+                        ))
+                        pendingAgentAction = null
+                    }) { Text("নিশ্চিত — চালাও") }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        pendingAgentAction = null
+                        messages.add(ChatMessage("PORI-এর প্রস্তাবিত কাজ বাতিল করা হয়েছে।", false))
+                    }) { Text("বাতিল") }
+                }
+            )
         }
     }
 }
