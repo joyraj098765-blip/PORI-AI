@@ -963,3 +963,4 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
             }
         }
     }
+}
