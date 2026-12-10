@@ -714,8 +714,11 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                     selected = provider == PoriProvider.GEMINI,
                                     onClick = {
                                         provider = PoriProvider.GEMINI
-                                        model = "gemini-3.5-flash-lite"
-                                        baseUrl = "https://generativelanguage.googleapis.com/v1beta"
+                                        val saved = settingsStore.load(PoriProvider.GEMINI)
+                                        apiKey = saved.apiKey
+                                        model = saved.model
+                                        baseUrl = saved.baseUrl
+                                        connectionTestStatus = ""
                                     },
                                     label = { Text("Gemini") }
                                 )
@@ -723,10 +726,25 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                     selected = provider == PoriProvider.OPENAI_COMPATIBLE,
                                     onClick = {
                                         provider = PoriProvider.OPENAI_COMPATIBLE
-                                        model = "gpt-4o-mini"
-                                        baseUrl = "https://api.openai.com/v1"
+                                        val saved = settingsStore.load(PoriProvider.OPENAI_COMPATIBLE)
+                                        apiKey = saved.apiKey
+                                        model = saved.model
+                                        baseUrl = saved.baseUrl
+                                        connectionTestStatus = ""
                                     },
-                                    label = { Text("OpenAI-compatible") }
+                                    label = { Text("OpenAI") }
+                                )
+                                FilterChip(
+                                    selected = provider == PoriProvider.ANTHROPIC,
+                                    onClick = {
+                                        provider = PoriProvider.ANTHROPIC
+                                        val saved = settingsStore.load(PoriProvider.ANTHROPIC)
+                                        apiKey = saved.apiKey
+                                        model = saved.model
+                                        baseUrl = saved.baseUrl
+                                        connectionTestStatus = ""
+                                    },
+                                    label = { Text("Claude") }
                                 )
                             }
                             if (provider == PoriProvider.GEMINI) {
@@ -757,13 +775,13 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                 onValueChange = { apiKey = it; connectionTestStatus = "" },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("API Key") },
-                                placeholder = { Text(if (apiKey.isBlank()) "Gemini API Key এখানে Paste করো" else "Key সেট করা আছে — পরিবর্তন করতে নতুন Key লিখো") },
+                                placeholder = { Text(if (apiKey.isBlank()) "Provider API Key এখানে Paste করো" else "Key সেট করা আছে — পরিবর্তন করতে নতুন Key লিখো") },
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation()
                             )
                             Text(
                                 if (apiKey.isNotBlank()) "API Key: CONFIGURED • নিরাপদে সংরক্ষিত"
-                                else "API Key: NOT SET • Gemini Key প্রয়োজন",
+                                else "API Key: NOT SET • Provider Key প্রয়োজন",
                                 color = if (apiKey.isNotBlank()) Color(0xFF70F5D0) else Color(0xFFFFC477),
                                 fontSize = 11.sp
                             )
@@ -788,7 +806,7 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                 OutlinedButton(
                                     onClick = {
                                         isTestingConnection = true
-                                        connectionTestStatus = "Gemini সংযোগ পরীক্ষা হচ্ছে…"
+                                        connectionTestStatus = "Provider সংযোগ পরীক্ষা হচ্ছে…"
                                         scope.launch {
                                             try {
                                                 settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl))
