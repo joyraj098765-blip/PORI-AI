@@ -117,7 +117,7 @@ internal fun PoriNeonVoiceScreen(
     onMic: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0C1232), PoriDeepBg))).padding(16.dp),
+        Modifier.fillMaxWidth().height(520.dp).background(Brush.verticalGradient(listOf(Color(0xFF0C1232), PoriDeepBg))).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -125,7 +125,7 @@ internal fun PoriNeonVoiceScreen(
             Text(if (listening) "EMILIA IS LISTENING..." else "EMILIA • VOICE MODE", color = Color.White, fontWeight = FontWeight.Bold)
             Text(status, color = PoriSoftText.copy(alpha = 0.8f), fontSize = 11.sp)
         }
-        PoriNeonGlassBox(Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp)) {
+        PoriNeonGlassBox(Modifier.fillMaxWidth().height(300.dp).padding(vertical = 12.dp)) {
             PoriHologramVisual(state = avatarState, mouthOpen = mouthOpen, modifier = Modifier.fillMaxSize())
         }
         Surface(
@@ -167,7 +167,7 @@ internal fun PoriNeonDashboardScreen(
                 Text(command, color = PoriSoftText.copy(alpha = 0.75f), fontSize = 10.sp)
             }
         }
-        PoriNeonGlassBox(Modifier.weight(1f).fillMaxWidth()) {
+        PoriNeonGlassBox(Modifier.fillMaxWidth().height(140.dp)) {
             PoriHologramVisual(state = avatarState, mouthOpen = mouthOpen, modifier = Modifier.fillMaxSize())
         }
     }
