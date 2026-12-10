@@ -19,4 +19,5 @@ internal object PoriModelRouter {
 
     fun searchProvider(configured: List<PoriSettings>): PoriSettings? =
         configured.firstOrNull { it.provider == PoriProvider.GEMINI }
+            ?: configured.firstOrNull { it.provider == PoriProvider.OPENAI_COMPATIBLE }
 }
