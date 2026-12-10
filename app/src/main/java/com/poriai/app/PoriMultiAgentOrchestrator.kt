@@ -59,10 +59,10 @@ internal object PoriMultiAgentOrchestrator {
             PoriChatMessage("system", "তুমি Planner Agent। কাজের ধাপ, প্রয়োজনীয় প্রমাণ, নির্ভরতা ও ঝুঁকি চিহ্নিত করো। কোনো কাজ হয়েছে বলে দাবি করবে না।"),
             PoriChatMessage("user", question)
         ), planner)
-        val draft = PoriAiClient.chat(run.promptMessages + PoriChatMessage("system", "পরিকল্পনা:\\n$plan\\nএখন কাজটি সম্পন্ন করো; অনিশ্চয়তা স্পষ্ট করো।"), specialist)
+        val draft = PoriAiClient.chat(run.promptMessages + PoriChatMessage("system", "পরিকল্পনা:\n$plan\nএখন কাজটি সম্পন্ন করো; অনিশ্চয়তা স্পষ্ট করো।"), specialist)
         return PoriAiClient.chat(listOf(
             PoriChatMessage("system", "তুমি স্বাধীন Reviewer। খসড়ার তথ্য, যুক্তি, নিরাপত্তা ও ব্যবহারকারীর শর্ত যাচাই করে সংশোধিত চূড়ান্ত উত্তর দাও। নতুন উৎস বানাবে না।"),
-            PoriChatMessage("user", "অনুরোধ:\\n$question\\n\\nখসড়া:\\n$draft\\n\\nযাচাই করে চূড়ান্ত উত্তর দাও।")
+            PoriChatMessage("user", "অনুরোধ:\n$question\n\nখসড়া:\n$draft\n\nযাচাই করে চূড়ান্ত উত্তর দাও।")
         ), reviewer)
     }
 }
