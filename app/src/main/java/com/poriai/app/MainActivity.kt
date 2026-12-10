@@ -449,7 +449,11 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                     (webSearchEnabled || (autoRoutingEnabled && detectedRoute.useGoogleSearch)) &&
                     !useCollaboration && !agentMode && !fastResponse && searchSettings != null
                 ) {
-                    PoriAiClient.chatWithGoogleSearch(personaMessages, searchSettings)
+                    if (searchSettings.provider == PoriProvider.GEMINI) {
+                        PoriAiClient.chatWithGoogleSearch(personaMessages, searchSettings)
+                    } else {
+                        PoriAiClient.chatWithOpenAiWebSearch(personaMessages, searchSettings)
+                    }
                 } else null
                 val publicUrls = Regex("https://[^\\s<>]+", RegexOption.IGNORE_CASE)
                     .findAll(question).map { it.value.trimEnd('.', ',', ')', ']', '!') }.distinct().take(3).toList()
@@ -870,7 +874,7 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                 Switch(
                                     checked = webSearchEnabled,
                                     onCheckedChange = { webSearchEnabled = it },
-                                    enabled = settingsStore.load(PoriProvider.GEMINI).apiKey.isNotBlank() && !agentMode
+                                    enabled = settingsStore.loadConfigured().any { it.provider == PoriProvider.GEMINI || it.provider == PoriProvider.OPENAI_COMPATIBLE } && !agentMode
                                 )
                             }
                             Text(
