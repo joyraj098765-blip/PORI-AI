@@ -427,11 +427,12 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                     emotionUnderstandingEnabled = companionSettings.emotionUnderstanding
                 )
                 activeBrainModuleIds = brainRun.activeModuleIds
-                val routing = if (autoRoutingEnabled) {
-                    PoriAutoRouter.route(question, fastResponse, agentMode)
-                } else {
-                    PoriAutoRouter.Route(selectedPersona, collaborate = agentMode && !fastResponse, reason = "ব্যবহারকারীর ম্যানুয়াল নির্বাচন")
-                }
+                val detectedRoute = PoriAutoRouter.route(question, fastResponse, agentMode)
+                val routing = if (autoRoutingEnabled) detectedRoute else detectedRoute.copy(
+                    persona = selectedPersona,
+                    collaborate = agentMode && !fastResponse,
+                    reason = "ব্যবহারকারীর ম্যানুয়াল নির্বাচন"
+                )
                 val responsePersona = routing.persona
                 activeResponsePersona = responsePersona
                 val personaMessages = brainRun.promptMessages + PoriChatMessage(
@@ -442,7 +443,8 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                 val savedSettings = settingsStore.load()
                 val useCollaboration = routing.collaborate && !fastResponse
                 val groundedReply = if (
-                    webSearchEnabled && !useCollaboration && !agentMode && !fastResponse &&
+                    (webSearchEnabled || (autoRoutingEnabled && detectedRoute.useGoogleSearch)) &&
+                    !useCollaboration && !agentMode && !fastResponse &&
                     provider == PoriProvider.GEMINI &&
                     savedSettings.provider == PoriProvider.GEMINI
                 ) {
