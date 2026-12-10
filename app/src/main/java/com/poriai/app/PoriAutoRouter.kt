@@ -12,7 +12,8 @@ internal object PoriAutoRouter {
         val persona: PoriPersona,
         val collaborate: Boolean,
         val reason: String,
-        val instructions: String
+        val instructions: String,
+        val useGoogleSearch: Boolean
     )
 
     fun route(question: String, fastResponse: Boolean, agentModeRequested: Boolean = false): Route {
@@ -33,6 +34,12 @@ internal object PoriAutoRouter {
         val explicitTeam = has(
             "একসাথে কাজ", "সবাই মিলে", "একাধিক এআই", "team", "collaborate",
             "multiple agents", "cross-check", "দ্বিতীয়বার যাচাই"
+        )
+        val useGoogleSearch = has(
+            "সর্বশেষ", "আজকের", "আজ", "এখন", "বর্তমান", "সাম্প্রতিক",
+            "খবর", "নিউজ", "দাম", "মূল্য", "আবহাওয়া", "পূর্বাভাস",
+            "latest", "today", "now", "current", "recent", "news",
+            "price", "weather", "forecast", "update", "stock"
         )
 
         val persona = when {
@@ -60,6 +67,6 @@ internal object PoriAutoRouter {
             }
             append("If the user's actual intent differs from this routing, prioritize the user's words and adapt.")
         }
-        return Route(persona, collaborate, reason, instructions)
+        return Route(persona, collaborate, reason, instructions, useGoogleSearch)
     }
 }
