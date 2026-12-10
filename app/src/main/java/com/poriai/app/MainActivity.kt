@@ -266,6 +266,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var model by remember { mutableStateOf("gemini-3.5-flash-lite") }
     var baseUrl by remember { mutableStateOf("https://generativelanguage.googleapis.com/v1beta") }
     var agentWorkerUrl by remember { mutableStateOf("") }
+    var agentWorkerToken by remember { mutableStateOf("") }
     var settingsLoaded by remember { mutableStateOf(false) }
     var connectionTestStatus by remember { mutableStateOf("") }
     var isTestingConnection by remember { mutableStateOf(false) }
@@ -278,6 +279,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         model = saved.model
         baseUrl = saved.baseUrl
         agentWorkerUrl = saved.agentWorkerUrl
+        agentWorkerToken = saved.agentWorkerToken
         settingsLoaded = true
     }
 
@@ -306,7 +308,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     val accent = Color(0xFF00D9FF)
 
     fun saveSettings() {
-        settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl))
+        settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl, agentWorkerToken))
         showSettings = false
         messages.add(ChatMessage("সেটিংস সেভ হয়েছে। এখন AI-এর সঙ্গে কথা বলতে পারো।", false))
     }
@@ -369,7 +371,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                 activeBrainModuleIds = brainRun.activeModuleIds
                 val currentSettings = settingsStore.load()
                 val reply = if (agentMode && currentSettings.agentWorkerUrl.isNotBlank()) {
-                    val route = PoriAgentWorkerClient.route(currentSettings.agentWorkerUrl, question)
+                    val route = PoriAgentWorkerClient.route(currentSettings.agentWorkerUrl, currentSettings.agentWorkerToken, question)
                     val action = PoriAgentWorkerClient.toPendingAction(route)
                     if (route.toolName != null && action == null) {
                         messages.add(ChatMessage("নিরাপত্তার কারণে অচেনা বা অসম্পূর্ণ টুল চালানো হয়নি। ${route.spokenResponse}", false))
@@ -710,7 +712,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 Button(
                                     onClick = {
                                         runCatching {
-                                            settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl))
+                                            settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl, agentWorkerToken))
                                         }.onSuccess {
                                             connectionTestStatus = "API Key নিরাপদে সেভ হয়েছে।"
                                         }.onFailure {
@@ -725,10 +727,10 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                         connectionTestStatus = "Gemini সংযোগ পরীক্ষা হচ্ছে…"
                                         scope.launch {
                                             try {
-                                                settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl))
+                                                settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl, agentWorkerToken))
                                                 val reply = PoriAiClient.chat(
                                                     listOf(PoriChatMessage("user", "Reply with only OK.")),
-                                                    PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl)
+                                                    PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl, agentWorkerToken)
                                                 )
                                                 connectionTestStatus = "সংযোগ সফল: ${reply.take(80)}"
                                             } catch (error: Exception) {
@@ -769,7 +771,15 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 placeholder = { Text("https://your-worker.workers.dev") },
                                 singleLine = true
                             )
-                            Text("Cloudflare Worker deploy করার পর URL এখানে দাও। Gemini API key Worker secret-এ থাকবে; Android-এ key পাঠানো হবে না।", color = muted, fontSize = 10.sp)
+                            OutlinedTextField(
+                                value = agentWorkerToken,
+                                onValueChange = { agentWorkerToken = it; connectionTestStatus = "" },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("PORI Agent Worker Access Token") },
+                                visualTransformation = PasswordVisualTransformation(),
+                                singleLine = true
+                            )
+                            Text("একই Token Cloudflare-এ PORI_AGENT_TOKEN secret এবং এখানে সেট করো। Token Android Keystore-এ এনক্রিপ্ট থাকবে। Gemini API key Worker secret-এ থাকবে।", color = muted, fontSize = 10.sp)
                             Text(
                                 "API Key Android Keystore দিয়ে এনক্রিপ্ট করে রাখা হয়। Key চ্যাটে বা লগে দেখানো হয় না।",
                                 color = muted,
