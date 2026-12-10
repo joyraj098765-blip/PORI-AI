@@ -47,12 +47,18 @@ internal object PoriWebResearch {
                 val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1)
                     ?.replace(Regex("<[^>]+>"), " ")?.decodeEntities()?.trim().orEmpty().ifBlank { current.host }
                 val body = html
-                    .replace(Regex("(?is)<(script|style|noscript|svg|nav|footer|header)[^>]*>.*?</\\\\1>"), " ")
+                    .replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
+                    .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
+                    .replace(Regex("(?is)<noscript[^>]*>.*?</noscript>"), " ")
+                    .replace(Regex("(?is)<svg[^>]*>.*?</svg>"), " ")
+                    .replace(Regex("(?is)<nav[^>]*>.*?</nav>"), " ")
+                    .replace(Regex("(?is)<footer[^>]*>.*?</footer>"), " ")
+                    .replace(Regex("(?is)<header[^>]*>.*?</header>"), " ")
                     .replace(Regex("(?i)<(br|/p|/div|/li|/h[1-6]|/tr)[^>]*>"), "\\n")
                     .replace(Regex("<[^>]+>"), " ")
                     .decodeEntities()
-                    .replace(Regex("[\\\\t\\\\x0B\\\\f\\\\r ]+"), " ")
-                    .replace(Regex("\\n\\\\s*\\n+"), "\\n")
+                    .replace(Regex("""[\\t\\x0B\\f\\r ]+"""), " ")
+                    .replace(Regex("""\\n\\s*\\n+"""), "\\n")
                     .trim()
                 if (body.isBlank()) throw IOException("ওয়েবপেজে পড়ার মতো লেখা পাওয়া যায়নি।")
                 return PoriWebPage(current.toString(), title, body.take(maxChars))
@@ -65,7 +71,8 @@ internal object PoriWebResearch {
         val normalized = host.lowercase(Locale.ROOT).trimEnd('.')
         if (normalized == "localhost" || normalized.endsWith(".localhost") || normalized.endsWith(".local") || normalized.endsWith(".internal")) return false
         return try {
-            InetAddress.getAllByName(normalized).isNotEmpty() && InetAddress.getAllByName(normalized).all { address ->
+            val addresses = InetAddress.getAllByName(normalized)
+            addresses.isNotEmpty() && addresses.all { address ->
                 !address.isAnyLocalAddress && !address.isLoopbackAddress && !address.isLinkLocalAddress &&
                     !address.isSiteLocalAddress && !address.isMulticastAddress
             }
