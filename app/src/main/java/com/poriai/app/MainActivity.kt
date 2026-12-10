@@ -511,7 +511,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                                 "ABOUT" -> {
                                     Text("PORI AI", color = Color(0xFFDAE9F0), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                     Text("Holographic AI companion • Bengali voice • Personal memory", color = Color(0xFF80F4EF), fontSize = 12.sp)
-                                    Text("এই অ্যাপে AI chat, voice assistant, companion, memory, goals, reminders, system diagnostics এবং local profile রয়েছে। কিছু সুবিধা API key, internet connection ও Android permissions-এর ওপর নির্ভর করে। 3D characterটি অ্যাপের নিজস্ব procedural model; এটি কোনো official Re:Zero 3D model নয়।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Text("এই অ্যাপে AI chat, voice assistant, companion, memory, goals, reminders, system diagnostics এবং local profile রয়েছে। কিছু সুবিধা API key, internet connection ও Android permissions-এর ওপর নির্ভর করে। অনলাইনে Emilia character artwork দেখায়; artwork না থাকলে অ্যাপের নিজস্ব procedural 3D fallback চলে, যা official Re:Zero 3D model নয়।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
                                     Text("Version 0.2.0", color = Color(0xFFB6C8D2), fontSize = 10.sp)
                                 }
                                 "BRAIN" -> PoriBrainPanel(
@@ -652,7 +652,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                             Divider(color = muted.copy(alpha = 0.35f))
                             PoriEmailOtpPanel()
                             Divider(color = muted.copy(alpha = 0.35f))
-                            Text("Home screen-এ EMILIA নামে PORI-এর নিজস্ব procedural 3D character দেখা যায়। এটি locally rendered model; official Re:Zero 3D asset নয়.", color = muted, fontSize = 11.sp)
+                            Text("Home screen-এ Emilia hologram দেখা যায়: ইন্টারনেট থাকলে character artwork cache থেকে দেখায়, আর artwork না থাকলে locally rendered 3D fallback ব্যবহার করে।", color = muted, fontSize = 11.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Emilia Signature Voice • বাংলা", color = muted, fontSize = 12.sp)
                                 Switch(checked = voiceOutputEnabled, onCheckedChange = { voiceOutputEnabled = it })
