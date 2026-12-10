@@ -17,6 +17,13 @@ class PoriWebResearchTest {
         assertFalse(text.contains("Menu"))
     }
 
+    @Test fun extractsOnlySameHostHttpsLinks() {
+        val html = "<a href=\"/news\">News</a><a href=\"https://example.com/about\">About</a>" +
+            "<a href=\"https://other.example/private\">External</a><a href=\"javascript:alert(1)\">Script</a>"
+        val links = PoriWebResearch.extractLinks(html, "https://example.com/")
+        assertEquals(listOf("https://example.com/news", "https://example.com/about"), links)
+    }
+
     @Test fun rejectsNonHttpsUrls() {
         assertFalse(PoriWebResearch.isAllowedUrl("http://example.com"))
         assertFalse(PoriWebResearch.isAllowedUrl("file:///etc/passwd"))
