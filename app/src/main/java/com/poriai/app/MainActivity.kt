@@ -457,13 +457,14 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                 } else null
                 val publicUrls = Regex("https://[^\\s<>]+", RegexOption.IGNORE_CASE)
                     .findAll(question).map { it.value.trimEnd('.', ',', ')', ']', '!') }.distinct().take(3).toList()
-                val reply = if (publicUrls.isNotEmpty() && !fastResponse) {
+                val websiteResult = if (publicUrls.isNotEmpty() && !fastResponse) {
                     PoriAiClient.analyzePublicWebsites(
                         publicUrls,
                         personaMessages + PoriChatMessage("user", "এই URL-গুলোর ওয়েবপেজ বিশ্লেষণ ও তুলনা করো: " + publicUrls.joinToString(", ")),
                         savedSettings
                     )
-                } else groundedReply?.text ?: when {
+                } else null
+                val reply = websiteResult?.text ?: groundedReply?.text ?: when {
                     fastResponse -> PoriAiClient.chatFast(
                         personaMessages + PoriChatMessage(
                             "system",
@@ -478,7 +479,7 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                     ChatMessage(
                         reply,
                         false,
-                        groundedReply?.sources.orEmpty(),
+                        websiteResult?.sources ?: groundedReply?.sources.orEmpty(),
                         groundedReply?.searchSuggestionsHtml
                     )
                 )
