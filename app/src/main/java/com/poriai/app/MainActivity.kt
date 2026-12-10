@@ -236,7 +236,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     var darkMode by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
-    var activePanel by remember { mutableStateOf("CHAT") }
+    var activePanel by remember { mutableStateOf("HOME") }
     var isLoading by remember { mutableStateOf(false) }
     var autoSendVoice by remember { mutableStateOf(false) }
     var avatarState by remember { mutableStateOf(PoriAvatarState.IDLE) }
@@ -472,22 +472,23 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     MaterialTheme(colorScheme = if (darkMode) darkColorScheme(primary = Color(0xFF00D9FF), secondary = Color(0xFF8A7CFF), tertiary = Color(0xFF4DFFD2), background = Color(0xFF030A18), surface = Color(0xFF08182A), onPrimary = Color(0xFF00131D), onSurface = Color(0xFFEAFBFF)) else lightColorScheme(primary = Color(0xFF007F9E), secondary = Color(0xFF6253C7), tertiary = Color(0xFF008C70)) ) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-                if (!showSettings && activePanel == "CHAT") {
+                if (!showSettings && activePanel == "HOME") {
                     PoriHolographicDashboard(
                         avatarState = avatarState,
                         mouthOpen = mouthOpen,
                         liveVoiceActive = liveVoiceActive,
                         onPanel = { panel -> activePanel = panel; showSettings = false },
-                        onSettings = { showSettings = true; activePanel = "CHAT" }
+                        onSettings = { showSettings = true; activePanel = "HOME" },
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
-                if (!showSettings && activePanel != "CHAT") {
+                if (!showSettings && activePanel != "CHAT" && activePanel != "HOME") {
                     Card(modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 10.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1725)), shape = RoundedCornerShape(12.dp)) {
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(activePanel, color = Color(0xFF80F4EF), fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.sp)
-                                TextButton(onClick = { activePanel = "CHAT" }) { Text("CLOSE", color = Color(0xFF80F4EF), fontSize = 10.sp) }
+                                TextButton(onClick = { activePanel = "HOME" }) { Text("CLOSE", color = Color(0xFF80F4EF), fontSize = 10.sp) }
                             }
                             when (activePanel) {
                                 "COMPANION" -> PoriCompanionPanel(
@@ -500,6 +501,19 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                                     },
                                     onOpenMemory = { activePanel = "MEMORY" }
                                 )
+                                "PROFILE" -> PoriProfileScreen(
+                                    cyan = Color(0xFF72F5FF),
+                                    violet = Color(0xFFB79AFF),
+                                    onBack = { activePanel = "HOME" },
+                                    onPanel = { activePanel = it },
+                                    onSettings = { showSettings = true; activePanel = "HOME" }
+                                )
+                                "ABOUT" -> {
+                                    Text("PORI AI", color = Color(0xFFDAE9F0), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text("Holographic AI companion • Bengali voice • Personal memory", color = Color(0xFF80F4EF), fontSize = 12.sp)
+                                    Text("এই অ্যাপে AI chat, voice assistant, companion, memory, goals, reminders, system diagnostics এবং local profile রয়েছে। কিছু সুবিধা API key, internet connection ও Android permissions-এর ওপর নির্ভর করে। 3D characterটি অ্যাপের নিজস্ব procedural model; এটি কোনো official Re:Zero 3D model নয়।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Text("Version 0.2.0", color = Color(0xFFB6C8D2), fontSize = 10.sp)
+                                }
                                 "BRAIN" -> PoriBrainPanel(
                                     state = avatarState,
                                     isOnline = PoriNetworkGate.isOnline(context),
@@ -555,7 +569,11 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                                     Button(onClick = { messages.clear(); chatStore.clear(); messages.add(ChatMessage("চ্যাট ইতিহাস পরিষ্কার করা হয়েছে।", false)) }) { Text("চ্যাট ইতিহাস মুছুন") }
                                 }
                                 "REMINDER" -> PoriReminderPanel()
-                                "GOALS" -> PoriGoalPanel()
+                                "GOALS" -> {
+                                    PoriGoalPanel()
+                                    Divider(color = Color(0xFF29475A))
+                                    PoriReminderPanel()
+                                }
                                 "AGENT" -> {
                                     Text("নিরাপদ Agent Planner", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text("Agent Mode চালু করলে একই AI মডেলের Planner, Specialist ও Reviewer আলাদা ধাপে কাজ করে। এটি একাধিক স্বতন্ত্র AI মডেল নয়; বাহ্যিক কাজের আগে অনুমতি প্রয়োজন।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
@@ -627,14 +645,14 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                         ) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("AI সেটিংস", color = fg, fontWeight = FontWeight.Bold)
-                                TextButton(onClick = { showSettings = false; activePanel = "CHAT" }) {
+                                TextButton(onClick = { showSettings = false; activePanel = "HOME" }) {
                                     Text("ফিরে যাও", color = accent)
                                 }
                             }
                             Divider(color = muted.copy(alpha = 0.35f))
                             PoriEmailOtpPanel()
                             Divider(color = muted.copy(alpha = 0.35f))
-                            Text("Particle Hologram-ই PORI-এর মূল ভিজ্যুয়াল। কোনো আলাদা character/avatar নেই।", color = muted, fontSize = 11.sp)
+                            Text("Home screen-এ EMILIA নামে PORI-এর নিজস্ব procedural 3D character দেখা যায়। এটি locally rendered model; official Re:Zero 3D asset নয়.", color = muted, fontSize = 11.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("Emilia Signature Voice • বাংলা", color = muted, fontSize = 12.sp)
                                 Switch(checked = voiceOutputEnabled, onCheckedChange = { voiceOutputEnabled = it })
@@ -936,6 +954,13 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
                 }
+                }
+                PoriBottomNavigation(
+                    activePanel = activePanel,
+                    settingsOpen = showSettings,
+                    onPanel = { panel -> showSettings = false; activePanel = panel },
+                    onSettings = { showSettings = true; activePanel = "HOME" }
+                )
             }
         }
     }
