@@ -245,7 +245,15 @@ object PoriAiClient {
                 val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
                 request("${settings.baseUrl.trimEnd('/')}/models/${settings.model}:generateContent", body, "x-goog-api-key", settings.apiKey)
             }
-            PoriProvider.ANTHROPIC -> throw IOException("Claude image input এখনো সমর্থিত নয়; Gemini বা OpenAI ব্যবহার করো।")
+            PoriProvider.ANTHROPIC -> {
+                val content = JSONArray()
+                    .put(JSONObject().put("type", "text").put("text", prompt))
+                    .put(JSONObject().put("type", "image").put("source", JSONObject()
+                        .put("type", "base64").put("media_type", "image/jpeg").put("data", encoded)))
+                val body = JSONObject().put("model", settings.model).put("max_tokens", 1024)
+                    .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+                request(settings.baseUrl.trimEnd('/') + "/messages", body, "x-api-key", settings.apiKey, mapOf("anthropic-version" to "2023-06-01"))
+            }
             PoriProvider.OPENAI_COMPATIBLE -> {
                 if (settings.baseUrl.trimEnd('/').equals("https://api.openai.com/v1", ignoreCase = true)) {
                     val content = JSONArray()
@@ -270,7 +278,9 @@ object PoriAiClient {
             }.orEmpty()
             PoriProvider.OPENAI_COMPATIBLE -> response.optString("output_text").takeIf { it.isNotBlank() }
                 ?: response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
-            PoriProvider.ANTHROPIC -> ""
+            PoriProvider.ANTHROPIC -> response.optJSONArray("content")?.let { blocks ->
+                (0 until blocks.length()).mapNotNull { blocks.optJSONObject(it)?.takeIf { block -> block.optString("type") == "text" }?.optString("text") }.joinToString("\n")
+            }.orEmpty()
         }.ifBlank { throw IOException("ছবি বিশ্লেষণের উত্তর পাওয়া যায়নি।") }
     }
 
