@@ -8,7 +8,7 @@ import java.util.Locale
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
-data class PoriWebPage(val url: String, val title: String, val text: String)
+data class PoriWebPage(val url: String, val title: String, val text: String, val links: List<String> = emptyList())
 
 /** Read-only public HTTPS reader. Scripts are never executed and forms are never submitted. */
 internal object PoriWebResearch {
@@ -47,12 +47,35 @@ internal object PoriWebResearch {
                 val title = extractTitle(html, current.host)
                 val body = extractReadableText(html)
                 if (body.isBlank()) throw IOException("ওয়েবপেজে পড়ার মতো লেখা পাওয়া যায়নি।")
-                return PoriWebPage(current.toString(), title, body.take(maxChars))
+                return PoriWebPage(current.toString(), title, body.take(maxChars), extractLinks(html, current.toString()))
             } finally { connection.disconnect() }
         }
         throw IOException("ওয়েবপেজ খোলা যায়নি।")
     }
 
+    /** Fetches the entry page plus at most two same-host HTTPS links; never submits forms. */
+    fun readPublicWebsite(rawUrl: String, maxPages: Int = 3): List<PoriWebPage> {
+        require(maxPages in 1..3) { "একবারে সর্বোচ্চ ৩টি পেজ পড়া যাবে।" }
+        val first = readPublicPage(rawUrl)
+        val pages = mutableListOf(first)
+        first.links.take(maxPages - 1).forEach { link ->
+            if (pages.size < maxPages) runCatching { readPublicPage(link) }.getOrNull()?.let(pages::add)
+        }
+        return pages.distinctBy { it.url }
+    }
+
+    internal fun extractLinks(html: String, baseUrl: String): List<String> {
+        val base = URL(baseUrl)
+        val hrefs = Regex("(?is)<a[^>]*href=\\\"([^\\\"]+)\\\"").findAll(html).map { it.groupValues[1] }
+        return hrefs.mapNotNull { value ->
+            val raw = value.decodeEntities().trim()
+            if (raw.isBlank() || raw.startsWith("#") || raw.startsWith("javascript:", true) ||
+                raw.startsWith("mailto:", true) || raw.startsWith("tel:", true) || raw.startsWith("data:", true)) return@mapNotNull null
+            runCatching { URL(base, raw) }.getOrNull()?.takeIf {
+                it.protocol.equals("https", true) && it.host.equals(base.host, true)
+            }?.toString()?.substringBefore("#")
+        }.distinct().take(12).toList()
+    }
     internal fun extractTitle(html: String, fallback: String = "Website"): String =
         Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1)
             ?.replace(Regex("<[^>]+>"), " ")?.decodeEntities()?.trim().orEmpty().ifBlank { fallback }
