@@ -154,7 +154,7 @@ internal fun PoriProfileScreen(
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = bg), border = BorderStroke(1.dp, cyan.copy(alpha = 0.65f))) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(78.dp).border(2.dp, violet, CircleShape).padding(4.dp)) {
-                    PoriFairyAvatar(state = PoriAvatarState.IDLE, mouthOpen = 0f, modifier = Modifier.fillMaxSize(), size = 70.dp)
+                    PoriHologramVisual(state = PoriAvatarState.IDLE, mouthOpen = 0f, modifier = Modifier.fillMaxSize())
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(displayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
