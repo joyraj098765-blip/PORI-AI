@@ -2,15 +2,25 @@
 
 ## 1. Deploy the Worker
 
-Deploy `worker/src/index.js` as a Cloudflare Worker. Copy the deployed HTTPS URL (for example, `https://pori-agent.<your-subdomain>.workers.dev`).
+From the repository root, enter the Worker folder and deploy with Wrangler (or create a Worker in the Cloudflare dashboard and paste `worker/src/index.js`):
+
+```bash
+cd worker
+npx wrangler deploy
+```
+
+Copy the deployed HTTPS URL (for example, `https://pori-ai-agent.<your-subdomain>.workers.dev`).
 
 ## 2. Configure both secrets
 
 The Worker requires two Cloudflare secrets. Never commit either secret to Git or put the Gemini API key in Android.
 
+Run these commands from inside the `worker/` folder:
+
 ```bash
 npx wrangler secret put GEMINI_API_KEY
 npx wrangler secret put PORI_AGENT_TOKEN
+npx wrangler deploy
 ```
 
 - `GEMINI_API_KEY`: Google AI Studio Gemini API key.
