@@ -1,43 +1,43 @@
 # Cloudflare Worker setup — PORI AI Agent
 
-## 1. Deploy the Worker
+## Automated deployment (recommended)
 
-From the repository root, enter the Worker folder and deploy with Wrangler (or create a Worker in the Cloudflare dashboard and paste `worker/src/index.js`):
+The repository includes a GitHub Actions workflow at `.github/workflows/deploy-worker.yml`. It deploys the Worker when files under `worker/` change on `main`, or when manually started from the repository's **Actions** tab.
+
+Before the first run, add these four **Repository Actions secrets** in GitHub → Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret name | Value |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API token with permission to edit/deploy Workers for the target account |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID |
+| `GEMINI_API_KEY` | Google AI Studio Gemini API key |
+| `PORI_AGENT_TOKEN` | A long random bearer token generated locally (for example, `openssl rand -hex 32`) |
+
+Do not paste these values into chat, commit them to Git, or put the Gemini key in Android. The workflow sends the Gemini key and bearer token directly to Cloudflare as encrypted Worker secrets; it does not print their values.
+
+Then open **Actions → Deploy PORI AI Worker → Run workflow**. A successful run means Wrangler reported a successful deployment and both Worker secrets were uploaded. The Worker URL is based on the Worker name in `wrangler.toml` and your Cloudflare Workers subdomain, typically `https://pori-ai-agent.<your-subdomain>.workers.dev`.
+
+## Manual deployment alternative
+
+From the repository root:
 
 ```bash
 cd worker
 npx wrangler deploy
-```
-
-Copy the deployed HTTPS URL (for example, `https://pori-ai-agent.<your-subdomain>.workers.dev`).
-
-## 2. Configure both secrets
-
-The Worker requires two Cloudflare secrets. Never commit either secret to Git or put the Gemini API key in Android.
-
-Run these commands from inside the `worker/` folder:
-
-```bash
 npx wrangler secret put GEMINI_API_KEY
 npx wrangler secret put PORI_AGENT_TOKEN
-npx wrangler deploy
 ```
 
-- `GEMINI_API_KEY`: Google AI Studio Gemini API key.
-- `PORI_AGENT_TOKEN`: a long random access token that you also enter in PORI AI Settings. Generate one locally, for example with `openssl rand -hex 32`.
-
-The Worker rejects requests without the matching bearer token.
-
-## 3. Connect the Android app
+## Connect the Android app
 
 Open PORI AI → Settings and enter:
 
 1. **PORI Agent Worker HTTPS URL**: the deployed Worker URL.
-2. **PORI Agent Worker Access Token**: the exact value used for the `PORI_AGENT_TOKEN` Cloudflare secret.
+2. **PORI Agent Worker Access Token**: the exact value used for the `PORI_AGENT_TOKEN` GitHub secret.
 
 Save Settings. The token is stored encrypted with Android Keystore. The Gemini API key remains in Cloudflare and is not sent from Android to the Worker.
 
-## 4. Agent request and response
+## Agent request and response
 
 The Android app sends an HTTPS POST request with an Authorization bearer token and JSON body:
 
@@ -60,7 +60,7 @@ The Worker returns:
 
 For normal questions, `tool_name` is `null`. The Worker only selects a tool; it does not execute Android actions.
 
-## 5. Android safety boundary
+## Android safety boundary
 
 The app accepts only these locally implemented tool names:
 
@@ -70,8 +70,8 @@ The app accepts only these locally implemented tool names:
 - `compose_email`: opens an email draft.
 - `open_maps`: opens a map search.
 
-Every selected action is shown in an Android confirmation dialog. Unknown tools and missing arguments are rejected. Android validates the URL, phone number, email address, and other inputs before opening the target app.
+Every selected action is shown in an Android confirmation dialog. Unknown tools and missing arguments are rejected. Android validates inputs before opening the target app.
 
-## 6. Remaining deployment and verification
+## Remaining verification
 
-The Android code is connected to the Worker contract, but the Worker still needs deployment, both Cloudflare secrets, and the deployed URL/token entered in app Settings. A live Gemini request and a physical-device action test are still required before calling the agent production-ready.
+After deployment, enter the Worker URL and bearer token in app Settings, make a normal agent request, and test each supported action on a physical Android device. A successful GitHub deployment alone does not prove live Gemini routing or device behavior; those checks must be performed separately.
