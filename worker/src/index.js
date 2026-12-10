@@ -121,16 +121,7 @@ ${command}
           contents: [{ parts: [{ text: systemPrompt }] }],
           generationConfig: {
             temperature: 0.2,
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: "OBJECT",
-              properties: {
-                tool_name: { type: "STRING", nullable: true },
-                args: { type: "OBJECT", properties: {}, additionalProperties: true },
-                spoken_response: { type: "STRING" }
-              },
-              required: ["tool_name", "args", "spoken_response"]
-            }
+            responseMimeType: "application/json"
           }
         })
       });
