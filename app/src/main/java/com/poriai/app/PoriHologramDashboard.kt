@@ -92,8 +92,8 @@ internal fun PoriHologramVisual(state: PoriAvatarState, mouthOpen: Float = 0f, m
     val status = when (state) {
         PoriAvatarState.LISTENING -> "◉ LISTENING"
         PoriAvatarState.THINKING -> "◌ PROCESSING"
-        PoriAvatarState.SPEAKING -> "● PORI IS SPEAKING"
-        PoriAvatarState.IDLE -> "● PORI IS READY"
+        PoriAvatarState.SPEAKING -> "● EMILIA IS SPEAKING"
+        PoriAvatarState.IDLE -> "● EMILIA IS READY"
     }
     val context = androidx.compose.ui.platform.LocalContext.current
     var emiliaImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
