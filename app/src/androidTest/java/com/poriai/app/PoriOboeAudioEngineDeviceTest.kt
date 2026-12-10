@@ -44,6 +44,20 @@ class PoriOboeAudioEngineDeviceTest {
             }
             assertTrue("Expected a complete 40 ms model PCM frame to enter output ring",
                 written == outputFrame.size)
+
+            // Confirm the real Oboe output callback consumed queued samples,
+            // not merely that JNI accepted bytes into the ring.
+            val playbackDeadline = SystemClock.elapsedRealtime() + 1_500
+            var consumedSamples = 0L
+            while (consumedSamples == 0L && SystemClock.elapsedRealtime() < playbackDeadline) {
+                consumedSamples = engine.stats()
+                    .substringAfter("output_consumed_samples=", "0")
+                    .substringBefore(' ')
+                    .toLongOrNull() ?: 0L
+                if (consumedSamples == 0L) SystemClock.sleep(10)
+            }
+            assertTrue("Expected Oboe output callback to consume queued PCM samples",
+                consumedSamples > 0L)
         } finally {
             engine.stop()
             engine.release()
