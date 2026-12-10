@@ -630,7 +630,8 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                                         isLoading = true
                                         scope.launch {
                                             try {
-                                                val answer = PoriAiClient.analyzeImage(image, settingsStore.load(), if (emotionCheckRequested) "এই ছবিতে যদি মানুষের মুখ স্পষ্ট থাকে, শুধু দৃশ্যমান মুখের অভিব্যক্তি (যেমন হাসি/ভ্রু কুঁচকানো) নিরপেক্ষভাবে বর্ণনা করো। ব্যক্তির প্রকৃত অনুভূতি বা মানসিক অবস্থা নিশ্চিত করে বলবে না; সম্ভাব্য ব্যাখ্যা হিসেবে বলবে এবং ব্যবহারকারীকে নিজে কেমন অনুভব করছে জিজ্ঞেস করবে। মুখ না থাকলে তা জানাও।" else null)
+                                                val visionSettings = settingsStore.loadConfigured().firstOrNull { it.provider == PoriProvider.GEMINI || it.provider == PoriProvider.OPENAI_COMPATIBLE } ?: throw IllegalStateException("ছবি বিশ্লেষণের জন্য Gemini বা OpenAI API Key যোগ করো।")
+                                                val answer = PoriAiClient.analyzeImage(image, visionSettings, if (emotionCheckRequested) "এই ছবিতে যদি মানুষের মুখ স্পষ্ট থাকে, শুধু দৃশ্যমান মুখের অভিব্যক্তি (যেমন হাসি/ভ্রু কুঁচকানো) নিরপেক্ষভাবে বর্ণনা করো। ব্যক্তির প্রকৃত অনুভূতি বা মানসিক অবস্থা নিশ্চিত করে বলবে না; সম্ভাব্য ব্যাখ্যা হিসেবে বলবে এবং ব্যবহারকারীকে নিজে কেমন অনুভব করছে জিজ্ঞেস করবে। মুখ না থাকলে তা জানাও।" else null)
                                                 activeBrainModuleIds = if (emotionCheckRequested) setOf(11, 23, 34) else setOf(11, 34)
                                                 emotionCheckRequested = false
                                                 messages.add(ChatMessage("ছবি বিশ্লেষণ: $answer", false))
