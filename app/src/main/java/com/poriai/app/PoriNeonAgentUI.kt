@@ -51,6 +51,7 @@ internal fun PoriNeonGlassBox(
 @Composable
 internal fun PoriNeonHomeScreen(
     statusText: String,
+    isOnline: Boolean,
     avatarState: PoriAvatarState,
     mouthOpen: Float,
     onNavigate: (String) -> Unit,
@@ -67,7 +68,7 @@ internal fun PoriNeonHomeScreen(
                 Text("PORI AI", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
                 Text("YOUR PERSONAL AI ASSISTANT", color = PoriSoftText.copy(alpha = 0.75f), fontSize = 9.sp, letterSpacing = 1.sp)
             }
-            Text("● ONLINE", color = Color(0xFF34D399), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (isOnline) "● ONLINE" else "● OFFLINE", color = if (isOnline) Color(0xFF34D399) else Color(0xFFFFB86B), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(0.46f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
