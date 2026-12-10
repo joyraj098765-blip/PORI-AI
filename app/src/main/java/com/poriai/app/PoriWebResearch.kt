@@ -44,28 +44,33 @@ internal object PoriWebResearch {
                     throw IOException("এই ফাইলের ধরনটি এখন বিশ্লেষণ করা যাচ্ছে না: $type")
                 }
                 val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { readBounded(it, 1_000_000) }
-                val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1)
-                    ?.replace(Regex("<[^>]+>"), " ")?.decodeEntities()?.trim().orEmpty().ifBlank { current.host }
-                val body = html
-                    .replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
-                    .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
-                    .replace(Regex("(?is)<noscript[^>]*>.*?</noscript>"), " ")
-                    .replace(Regex("(?is)<svg[^>]*>.*?</svg>"), " ")
-                    .replace(Regex("(?is)<nav[^>]*>.*?</nav>"), " ")
-                    .replace(Regex("(?is)<footer[^>]*>.*?</footer>"), " ")
-                    .replace(Regex("(?is)<header[^>]*>.*?</header>"), " ")
-                    .replace(Regex("(?i)<(br|/p|/div|/li|/h[1-6]|/tr)[^>]*>"), "\n")
-                    .replace(Regex("<[^>]+>"), " ")
-                    .decodeEntities()
-                    .replace(Regex("""[\t\x0B\f\r ]+"""), " ")
-                    .replace(Regex("""\n\s*\n+"""), "\n")
-                    .trim()
+                val title = extractTitle(html, current.host)
+                val body = extractReadableText(html)
                 if (body.isBlank()) throw IOException("ওয়েবপেজে পড়ার মতো লেখা পাওয়া যায়নি।")
                 return PoriWebPage(current.toString(), title, body.take(maxChars))
             } finally { connection.disconnect() }
         }
         throw IOException("ওয়েবপেজ খোলা যায়নি।")
     }
+
+    internal fun extractTitle(html: String, fallback: String = "Website"): String =
+        Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1)
+            ?.replace(Regex("<[^>]+>"), " ")?.decodeEntities()?.trim().orEmpty().ifBlank { fallback }
+
+    internal fun extractReadableText(html: String): String = html
+        .replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
+        .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
+        .replace(Regex("(?is)<noscript[^>]*>.*?</noscript>"), " ")
+        .replace(Regex("(?is)<svg[^>]*>.*?</svg>"), " ")
+        .replace(Regex("(?is)<nav[^>]*>.*?</nav>"), " ")
+        .replace(Regex("(?is)<footer[^>]*>.*?</footer>"), " ")
+        .replace(Regex("(?is)<header[^>]*>.*?</header>"), " ")
+        .replace(Regex("(?i)<(br|/p|/div|/li|/h[1-6]|/tr)[^>]*>"), "\\n")
+        .replace(Regex("<[^>]+>"), " ")
+        .decodeEntities()
+        .replace(Regex("""[\\t\\x0B\\f\\r ]+"""), " ")
+        .replace(Regex("""\\n\\s*\\n+"""), "\\n")
+        .trim()
 
     private fun isPublicHost(host: String): Boolean {
         val normalized = host.lowercase(Locale.ROOT).trimEnd('.')
