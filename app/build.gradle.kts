@@ -13,8 +13,8 @@ android {
         applicationId = "com.poriai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -28,6 +28,28 @@ android {
         }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    val releaseKeystorePath = System.getenv("PORI_RELEASE_KEYSTORE_PATH")
+    val releaseStorePassword = System.getenv("PORI_RELEASE_STORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("PORI_RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("PORI_RELEASE_KEY_PASSWORD")
+
+    if (listOf(releaseKeystorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+        buildTypes {
+            getByName("release") {
+                signingConfig = signingConfigs.getByName("release")
+                isMinifyEnabled = false
+            }
+        }
     }
 
     buildFeatures {
