@@ -71,7 +71,7 @@ internal fun PoriNavTile(
 }
 
 @Composable
-internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Modifier) {
+internal fun PoriHologramVisual(state: PoriAvatarState, mouthOpen: Float = 0f, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "pori-hologram")
     val pulse by transition.animateFloat(
         initialValue = 0.72f, targetValue = 1.12f,
@@ -163,7 +163,12 @@ internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Mod
                     alpha = 0.88f,
                     colorFilter = ColorFilter.tint(cyan.copy(alpha = 0.22f), BlendMode.Screen)
                 )
-            } ?: Text("LOADING ORIGINAL ARTWORK…", color = cyan, fontSize = 8.sp)
+            } ?: PoriFairyAvatar(
+                state = state,
+                mouthOpen = mouthOpen,
+                modifier = Modifier.align(Alignment.Center),
+                size = 136.dp
+            )
             Canvas(Modifier.fillMaxSize()) {
                 val cx = size.width * 0.5f
                 val cy = size.height * 0.52f
