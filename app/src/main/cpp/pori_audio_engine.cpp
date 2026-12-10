@@ -64,6 +64,7 @@ public:
         outputFramesPerBurst_ = outputStream_->getFramesPerBurst();
         droppedInputSamples_.store(0, std::memory_order_relaxed);
         outputUnderrunFrames_.store(0, std::memory_order_relaxed);
+        outputConsumedSamples_.store(0, std::memory_order_relaxed);
         inputPhase_ = 0.0;
         outputPhase_ = 0.0;
         inputFilter_ = 0.0f;
@@ -167,7 +168,8 @@ public:
             " input_burst=" + std::to_string(inputFramesPerBurst_) +
             " output_burst=" + std::to_string(outputFramesPerBurst_) +
             " input_dropped_samples=" + std::to_string(droppedInputSamples_.load(std::memory_order_relaxed)) +
-            " output_ring_empty_sample_count=" + std::to_string(outputUnderrunFrames_.load(std::memory_order_relaxed));
+            " output_ring_empty_sample_count=" + std::to_string(outputUnderrunFrames_.load(std::memory_order_relaxed)) +
+            " output_consumed_samples=" + std::to_string(outputConsumedSamples_.load(std::memory_order_relaxed));
     }
 
     void flushOutput() {
@@ -217,6 +219,7 @@ private:
         const size_t write = outputWrite_.load(std::memory_order_acquire);
         if (read == write) return false;
         sample = outputRing_[read & kOutputMask];
+        outputConsumedSamples_.fetch_add(1, std::memory_order_relaxed);
         outputRead_.store(read + 1, std::memory_order_release);
         return true;
     }
@@ -288,6 +291,7 @@ private:
     std::atomic<bool> flushRequested_{false};
     std::atomic<uint64_t> droppedInputSamples_{0};
     std::atomic<uint64_t> outputUnderrunFrames_{0};
+    std::atomic<uint64_t> outputConsumedSamples_{0};
     int32_t inputDeviceRate_ = 0;
     int32_t outputDeviceRate_ = 0;
     int32_t inputFramesPerBurst_ = 0;
