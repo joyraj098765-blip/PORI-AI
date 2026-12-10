@@ -545,12 +545,21 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                     )
                 }
                 if (!showSettings && activePanel == "HOME") {
-                    PoriHolographicDashboard(
+                    PoriNeonHomeScreen(
+                        statusText = when (avatarState) {
+                            PoriAvatarState.LISTENING -> "Emilia is listening..."
+                            PoriAvatarState.THINKING -> "Emilia is thinking..."
+                            PoriAvatarState.SPEAKING -> "Emilia is speaking..."
+                            PoriAvatarState.IDLE -> "Emilia is ready"
+                        },
                         avatarState = avatarState,
                         mouthOpen = mouthOpen,
-                        liveVoiceActive = liveVoiceActive,
-                        onPanel = { panel -> activePanel = panel; showSettings = false },
-                        onSettings = { showSettings = true; activePanel = "HOME" },
+                        onNavigate = { destination ->
+                            when (destination) {
+                                "SETTINGS" -> { showSettings = true; activePanel = "HOME" }
+                                else -> { showSettings = false; activePanel = destination }
+                            }
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -563,6 +572,11 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                                 TextButton(onClick = { activePanel = "HOME" }) { Text("CLOSE", color = Color(0xFF80F4EF), fontSize = 10.sp) }
                             }
                             when (activePanel) {
+                                "DASHBOARD" -> PoriNeonDashboardScreen(
+                                    avatarState = avatarState,
+                                    mouthOpen = mouthOpen,
+                                    onQuickCommand = { command -> activePanel = "CHAT"; sendMessage(command) }
+                                )
                                 "COMPANION" -> PoriCompanionPanel(
                                     settings = companionSettings,
                                     onSettingsChange = { updated -> companionSettings = updated; companionStore.save(updated) },
@@ -685,17 +699,29 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                                     }
                                 }
                                 "VOICE" -> {
-                                    Text("GEMINI LIVE • BIDIRECTIONAL AUDIO", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text(liveVoiceStatus, color = Color(0xFF78F3EC), fontSize = 12.sp)
-                                    Text("একবার চালু করলে PORI নিজে থেকেই শুনবে ও উত্তর দেবে। Voice panel বন্ধ করে অন্য অ্যাপেও যেতে পারবে; স্থায়ী notification দেখাবে।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    PoriNeonVoiceScreen(
+                                        listening = avatarState == PoriAvatarState.LISTENING || liveVoiceActive,
+                                        status = if (liveVoiceActive) liveVoiceStatus else "মাইক্রোফোন বোতাম চাপলে Emilia শুনবে",
+                                        avatarState = avatarState,
+                                        mouthOpen = mouthOpen,
+                                        onMic = {
+                                            if (avatarState == PoriAvatarState.LISTENING) {
+                                                (context as? MainActivity)?.stopSpeechRecognition { avatarState = PoriAvatarState.IDLE }
+                                            } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                                beginSpeechRecognition()
+                                            } else speechMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    )
                                     if (liveVoiceActive) {
-                                        Button(onClick = { stopLiveVoiceService() }) { Text("লাইভ ভয়েস বন্ধ করো") }
+                                        OutlinedButton(onClick = { stopLiveVoiceService() }, modifier = Modifier.fillMaxWidth()) { Text("লাইভ ভয়েস বন্ধ করো") }
                                     } else {
-                                        Button(onClick = {
-                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                                startLiveVoiceService()
-                                            } else liveMicPermission.launch(Manifest.permission.RECORD_AUDIO)
-                                        }) { Text("লাইভ ভয়েস শুরু করো") }
+                                        OutlinedButton(
+                                            onClick = {
+                                                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startLiveVoiceService()
+                                                else liveMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text("Gemini Live চালু করো") }
                                     }
                                 }
                             }
@@ -1026,11 +1052,19 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
                 }
-                PoriBottomNavigation(
+                PoriNeonBottomNavigation(
                     activePanel = activePanel,
                     settingsOpen = showSettings,
+                    listening = avatarState == PoriAvatarState.LISTENING || liveVoiceActive,
                     onPanel = { panel -> showSettings = false; activePanel = panel },
-                    onSettings = { showSettings = true; activePanel = "HOME" }
+                    onSettings = { showSettings = true; activePanel = "HOME" },
+                    onMic = {
+                        if (avatarState == PoriAvatarState.LISTENING) {
+                            (context as? MainActivity)?.stopSpeechRecognition { avatarState = PoriAvatarState.IDLE }
+                        } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            beginSpeechRecognition()
+                        } else speechMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
                 )
             }
         }
