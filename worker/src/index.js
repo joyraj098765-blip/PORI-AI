@@ -16,6 +16,13 @@ function jsonResponse(data, status = 200) {
   });
 }
 
+function safeEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < left.length; i++) mismatch |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return mismatch === 0;
+}
+
 function fallbackResponse(message = "উত্তর তৈরি করা যায়নি।") {
   return {
     tool_name: null,
@@ -58,6 +65,16 @@ export default {
 
     if (request.method !== "POST") {
       return jsonResponse({ error: "Use POST method" }, 405);
+    }
+
+    const expectedToken = env.PORI_AGENT_TOKEN;
+    if (!expectedToken) {
+      return jsonResponse({ error: "PORI_AGENT_TOKEN is not configured" }, 503);
+    }
+    const authorization = request.headers.get("Authorization") || "";
+    const suppliedToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    if (!safeEqual(suppliedToken, expectedToken)) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
     }
 
     let body;
