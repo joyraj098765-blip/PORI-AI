@@ -169,6 +169,46 @@ object PoriAiClient {
         PoriGroundedReply(citedAnswer, sources.values.toList(), suggestions)
     }
 
+    suspend fun chatWithOpenAiWebSearch(messages: List<PoriChatMessage>, settings: PoriSettings): PoriGroundedReply =
+        withContext(Dispatchers.IO) {
+            require(settings.provider == PoriProvider.OPENAI_COMPATIBLE) { "OpenAI provider নির্বাচন করতে হবে।" }
+            require(settings.apiKey.isNotBlank()) { "সেটিংসে OpenAI API Key যোগ করো।" }
+            val input = JSONArray()
+            messages.filter { it.role == "system" || it.role == "developer" || it.role == "user" || it.role == "assistant" }.forEach { message ->
+                input.put(JSONObject().put("role", message.role).put("content", message.text.take(8_000)))
+            }
+            val body = JSONObject().put("model", settings.model).put("input", input)
+                .put("tools", JSONArray().put(JSONObject().put("type", "web_search"))).put("store", false)
+            val response = request(settings.baseUrl.trimEnd('/') + "/responses", body, "Authorization", "Bearer " + settings.apiKey)
+            val sources = linkedMapOf<String, PoriGroundingSource>()
+            val markers = mutableListOf<Pair<Int, Int>>()
+            var answer = response.optString("output_text").trim()
+            val output = response.optJSONArray("output")
+            if (output != null) for (i in 0 until output.length()) {
+                val content = output.optJSONObject(i)?.optJSONArray("content") ?: continue
+                for (j in 0 until content.length()) {
+                    val block = content.optJSONObject(j) ?: continue
+                    if (block.optString("type") != "output_text") continue
+                    if (answer.isBlank()) answer = block.optString("text").trim()
+                    val annotations = block.optJSONArray("annotations") ?: continue
+                    for (k in 0 until annotations.length()) {
+                        val annotation = annotations.optJSONObject(k) ?: continue
+                        if (annotation.optString("type") != "url_citation") continue
+                        val url = annotation.optString("url").trim()
+                        if (!url.startsWith("https://")) continue
+                        sources.putIfAbsent(url, PoriGroundingSource(annotation.optString("title").ifBlank { url }, url))
+                        val end = annotation.optInt("end_index", -1)
+                        if (end >= 0) markers.add(end to (sources.keys.indexOf(url) + 1))
+                    }
+                }
+            }
+            if (answer.isBlank()) throw IOException("ওয়েব সার্চসহ OpenAI কোনো উত্তর দেয়নি।")
+            var cited = answer
+            markers.sortedByDescending { it.first }.forEach { (end, number) ->
+                if (end in 0..cited.length) cited = cited.substring(0, end) + " [$number]" + cited.substring(end)
+            }
+            PoriGroundedReply(cited, sources.values.toList(), null)
+        }
     suspend fun analyzePublicWebsite(url: String, messages: List<PoriChatMessage>, settings: PoriSettings): String =
         analyzePublicWebsites(listOf(url), messages, settings)
 
