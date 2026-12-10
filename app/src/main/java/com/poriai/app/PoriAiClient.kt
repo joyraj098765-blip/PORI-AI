@@ -246,18 +246,29 @@ object PoriAiClient {
             }
             PoriProvider.ANTHROPIC -> throw IOException("Claude image input এখনো সমর্থিত নয়; Gemini বা OpenAI ব্যবহার করো।")
             PoriProvider.OPENAI_COMPATIBLE -> {
-                val content = JSONArray()
-                    .put(JSONObject().put("type", "text").put("text", prompt))
-                    .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$encoded")))
-                val body = JSONObject().put("model", settings.model).put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
-                request("${settings.baseUrl.trimEnd('/')}/chat/completions", body, "Authorization", "Bearer ${settings.apiKey}")
+                if (settings.baseUrl.trimEnd('/').equals("https://api.openai.com/v1", ignoreCase = true)) {
+                    val content = JSONArray()
+                        .put(JSONObject().put("type", "input_text").put("text", prompt))
+                        .put(JSONObject().put("type", "input_image").put("image_url", "data:image/jpeg;base64,$encoded"))
+                    val body = JSONObject().put("model", settings.model)
+                        .put("input", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+                        .put("store", false)
+                    request(settings.baseUrl.trimEnd('/') + "/responses", body, "Authorization", "Bearer " + settings.apiKey)
+                } else {
+                    val content = JSONArray()
+                        .put(JSONObject().put("type", "text").put("text", prompt))
+                        .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$encoded")))
+                    val body = JSONObject().put("model", settings.model).put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+                    request(settings.baseUrl.trimEnd('/') + "/chat/completions", body, "Authorization", "Bearer " + settings.apiKey)
+                }
             }
         }
         when (settings.provider) {
             PoriProvider.GEMINI -> response.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.let { parts ->
                 (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text")?.takeIf(String::isNotBlank) }.joinToString("\n")
             }.orEmpty()
-            PoriProvider.OPENAI_COMPATIBLE -> response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+            PoriProvider.OPENAI_COMPATIBLE -> response.optString("output_text").takeIf { it.isNotBlank() }
+                ?: response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
             PoriProvider.ANTHROPIC -> ""
         }.ifBlank { throw IOException("ছবি বিশ্লেষণের উত্তর পাওয়া যায়নি।") }
     }
