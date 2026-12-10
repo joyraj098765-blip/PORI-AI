@@ -3,6 +3,8 @@ package com.poriai.app
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.AlarmClock
+import android.provider.Settings
 import org.json.JSONObject
 import java.util.Locale
 
@@ -92,7 +94,7 @@ internal class PoriVoiceAgentTools(
         PoriScreenControlTool(analyzeScreenWithAi),
         object : PoriAgentTool {
             override val name = "device_action"
-            override val description = "Open an installed Android app or open the Android share sheet. args: action=open_app|share_text, package_name, text"
+            override val description = """Open an installed app, Android settings page, alarm setup, dialer, URL/search, or Android share sheet. args: action=open_app|share_text|open_settings|set_alarm|dial_number|open_url, package_name, text, setting_type=wifi|bluetooth|sound|display|battery|location|accessibility, hour, minute, message, phone_number""".trimIndent()
             override val requiresConfirmation: (JSONObject) -> Boolean = { true }
             override suspend fun execute(args: JSONObject): PoriToolResult {
                 return runCatching {
@@ -105,6 +107,58 @@ internal class PoriVoiceAgentTools(
                             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             context.startActivity(launch)
                             PoriToolResult(name, true, "Android-কে অ্যাপ খোলার নির্দেশ দেওয়া হয়েছে।", "App Launch", pkg)
+                        }
+                        "open_settings" -> {
+                            val action = when (args.optString("setting_type").lowercase(Locale.ROOT)) {
+                                "wifi" -> Settings.ACTION_WIFI_SETTINGS
+                                "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
+                                "sound" -> Settings.ACTION_SOUND_SETTINGS
+                                "display" -> Settings.ACTION_DISPLAY_SETTINGS
+                                "battery" -> Settings.ACTION_BATTERY_SAVER_SETTINGS
+                                "location" -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
+                                "accessibility" -> Settings.ACTION_ACCESSIBILITY_SETTINGS
+                                else -> Settings.ACTION_SETTINGS
+                            }
+                            context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            PoriToolResult(name, true, "Android সেটিংস পেজ খোলার নির্দেশ পাঠানো হয়েছে।", "Settings", args.optString("setting_type", "general"))
+                        }
+                        "set_alarm" -> {
+                            val hour = args.optInt("hour", -1)
+                            val minute = args.optInt("minute", -1)
+                            require(hour in 0..23 && minute in 0..59) { "অ্যালার্মের সঠিক ঘণ্টা ও মিনিট দরকার।" }
+                            val label = args.optString("message", "PORI AI Alarm").trim().take(80)
+                            val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                                putExtra(AlarmClock.EXTRA_HOUR, hour)
+                                putExtra(AlarmClock.EXTRA_MINUTES, minute)
+                                putExtra(AlarmClock.EXTRA_MESSAGE, label)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            require(intent.resolveActivity(context.packageManager) != null) { "এই ফোনে অ্যালার্ম অ্যাপ পাওয়া যায়নি।" }
+                            context.startActivity(intent)
+                            PoriToolResult(name, true, "Clock অ্যাপে অ্যালার্ম সেটআপ স্ক্রিন খুলেছি; সেখানে সময়টি যাচাই করে সংরক্ষণ করো।", "Alarm Setup", "%02d:%02d • %s".format(Locale.ROOT, hour, minute, label))
+                        }
+                        "dial_number" -> {
+                            val number = args.optString("phone_number").trim().take(40)
+                            require(number.matches(Regex("[+0-9*#(), -]{3,40}"))) { "ডায়াল করার বৈধ নম্বর পাওয়া যায়নি।" }
+                            val intent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            require(intent.resolveActivity(context.packageManager) != null) { "ডায়ালার অ্যাপ পাওয়া যায়নি।" }
+                            context.startActivity(intent)
+                            PoriToolResult(name, true, "নম্বরটি ডায়ালারে খুলেছি; কল করতে নিজে Call চাপো।", "Dialer", number)
+                        }
+                        "open_url" -> {
+                            val raw = args.optString("text").trim().take(500)
+                            require(raw.isNotBlank()) { "ওয়েবসাইট বা সার্চের বিষয় লিখতে হবে।" }
+                            val target = if (raw.startsWith("https://", true) || raw.startsWith("http://", true)) {
+                                val parsed = Uri.parse(raw)
+                                require(parsed.scheme in listOf("http", "https") && !parsed.host.isNullOrBlank()) { "সঠিক URL পাওয়া যায়নি।" }
+                                parsed
+                            } else Uri.parse("https://www.google.com/search").buildUpon()
+                                .appendQueryParameter("q", raw).build()
+                            val intent = Intent(Intent.ACTION_VIEW, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            require(intent.resolveActivity(context.packageManager) != null) { "ব্রাউজার অ্যাপ পাওয়া যায়নি।" }
+                            context.startActivity(intent)
+                            PoriToolResult(name, true, "ব্রাউজারে পেজ/সার্চ খুলেছি।", "Browser", target.toString().take(100))
                         }
                         "share_text" -> {
                             val text = args.optString("text").trim().take(4000)
