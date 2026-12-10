@@ -289,6 +289,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     val chatStore = remember { PoriChatStore(context) }
     val memoryStore = remember { PoriMemoryStore(context) }
     val notesStore = remember { PoriNotesStore(context) }
+    val voiceAgentTools = remember { PoriVoiceAgentTools(context, memoryStore, notesStore) }
     val goalStore = remember { PoriGoalStore(context) }
     var noteDraft by remember { mutableStateOf("") }
     var notesRevision by remember { mutableIntStateOf(0) }
@@ -296,6 +297,7 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     var memoryRevision by remember { mutableIntStateOf(0) }
     var agentMode by remember { mutableStateOf(false) }
     var pendingDeviceCommand by remember { mutableStateOf<PoriDeviceCommand?>(null) }
+    var pendingAutoCommand by remember { mutableStateOf<PoriAutoCommandPlan?>(null) }
     var activeBrainModuleIds by remember { mutableStateOf(setOf<Int>()) }
     var voiceOutputEnabled by remember { mutableStateOf(true) }
     // Cloud synthesis is opt-in each app session; local Android TTS remains the default.
@@ -440,6 +442,20 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
                 ) {
                     PoriAiClient.chatWithGoogleSearch(brainRun.promptMessages, savedSettings)
                 } else null
+                if (agentMode && !fastResponse) {
+                    val toolPlan = voiceAgentTools.plan(question, savedSettings)
+                    if (toolPlan.toolName != null) {
+                        if (toolPlan.requiresConfirmation) {
+                            pendingAutoCommand = toolPlan
+                            messages.add(ChatMessage(toolPlan.confirmationMessage, false))
+                        } else {
+                            val toolResult = voiceAgentTools.execute(toolPlan)
+                            messages.add(ChatMessage(toolResult.message, false))
+                        }
+                        avatarState = PoriAvatarState.IDLE
+                        return@launch
+                    }
+                }
                 val reply = when {
                     fastResponse -> PoriAiClient.chatFast(
                         brainRun.promptMessages + PoriChatMessage(
@@ -485,6 +501,29 @@ private fun PoriApp(onSpeak: (String, Boolean) -> Unit, mouthOpen: Float) {
     MaterialTheme(colorScheme = if (darkMode) darkColorScheme(primary = Color(0xFF00D9FF), secondary = Color(0xFF8A7CFF), tertiary = Color(0xFF4DFFD2), background = Color(0xFF030A18), surface = Color(0xFF08182A), onPrimary = Color(0xFF00131D), onSurface = Color(0xFFEAFBFF)) else lightColorScheme(primary = Color(0xFF007F9E), secondary = Color(0xFF6253C7), tertiary = Color(0xFF008C70)) ) {
         Surface(modifier = Modifier.fillMaxSize(), color = bg) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                pendingAutoCommand?.let { plan ->
+                    AlertDialog(
+                        onDismissRequest = { pendingAutoCommand = null },
+                        title = { Text("PORI Tool অনুমতি") },
+                        text = { Text(plan.confirmationMessage.ifBlank { "এই কাজটি চালাতে অনুমতি দেবে?" }) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                pendingAutoCommand = null
+                                scope.launch {
+                                    val result = runCatching { voiceAgentTools.execute(plan) }
+                                        .getOrElse { PoriToolResult(plan.toolName ?: "unknown", false, it.message ?: "কাজটি সম্পন্ন করা যায়নি।") }
+                                    messages.add(ChatMessage(result.message, false))
+                                }
+                            }) { Text("অনুমতি দাও") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                pendingAutoCommand = null
+                                messages.add(ChatMessage("Tool action বাতিল করা হয়েছে।", false))
+                            }) { Text("বাতিল") }
+                        }
+                    )
+                }
                 pendingDeviceCommand?.let { command ->
                     AlertDialog(
                         onDismissRequest = { pendingDeviceCommand = null },
