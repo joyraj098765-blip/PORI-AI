@@ -875,8 +875,8 @@ private fun PoriApp(onSpeak: (String, Boolean, PoriPersona) -> Unit, mouthOpen: 
                             Text("এটি শুধু মাইক্রোফোনে তোমার কথা শনাক্ত করার ভাষা বদলায়। Emilia-র উত্তর ও কণ্ঠ বাংলা থাকবে।", color = muted, fontSize = 10.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Google Search grounding", color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text("সাম্প্রতিক তথ্যের জন্য Google Search ব্যবহার করবে। প্রতি search query-তে খরচ হতে পারে; প্রশ্ন/প্রাসঙ্গিক কথোপকথন Google-এ পাঠানো হবে।", color = muted, fontSize = 10.sp)
+                                    Text("ওয়েব সার্চ", color = fg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("সাম্প্রতিক তথ্যের জন্য সংযুক্ত Gemini অথবা OpenAI web search ব্যবহার করবে। সার্চে প্রশ্ন ও প্রাসঙ্গিক কথোপকথন নির্বাচিত provider-এর কাছে যাবে; provider অনুযায়ী খরচ হতে পারে।", color = muted, fontSize = 10.sp)
                                 }
                                 Switch(
                                     checked = webSearchEnabled,
