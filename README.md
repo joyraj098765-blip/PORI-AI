@@ -10,8 +10,8 @@ A Bengali-first Android AI assistant built with Jetpack Compose.
 - Android speech recognition input and Bengali Text-to-Speech replies
 - Gemini Live bidirectional audio session using `gemini-3.8-live` (requires microphone permission and compatible API access; physical-device validation is still required)
 - CameraX + MediaPipe gesture recognition with explicit camera permission
-- On-device OCR using ML Kit for user-selected images
-- Gemini / OpenAI-compatible image scene analysis for user-selected images
+- On-device OCR using ML Kit for camera-captured images
+- Gemini / OpenAI-compatible image scene analysis for camera-captured images, with explicit confirmation before sending
 - Confirm-before-launch Android skill runtime for HTTPS browser, dialer, SMS composer, email composer, and Maps
 - Local chat history (up to 500 messages)
 - Explicit, user-controlled local memory (up to 100 entries)
@@ -46,7 +46,7 @@ The app encrypts the API key with an AES key held by Android Keystore. The key i
 This repository is an evolving Android assistant, not a fully autonomous general-purpose agent.
 
 - The avatar is a procedural animated particle human silhouette, not a production rigged photorealistic 3D model.
-- Awareness supports local OCR and provider-based analysis of user-selected still images; live continuous scene understanding from the camera is not implemented.
+- Awareness supports local OCR and provider-based analysis of camera-captured still images; in-app gallery/file selection is intentionally unavailable, and live continuous scene understanding from the camera is not implemented.
 - Agent mode can route a command through the authenticated Cloudflare Worker and propose one of five allowlisted Android intents (browser, dialer, SMS draft, email draft, Maps); every action requires an in-app confirmation and the app validates its arguments. This is a limited tool-using agent, not unrestricted phone control.
 - Skills runtime currently provides a small built-in set of confirmed Android intents, not a downloadable third-party plugin runtime. SMS and email open composers; PORI does not send messages itself.
 - Character controls currently include voice output and theme; richer personality and voice configuration remain future work.
