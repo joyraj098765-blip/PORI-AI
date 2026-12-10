@@ -188,15 +188,8 @@ internal fun PoriNeonBottomNavigation(
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        @Composable
-        fun Nav(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, click: () -> Unit) {
-            Column(Modifier.clickable(onClick = click).padding(horizontal = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(icon, contentDescription = label, tint = if (selected) PoriNeonBlue else PoriSoftText.copy(alpha = 0.6f))
-                Text(label, color = if (selected) PoriNeonBlue else PoriSoftText.copy(alpha = 0.6f), fontSize = 9.sp)
-            }
-        }
-        Nav("Home", Icons.Filled.Home, activePanel == "HOME" && !settingsOpen) { onPanel("HOME") }
-        Nav("Chat", Icons.Filled.Chat, activePanel == "CHAT" && !settingsOpen) { onPanel("CHAT") }
+        PoriNeonNavItem("Home", Icons.Filled.Home, activePanel == "HOME" && !settingsOpen) { onPanel("HOME") }
+        PoriNeonNavItem("Chat", Icons.Filled.Chat, activePanel == "CHAT" && !settingsOpen) { onPanel("CHAT") }
         Surface(
             modifier = Modifier.size(52.dp).clickable(onClick = onMic),
             shape = CircleShape,
@@ -207,7 +200,20 @@ internal fun PoriNeonBottomNavigation(
                 Icon(if (listening) Icons.Filled.Stop else Icons.Filled.Mic, contentDescription = "Voice", tint = Color.White)
             }
         }
-        Nav("Dashboard", Icons.Filled.Dashboard, activePanel == "DASHBOARD" && !settingsOpen) { onPanel("DASHBOARD") }
-        Nav("Settings", Icons.Filled.Settings, settingsOpen) { onSettings() }
+        PoriNeonNavItem("Dashboard", Icons.Filled.Dashboard, activePanel == "DASHBOARD" && !settingsOpen) { onPanel("DASHBOARD") }
+        PoriNeonNavItem("Settings", Icons.Filled.Settings, settingsOpen) { onSettings() }
+    }
+}
+
+@Composable
+private fun PoriNeonNavItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Column(Modifier.clickable(onClick = onClick).padding(horizontal = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, contentDescription = label, tint = if (selected) PoriNeonBlue else PoriSoftText.copy(alpha = 0.6f))
+        Text(label, color = if (selected) PoriNeonBlue else PoriSoftText.copy(alpha = 0.6f), fontSize = 9.sp)
     }
 }
