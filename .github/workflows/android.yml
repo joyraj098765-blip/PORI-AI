@@ -40,7 +40,6 @@ jobs:
         run: gradle :app:testDebugUnitTest
 
       - name: Prepare stable debug signing key
-        if: ${{ secrets.PORI_DEBUG_KEYSTORE_BASE64 != '' }}
         env:
           PORI_DEBUG_KEYSTORE_BASE64: ${{ secrets.PORI_DEBUG_KEYSTORE_BASE64 }}
         run: |
