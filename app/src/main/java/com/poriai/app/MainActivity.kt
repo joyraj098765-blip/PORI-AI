@@ -198,6 +198,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var avatarState by remember { mutableStateOf(PoriAvatarState.IDLE) }
     val context = LocalContext.current
     val settingsStore = remember { PoriSettingsStore(context) }
+    val autonomousSessionStore = remember { PoriAgentSessionStore(context) }
     val companionStore = remember { PoriCompanionStore(context) }
     var companionSettings by remember { mutableStateOf(companionStore.load()) }
     var emotionCheckRequested by remember { mutableStateOf(false) }
@@ -246,6 +247,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var memoryDraft by remember { mutableStateOf("") }
     var memoryRevision by remember { mutableIntStateOf(0) }
     var agentMode by remember { mutableStateOf(false) }
+    var autonomousMode by remember { mutableStateOf(false) }
     var pendingAgentAction by remember { mutableStateOf<PoriPendingAgentAction?>(null) }
     var activeBrainModuleIds by remember { mutableStateOf(setOf<Int>()) }
     var voiceOutputEnabled by remember { mutableStateOf(true) }
@@ -370,7 +372,46 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                 )
                 activeBrainModuleIds = brainRun.activeModuleIds
                 val currentSettings = settingsStore.load()
-                val reply = if (agentMode && currentSettings.agentWorkerUrl.isNotBlank()) {
+                val reply = if (agentMode && autonomousMode) {
+                    if (currentSettings.agentWorkerUrl.isBlank() || currentSettings.agentWorkerToken.isBlank()) {
+                        throw IllegalStateException("Antigravity ব্যবহার করতে Settings-এ Worker URL ও Access Token সেট করো।")
+                    }
+                    val previousSession = autonomousSessionStore.load()
+                    var interaction = PoriAntigravityClient.start(
+                        currentSettings.agentWorkerUrl,
+                        currentSettings.agentWorkerToken,
+                        question,
+                        previousSession
+                    )
+                    if (interaction.interactionId.isBlank()) {
+                        throw IllegalStateException("Antigravity Agent Interaction ID দেয়নি।")
+                    }
+                    messages.add(ChatMessage("Antigravity Agent দূরবর্তী নিরাপদ Sandbox-এ কাজ শুরু করেছে।", false))
+                    var checks = 0
+                    while (interaction.status == "in_progress" && checks < 120) {
+                        kotlinx.coroutines.delay(5000)
+                        interaction = PoriAntigravityClient.status(
+                            currentSettings.agentWorkerUrl,
+                            currentSettings.agentWorkerToken,
+                            interaction.interactionId
+                        )
+                        checks++
+                    }
+                    if (interaction.status == "completed") {
+                        val environmentId = interaction.environmentId
+                        if (!environmentId.isNullOrBlank()) {
+                            autonomousSessionStore.save(PoriAutonomousSession(interaction.interactionId, environmentId))
+                        }
+                        val output = interaction.outputText.ifBlank { "Antigravity Agent কাজ শেষ করেছে, তবে কোনো Text Output দেয়নি।" }
+                        messages.add(ChatMessage(output, false))
+                        output
+                    } else if (interaction.status == "in_progress") {
+                        messages.add(ChatMessage("Antigravity Agent এখনও কাজ করছে। Interaction ID: ${interaction.interactionId}। পরে আবার Agent Status পরীক্ষা করতে হবে।", false))
+                        "Antigravity Agent কাজ চালিয়ে যাচ্ছে।"
+                    } else {
+                        throw IllegalStateException(interaction.error ?: "Antigravity Agent কাজ শেষ করেছে: ${interaction.status}")
+                    }
+                } else if (agentMode && currentSettings.agentWorkerUrl.isNotBlank()) {
                     val agentContext = conversation.dropLast(1).takeLast(12)
                         .joinToString("\n") { "${it.role}: ${it.text.take(1800)}" }
                     val route = PoriAgentWorkerClient.route(
@@ -563,16 +604,34 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 "REMINDER" -> PoriReminderPanel()
                                 "GOALS" -> PoriGoalPanel()
                                 "AGENT" -> {
-                                    Text("PORI Autonomous Agent", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                     Text(
-                                         if (settingsStore.load().agentWorkerUrl.isNotBlank() && settingsStore.load().agentWorkerToken.isNotBlank())
-                                             "Worker Agent চালু থাকলে PORI কমান্ড বুঝে অনুমোদিত Android টুল বেছে নেবে। কোনো বাহ্যিক কাজের আগে তোমার নিশ্চিতকরণ লাগবে।"
-                                         else
-                                             "Worker URL সেট না করা পর্যন্ত Agent Mode Planner, Specialist ও Reviewer ব্যবহার করবে। Worker URL Settings-এ যোগ করলে অনুমোদিত Android টুল নির্বাচন সক্রিয় হবে।",
-                                         color = Color(0xFFB6C8D2), fontSize = 11.sp
-                                     )
-                                     Text("সমর্থিত: Browser, Dialer, SMS draft, Email draft, Maps search। কল বা মেসেজ নিজে থেকে পাঠানো হবে না।", color = Color(0xFF9DB8C9), fontSize = 10.sp)
-                                     Button(onClick = { agentMode = !agentMode }) { Text(if (agentMode) "Agent Mode বন্ধ" else "Agent Mode চালু") }
+                                    Text("PORI Hybrid Autonomous Agent", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "Standard Agent: Gemini Worker দিয়ে Android-এর অনুমোদিত Tool বেছে নেবে।",
+                                        color = Color(0xFFB6C8D2), fontSize = 11.sp
+                                    )
+                                    Text("Antigravity Agent: Google Remote Linux Sandbox-এ কোড লিখবে, ফাইল তৈরি করবে, পরীক্ষা চালাবে ও ওয়েব গবেষণা করবে।", color = Color(0xFF9DB8C9), fontSize = 10.sp)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Agent Mode", color = Color(0xFFDAE9F0), fontSize = 12.sp)
+                                        Switch(checked = agentMode, onCheckedChange = { agentMode = it })
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Antigravity Remote Agent", color = Color(0xFFDAE9F0), fontSize = 12.sp)
+                                        Switch(checked = autonomousMode, onCheckedChange = {
+                                            autonomousMode = it
+                                            if (it) agentMode = true
+                                        })
+                                    }
+                                    Text(
+                                        if (autonomousMode) "চালু: এখন পাঠানো কাজ Remote Sandbox-এ সম্পাদিত হবে।" else "বন্ধ: স্বাভাবিক Gemini Tool Router ব্যবহার হবে।",
+                                        color = if (autonomousMode) Color(0xFF70F5D0) else Color(0xFFB6C8D2), fontSize = 10.sp
+                                    )
+                                    Text("আগে Settings-এ Worker URL ও Access Token সেভ করো। Remote Agent-কে পাসওয়ার্ড, API Key বা গোপন Token দেবে না।", color = Color(0xFFFFC477), fontSize = 10.sp)
+                                    val savedSession = autonomousSessionStore.load()
+                                    if (savedSession != null) {
+                                        Text("আগের Remote Workspace সংযুক্ত আছে। পরবর্তী Agent কাজ একই Workspace-এ চালিয়ে যাবে।", color = Color(0xFF9DB8C9), fontSize = 10.sp)
+                                        TextButton(onClick = { autonomousSessionStore.clear() }) { Text("Remote Workspace ভুলে যাও", color = Color(0xFFFF8EAA)) }
+                                    }
+                                    Button(onClick = { agentMode = !agentMode }) { Text(if (agentMode) "Agent Mode বন্ধ" else "Agent Mode চালু") }
                                 }
                                 "AWARENESS" -> {
                                     PoriVisionPanel(analysisPrompt = if (emotionCheckRequested) "এই ছবিতে যদি মানুষের মুখ স্পষ্ট থাকে, শুধু দৃশ্যমান মুখের অভিব্যক্তি (যেমন হাসি/ভ্রু কুঁচকানো) নিরপেক্ষভাবে বর্ণনা করো। ব্যক্তির প্রকৃত অনুভূতি বা মানসিক অবস্থা নিশ্চিত করে বলবে না; সম্ভাব্য ব্যাখ্যা হিসেবে বলবে এবং ব্যবহারকারীকে নিজে কেমন অনুভব করছে জিজ্ঞেস করবে। মুখ না থাকলে তা জানাও।" else null) { image ->

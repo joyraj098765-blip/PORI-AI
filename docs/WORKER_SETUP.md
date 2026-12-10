@@ -72,6 +72,41 @@ The app accepts only these locally implemented tool names:
 
 Every selected action is shown in an Android confirmation dialog. Unknown tools and missing arguments are rejected. Android validates inputs before opening the target app.
 
+## Antigravity autonomous tasks
+
+PORI also exposes Google's managed Antigravity agent through the same authenticated Worker. This is a separate task-execution path; it does not replace the existing fast Gemini router or the Android confirmation flow.
+
+Start a task:
+
+```http
+POST /autonomous
+Authorization: Bearer <PORI_AGENT_TOKEN>
+Content-Type: application/json
+
+{"task":"Write a Python script that creates fibonacci.txt with the first 20 Fibonacci numbers, then read and print the file."}
+```
+
+The Worker starts `antigravity-preview-09-2026` in a Google-hosted remote Linux environment with background execution and returns an `interaction_id`, `environment_id`, and `status`.
+
+Check progress:
+
+```http
+GET /autonomous/<interaction_id>
+Authorization: Bearer <PORI_AGENT_TOKEN>
+```
+
+When status becomes `completed`, read `output_text`. To continue working in the same sandbox with its files intact, start another task and include both `previous_interaction_id` and `environment_id` from the completed interaction:
+
+```json
+{
+  "task": "Read fibonacci.txt and also create a short README for it.",
+  "previous_interaction_id": "<previous interaction ID>",
+  "environment_id": "<environment ID>"
+}
+```
+
+The existing `GEMINI_API_KEY` Worker secret is reused. No new API key or Android-side Gemini key is needed. The Android app UI does not yet expose this task endpoint; this backend step must be deployed and tested before enabling it in the app. Agent sandbox tasks can execute code and access the web, so only submit tasks you intend to authorize. Do not send passwords, private tokens, or other secrets as task input.
+
 ## Remaining verification
 
 After deployment, enter the Worker URL and bearer token in app Settings, make a normal agent request, and test each supported action on a physical Android device. A successful GitHub deployment alone does not prove live Gemini routing or device behavior; those checks must be performed separately.

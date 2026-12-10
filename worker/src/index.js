@@ -1,6 +1,6 @@
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Access-Control-Max-Age": "86400"
 };
@@ -63,7 +63,12 @@ export default {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
-    if (request.method !== "POST") {
+    const url = new URL(request.url);
+    const isAutonomousPath = url.pathname === "/autonomous" || url.pathname.startsWith("/autonomous/");
+    if (isAutonomousPath && request.method !== "POST" && request.method !== "GET") {
+      return jsonResponse({ error: "Use POST to start a task or GET to check its status" }, 405);
+    }
+    if (!isAutonomousPath && request.method !== "POST") {
       return jsonResponse({ error: "Use POST method" }, 405);
     }
 
@@ -75,6 +80,93 @@ export default {
     const suppliedToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
     if (!safeEqual(suppliedToken, expectedToken)) {
       return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+
+    const apiKey = env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return jsonResponse({ error: "GEMINI_API_KEY is not configured on the Worker" }, 503);
+    }
+
+    if (isAutonomousPath) {
+      const interactionsUrl = "https://generativelanguage.googleapis.com/v1beta/interactions";
+      if (request.method === "GET") {
+        const interactionId = decodeURIComponent(url.pathname.slice("/autonomous/".length));
+        if (!/^[A-Za-z0-9_-]{1,200}$/.test(interactionId)) {
+          return jsonResponse({ error: "Invalid interaction ID" }, 400);
+        }
+        try {
+          const response = await fetch(`${interactionsUrl}/${encodeURIComponent(interactionId)}`, {
+            method: "GET",
+            headers: { "x-goog-api-key": apiKey }
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            return jsonResponse({ error: data?.error?.message || `Gemini Agent status error (${response.status})` }, 502);
+          }
+          return jsonResponse({
+            interaction_id: data.id || interactionId,
+            environment_id: data.environment_id || null,
+            status: data.status || "unknown",
+            output_text: typeof data.output_text === "string" ? data.output_text : "",
+            error: data.error?.message || null
+          });
+        } catch {
+          return jsonResponse({ error: "Gemini Agent status could not be reached" }, 502);
+        }
+      }
+
+      let agentBody;
+      try {
+        agentBody = await request.json();
+      } catch {
+        return jsonResponse({ error: "Invalid JSON request body" }, 400);
+      }
+      const task = typeof agentBody.task === "string" ? agentBody.task.trim() : "";
+      const previousInteractionId = typeof agentBody.previous_interaction_id === "string"
+        ? agentBody.previous_interaction_id.trim() : "";
+      const environmentId = typeof agentBody.environment_id === "string" ? agentBody.environment_id.trim() : "";
+      if (!task) return jsonResponse({ error: "A task is required" }, 400);
+      if (task.length > 8000) return jsonResponse({ error: "Task is too large (max 8000 characters)" }, 413);
+      if (Boolean(previousInteractionId) !== Boolean(environmentId)) {
+        return jsonResponse({ error: "Both previous_interaction_id and environment_id are required to continue a session" }, 400);
+      }
+      if (previousInteractionId && !/^[A-Za-z0-9_-]{1,200}$/.test(previousInteractionId)) {
+        return jsonResponse({ error: "Invalid previous interaction ID" }, 400);
+      }
+      if (environmentId && !/^[A-Za-z0-9_-]{1,200}$/.test(environmentId)) {
+        return jsonResponse({ error: "Invalid environment ID" }, 400);
+      }
+
+      const payload = {
+        agent: "antigravity-preview-09-2026",
+        input: task,
+        environment: environmentId || "remote",
+        background: true
+      };
+      if (previousInteractionId) payload.previous_interaction_id = previousInteractionId;
+
+      try {
+        const response = await fetch(interactionsUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          return jsonResponse({ error: data?.error?.message || `Gemini Agent start error (${response.status})` }, 502);
+        }
+        return jsonResponse({
+          interaction_id: data.id || null,
+          environment_id: data.environment_id || environmentId || null,
+          status: data.status || "in_progress",
+          output_text: typeof data.output_text === "string" ? data.output_text : ""
+        }, 202);
+      } catch {
+        return jsonResponse({ error: "Gemini Agent could not be reached" }, 502);
+      }
     }
 
     let body;
@@ -95,11 +187,6 @@ export default {
 
     if (command.length > 8000 || toolsSpec.length > 20000 || screenContext.length > 12000 || conversationContext.length > 12000) {
       return jsonResponse({ error: "Request is too large" }, 413);
-    }
-
-    const apiKey = env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return jsonResponse(fallbackResponse("Cloudflare Worker-এ GEMINI_API_KEY সেট করা হয়নি।"), 500);
     }
 
     const systemPrompt = `
