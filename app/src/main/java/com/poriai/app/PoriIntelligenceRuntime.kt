@@ -127,7 +127,7 @@ internal object PoriIntelligenceRuntime {
         val q = question.lowercase(Locale.ROOT)
         val ids = linkedSetOf<Int>()
         fun has(vararg words: String) = words.any { q.contains(it) }
-        if (has("তৈরি", "পরিকল্পনা", "plan", "build", "করো", "কাজ")) ids.addAll(listOf(5, 7, 21, 26, 38, 39, 42))
+        if (has("তৈরি", "পরিকল্পনা", "plan", "build", "করো", "কাজ")) ids.addAll(listOf(5, 7, 21, 26, 38, 39))
         if (has("কেন", "কারণ", "ফলাফল", "why", "cause")) ids.addAll(listOf(16, 18, 20))
         if (has("সত্য", "যাচাই", "তথ্য", "source", "verify", "research")) ids.addAll(listOf(22, 31, 44))
         if (has("ছবি", "দেখো", "image", "visual", "ক্যামেরা")) ids.addAll(listOf(11, 30, 34))
