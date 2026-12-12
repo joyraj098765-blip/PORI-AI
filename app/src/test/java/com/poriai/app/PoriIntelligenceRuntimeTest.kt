@@ -35,6 +35,18 @@ class PoriIntelligenceRuntimeTest {
         assertFalse(21 in run.activeModuleIds)
     }
 
+    @Test fun genericPlanningDoesNotActivateDecisionIntelligence() {
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "একটি কাজের পরিকল্পনা তৈরি করো",
+            conversation = listOf(PoriChatMessage("user", "একটি কাজের পরিকল্পনা তৈরি করো")),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        assertTrue(5 in run.activeModuleIds)
+        assertFalse(42 in run.activeModuleIds)
+    }
+
     @Test fun doesNotClaimResourceOptimizationFromMetricsAlone() {
         val run = PoriIntelligenceRuntime.prepare(
             question = "আমার ফোনের battery performance কেমন",
