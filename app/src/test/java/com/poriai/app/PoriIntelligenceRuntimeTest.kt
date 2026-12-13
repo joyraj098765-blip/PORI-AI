@@ -6,6 +6,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PoriIntelligenceRuntimeTest {
+    @Test fun decisionAssessmentIsAttachedToRuntimePromptAndActivatesDecisionModule() {
+        val assessment = PoriIntelligenceRuntime.assessDecision(
+            criteria = listOf(PoriDecisionCriterion("quality", 1.0, PoriCriterionDirection.BENEFIT)),
+            options = listOf(
+                PoriDecisionOption("A", mapOf("quality" to 90.0)),
+                PoriDecisionOption("B", mapOf("quality" to 70.0))
+            )
+        )
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "দুটি বিকল্পের মধ্যে সিদ্ধান্ত নিতে সাহায্য করো",
+            conversation = listOf(PoriChatMessage("user", "দুটি বিকল্পের মধ্যে সিদ্ধান্ত নিতে সাহায্য করো")),
+            memories = emptyList(),
+            agentMode = false,
+            decisionAssessment = assessment
+        )
+
+        assertEquals("A", run.decisionAssessment?.leadingOptionId)
+        assertTrue(20 in run.activeModuleIds)
+        assertTrue(run.promptMessages.first().text.contains("Deterministic decision assessment"))
+        assertTrue(run.promptMessages.first().text.contains("Option A"))
+    }
+
     @Test fun activatesOnlyIntegratedModulesRelevantToTheRequest() {
         val run = PoriIntelligenceRuntime.prepare(
             question = "গণিতের হিসাব calculate 12 + 4",
