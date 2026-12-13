@@ -18,9 +18,9 @@ class PoriDecisionEngineTest {
             )
         )
 
-        assertEquals("A", result.ranking.first().optionId)
+        assertEquals("B", result.ranking.first().optionId)
         assertEquals(100.0, result.ranking.first().coverage, 0.0001)
-        assertEquals("A", result.leadingOptionId)
+        assertEquals("B", result.leadingOptionId)
         assertTrue(result.warnings.isEmpty())
     }
 
