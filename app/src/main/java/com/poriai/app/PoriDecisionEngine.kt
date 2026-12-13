@@ -68,8 +68,8 @@ internal object PoriDecisionEngine {
         val results = options.map { option ->
             var weightedScore = 0.0
             var availableWeight = 0.0
-            criteria.forEach { criterion ->
-                val raw = option.scores[criterion.id] ?: return@forEach
+            criteria.forEach criterionLoop@{ criterion ->
+                val raw = option.scores[criterion.id] ?: return@criterionLoop
                 val normalized = when (criterion.direction) {
                     PoriCriterionDirection.BENEFIT -> raw
                     PoriCriterionDirection.COST -> 100.0 - raw
