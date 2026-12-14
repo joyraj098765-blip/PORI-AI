@@ -107,7 +107,7 @@ object PoriAiClient {
     ): String {
         val contents = JSONArray()
         val systemText = messages.filter { it.role == "system" || it.role == "developer" }
-            .joinToString("\\n\\n") { it.text }
+            .joinToString("\n\n") { it.text }
         messages.filterNot { it.role == "system" || it.role == "developer" }.forEach { message ->
             val role = if (message.role == "assistant") "model" else "user"
             contents.put(JSONObject().put("role", role)
