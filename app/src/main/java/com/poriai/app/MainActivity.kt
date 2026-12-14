@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
         speechRecognizer = recognizer
         speechStateListener = onState
         val errorCallback = onError
+        var bestPartialResult = ""
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { onState(true) }
             override fun onBeginningOfSpeech() { onState(true) }
@@ -81,32 +82,57 @@ class MainActivity : ComponentActivity() {
             override fun onError(error: Int) {
                 releaseSpeechRecognizer()
                 onState(false)
-                if (PoriNetworkGate.isOnline(this@MainActivity)) {
-                    errorCallback("ভয়েস শনাক্ত করা যায়নি (কোড $error)। আবার চেষ্টা করো।")
-                } else {
+                if (!PoriNetworkGate.isOnline(this@MainActivity)) {
                     errorCallback("ইন্টারনেট বিচ্ছিন্ন — মাইক্রোফোন বন্ধ করা হয়েছে।")
+                    return
                 }
+                if (error == SpeechRecognizer.ERROR_NO_MATCH && bestPartialResult.isNotBlank()) {
+                    onResult(bestPartialResult)
+                    return
+                }
+                errorCallback(speechRecognitionErrorMessage(error))
             }
             override fun onResults(results: Bundle?) {
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()?.trim().orEmpty()
                 releaseSpeechRecognizer()
                 onState(false)
-                if (spoken.isNotBlank()) onResult(spoken)
+                (spoken.ifBlank { bestPartialResult }).takeIf { it.isNotBlank() }?.let(onResult)
             }
-            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onPartialResults(partialResults: Bundle?) {
+                bestPartialResult = partialResults
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()?.trim().orEmpty()
+            }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         }
         runCatching { recognizer.startListening(intent) }.onFailure {
             releaseSpeechRecognizer()
             onState(false)
             onError("ভয়েস ইনপুট চালু করা যায়নি: ${it.message}")
         }
+    }
+
+    private fun speechRecognitionErrorMessage(error: Int): String = when (error) {
+        SpeechRecognizer.ERROR_AUDIO -> "মাইক্রোফোন থেকে পরিষ্কার অডিও পাওয়া যায়নি। মাইক্রোফোন পরীক্ষা করে আবার চেষ্টা করো।"
+        SpeechRecognizer.ERROR_CLIENT -> "ভয়েস ইনপুট বন্ধ হয়ে গেছে। আবার মাইক্রোফোন চাপো।"
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "মাইক্রোফোনের অনুমতি নেই। Android Settings থেকে অনুমতি দাও।"
+        SpeechRecognizer.ERROR_NETWORK -> "Speech Recognition সার্ভিসে নেটওয়ার্ক সমস্যা হয়েছে।"
+        SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech Recognition সার্ভারের উত্তর পেতে সময় শেষ হয়েছে।"
+        SpeechRecognizer.ERROR_NO_MATCH -> "কোনো স্পষ্ট কথা শনাক্ত হয়নি। মাইক্রোফোনের কাছে ধীরে ও পরিষ্কারভাবে আবার বলো।"
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "ভয়েস শনাক্তকরণ ব্যস্ত আছে। কয়েক সেকেন্ড পরে আবার চেষ্টা করো।"
+        SpeechRecognizer.ERROR_SERVER -> "Speech Recognition সার্ভারে সমস্যা হয়েছে। পরে আবার চেষ্টা করো।"
+        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "কোনো কথা শোনা যায়নি। মাইক্রোফোন চালু রেখে কথা বলো।"
+        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "এই Speech Recognition সার্ভিসে বাংলা (বাংলাদেশ) ভাষা উপলভ্য নয়। ফোনের Speech Services-এ বাংলা ভাষা ইনস্টল বা সক্রিয় করো।"
+        else -> "ভয়েস ইনপুটে সমস্যা হয়েছে (কোড $error)। আবার চেষ্টা করো।"
     }
 
     internal fun stopSpeechRecognition(onState: ((Boolean) -> Unit)? = null) {
