@@ -6,6 +6,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PoriIntelligenceRuntimeTest {
+    @Test fun brainPromptPrioritizesDirectLowLatencyReplies() {
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "হ্যালো",
+            conversation = listOf(PoriChatMessage("user", "হ্যালো")),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        assertTrue(run.promptMessages.first().text.contains("Fast response"))
+        assertTrue(run.promptMessages.first().text.contains("avoid filler"))
+    }
+
     @Test fun activatesOnlyIntegratedModulesRelevantToTheRequest() {
         val run = PoriIntelligenceRuntime.prepare(
             question = "গণিতের হিসাব calculate 12 + 4",
