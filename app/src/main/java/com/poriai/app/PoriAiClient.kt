@@ -48,6 +48,170 @@ object PoriAiClient {
             )
         }
 
+    /**
+     * Streams the first available model tokens to the UI so the user sees a reply
+     * as soon as the provider starts generating it. Falls back to the regular
+     * non-streaming endpoint when a compatible provider does not expose SSE.
+     */
+    suspend fun chatStreaming(
+        messages: List<PoriChatMessage>,
+        settings: PoriSettings,
+        onDelta: (String) -> Unit
+    ): String = withContext(Dispatchers.IO) {
+        require(settings.apiKey.isNotBlank()) { "সেটিংসে API Key যোগ করো।" }
+        require(settings.model.isNotBlank()) { "সেটিংসে Model ID লিখো।" }
+        require(messages.isNotEmpty()) { "কোনো মেসেজ পাওয়া যায়নি।" }
+
+        var lastError: Exception? = null
+        for (attempt in 1..MAX_ATTEMPTS) {
+            val emitted = StringBuilder()
+            try {
+                val answer = when (settings.provider) {
+                    PoriProvider.GEMINI -> streamGemini(messages, settings) { delta ->
+                        emitted.append(delta)
+                        withContext(Dispatchers.Main) { onDelta(delta) }
+                    }
+                    PoriProvider.OPENAI_COMPATIBLE -> streamOpenAiCompatible(messages, settings) { delta ->
+                        emitted.append(delta)
+                        withContext(Dispatchers.Main) { onDelta(delta) }
+                    }
+                }
+                if (answer.isBlank()) throw IOException("AI খালি উত্তর দিয়েছে।")
+                return@withContext answer
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                lastError = error
+                if (emitted.isNotEmpty()) {
+                    throw IOException("উত্তরের মাঝখানে সংযোগ বিচ্ছিন্ন হয়েছে। আবার পাঠালে নতুন করে চেষ্টা হবে।", error)
+                }
+                if (error is ApiResponseException && error.statusCode in setOf(404, 405, 501)) {
+                    val fallback = chat(messages, settings)
+                    withContext(Dispatchers.Main) { onDelta(fallback) }
+                    return@withContext fallback
+                }
+                val retryable = error !is ApiResponseException ||
+                    error.statusCode == 408 || error.statusCode == 409 ||
+                    error.statusCode == 429 || error.statusCode in 500..599
+                if (!retryable || attempt == MAX_ATTEMPTS) break
+                delay(700L * attempt)
+            }
+        }
+        throw IOException(lastError?.message ?: "AI সার্ভিসে সংযোগ করা যায়নি।", lastError)
+    }
+
+    private suspend fun streamGemini(
+        messages: List<PoriChatMessage>,
+        settings: PoriSettings,
+        onDelta: suspend (String) -> Unit
+    ): String {
+        val contents = JSONArray()
+        val systemText = messages.filter { it.role == "system" || it.role == "developer" }
+            .joinToString("\\n\\n") { it.text }
+        messages.filterNot { it.role == "system" || it.role == "developer" }.forEach { message ->
+            val role = if (message.role == "assistant") "model" else "user"
+            contents.put(JSONObject().put("role", role)
+                .put("parts", JSONArray().put(JSONObject().put("text", message.text))))
+        }
+        if (contents.length() == 0) throw IOException("AI-তে পাঠানোর মতো user message নেই।")
+        val body = JSONObject().put("contents", contents)
+        if (systemText.isNotBlank()) {
+            body.put("systemInstruction", JSONObject().put(
+                "parts", JSONArray().put(JSONObject().put("text", systemText))
+            ))
+        }
+        val endpoint = "${settings.baseUrl.trimEnd('/')}/models/${settings.model}:streamGenerateContent?alt=sse"
+        return streamRequest(endpoint, body, "x-goog-api-key", settings.apiKey, ::parseGeminiDelta, onDelta)
+    }
+
+    private suspend fun streamOpenAiCompatible(
+        messages: List<PoriChatMessage>,
+        settings: PoriSettings,
+        onDelta: suspend (String) -> Unit
+    ): String {
+        val messageArray = JSONArray()
+        messages.forEach { message ->
+            messageArray.put(JSONObject().put("role", message.role).put("content", message.text))
+        }
+        val body = JSONObject()
+            .put("model", settings.model)
+            .put("messages", messageArray)
+            .put("temperature", 0.7)
+            .put("stream", true)
+        val endpoint = "${settings.baseUrl.trimEnd('/')}/chat/completions"
+        return streamRequest(endpoint, body, "Authorization", "Bearer ${settings.apiKey}", ::parseOpenAiDelta, onDelta)
+    }
+
+    private suspend fun streamRequest(
+        endpoint: String,
+        body: JSONObject,
+        authHeader: String,
+        authValue: String,
+        parseDelta: (String) -> String,
+        onDelta: suspend (String) -> Unit
+    ): String = withContext(Dispatchers.IO) {
+        require(URL(endpoint).protocol == "https") { "API Base URL অবশ্যই HTTPS হতে হবে।" }
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15_000
+            readTimeout = 45_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "text/event-stream")
+            setRequestProperty(authHeader, authValue.trim())
+        }
+        try {
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                val responseText = connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val providerMessage = runCatching {
+                    JSONObject(responseText).optJSONObject("error")?.optString("message").orEmpty()
+                }.getOrDefault("").take(240)
+                throw ApiResponseException(
+                    status,
+                    if (providerMessage.isNotBlank()) "API error ($status): $providerMessage"
+                    else "API error ($status). Key, model ও provider settings যাচাই করো।"
+                )
+            }
+            val answer = StringBuilder()
+            connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (!line.startsWith("data:")) continue
+                    val payload = line.substringAfter("data:").trim()
+                    if (payload.isEmpty() || payload == "[DONE]") continue
+                    val delta = parseDelta(payload)
+                    if (delta.isNotEmpty()) {
+                        answer.append(delta)
+                        onDelta(delta)
+                    }
+                }
+            }
+            answer.toString().trim()
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun parseGeminiDelta(payload: String): String = runCatching {
+        val parts = JSONObject(payload).optJSONArray("candidates")
+            ?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+            ?: return@runCatching ""
+        buildString {
+            for (index in 0 until parts.length()) {
+                val text = parts.optJSONObject(index)?.optString("text").orEmpty()
+                if (text.isNotBlank()) append(text)
+            }
+        }
+    }.getOrDefault("")
+
+    private fun parseOpenAiDelta(payload: String): String = runCatching {
+        JSONObject(payload).optJSONArray("choices")
+            ?.optJSONObject(0)?.optJSONObject("delta")
+            ?.opt("content") as? String ?: ""
+    }.getOrDefault("")
+
     suspend fun analyzeImage(bitmap: Bitmap, settings: PoriSettings, promptOverride: String? = null): String = withContext(Dispatchers.IO) {
         require(settings.apiKey.isNotBlank()) { "সেটিংসে API Key যোগ করো।" }
         val scaled = if (bitmap.width > 1600 || bitmap.height > 1600) {
