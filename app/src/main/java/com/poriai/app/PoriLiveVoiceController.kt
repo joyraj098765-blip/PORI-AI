@@ -64,6 +64,14 @@ internal class PoriLiveVoiceController(
             override fun onMessage(webSocket: WebSocket, text: String) {
                 try {
                     val root = JSONObject(text)
+                    val apiError = root.optJSONObject("error")
+                    if (apiError != null) {
+                        val code = apiError.optInt("code", -1)
+                        val message = apiError.optString("message", "অজানা Gemini API সমস্যা")
+                        onError("Gemini Live API ত্রুটি (কোড $code): $message")
+                        stop()
+                        return
+                    }
                     if (root.has("setupComplete")) {
                         onStatus("লাইভ শুনছি — কথা বলো")
                         startCapture()
@@ -119,11 +127,12 @@ internal class PoriLiveVoiceController(
                         System.arraycopy(buffer, 0, chunk, 0, count)
                         val packet = JSONObject().put(
                             "realtimeInput",
-                            JSONObject().put("mediaChunks", org.json.JSONArray().put(
+                            JSONObject().put(
+                                "audio",
                                 JSONObject()
                                     .put("mimeType", "audio/pcm;rate=16000")
                                     .put("data", Base64.encodeToString(chunk, Base64.NO_WRAP))
-                            ))
+                            )
                         )
                         socket?.send(packet.toString())
                     }
