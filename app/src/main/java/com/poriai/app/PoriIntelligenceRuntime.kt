@@ -88,6 +88,17 @@ internal object PoriIntelligenceRuntime {
                 append("\n\nপ্রাসঙ্গিক লোকাল স্মৃতি (শুধু প্রাসঙ্গিক হলে ব্যবহার করবে):\n")
                 append(recalled.joinToString("\n") { "- $it" })
             }
+            decisionAssessment?.let { assessment ->
+                append("\n\nDeterministic decision assessment (calculated from the supplied criteria and scores; explain as evidence, not as an automatic action):\n")
+                assessment.ranking.forEach { result ->
+                    val scoreText = result.score?.let { String.format(Locale.ROOT, "%.2f", it) } ?: "not scored"
+                    val coverageText = String.format(Locale.ROOT, "%.0f%%", result.coverage * 100.0)
+                    append("- Option ${result.optionId}: score=$scoreText, evidence coverage=$coverageText.\n")
+                }
+                assessment.leadingOptionId?.let { append("Leading option: Option $it.\n") }
+                    ?: append("No reliable leading option: do not force a recommendation.\n")
+                assessment.warnings.forEach { append("Warning: $it\n") }
+            }
         }
         val prompt = ArrayList<PoriChatMessage>()
         prompt.add(PoriChatMessage("system", systemContext))
