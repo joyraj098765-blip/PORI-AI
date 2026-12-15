@@ -45,7 +45,8 @@ internal class PoriLiveVoiceController(
         running.set(true)
         onStatus("Gemini Live-এ সংযোগ হচ্ছে…")
         val request = Request.Builder()
-            .url("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=$apiKey")
+            .url("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
+            .header("x-goog-api-key", apiKey)
             .build()
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -54,7 +55,7 @@ internal class PoriLiveVoiceController(
                         .put("model", "models/gemini-3.8-live")
                         .put("generationConfig", JSONObject().put("responseModalities", org.json.JSONArray().put("AUDIO")))
                         .put("systemInstruction", JSONObject().put("parts", org.json.JSONArray().put(
-                            JSONObject().put("text", "You are PORI, a warm, helpful multilingual voice assistant. Speak naturally and reply in the language the user uses.")
+                            JSONObject().put("text", "You are Emilia, the AI companion inside the PORI AI app. PORI AI is the app name; your companion name is Emilia. Never confuse the user's name with your own. Be warm, helpful, multilingual, and reply naturally in the language the user uses.")
                         )))
                     )
                 webSocket.send(setup.toString())
@@ -63,6 +64,14 @@ internal class PoriLiveVoiceController(
             override fun onMessage(webSocket: WebSocket, text: String) {
                 try {
                     val root = JSONObject(text)
+                    val apiError = root.optJSONObject("error")
+                    if (apiError != null) {
+                        val code = apiError.optInt("code", -1)
+                        val message = apiError.optString("message", "অজানা Gemini API সমস্যা")
+                        onError("Gemini Live API ত্রুটি (কোড $code): $message")
+                        stop()
+                        return
+                    }
                     if (root.has("setupComplete")) {
                         onStatus("লাইভ শুনছি — কথা বলো")
                         startCapture()
@@ -118,11 +127,12 @@ internal class PoriLiveVoiceController(
                         System.arraycopy(buffer, 0, chunk, 0, count)
                         val packet = JSONObject().put(
                             "realtimeInput",
-                            JSONObject().put("mediaChunks", org.json.JSONArray().put(
+                            JSONObject().put(
+                                "audio",
                                 JSONObject()
                                     .put("mimeType", "audio/pcm;rate=16000")
                                     .put("data", Base64.encodeToString(chunk, Base64.NO_WRAP))
-                            ))
+                            )
                         )
                         socket?.send(packet.toString())
                     }
