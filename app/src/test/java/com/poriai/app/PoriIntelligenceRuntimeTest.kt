@@ -95,9 +95,15 @@ class PoriIntelligenceRuntimeTest {
         assertFalse(16 in run.activeModuleIds)
         assertFalse(18 in run.activeModuleIds)
         assertFalse(22 in run.activeModuleIds)
-        assertTrue(prompt.contains("Relevant task modules: 20."))
-        assertFalse(prompt.contains("16, 18"))
-        assertFalse(prompt.contains("22"))
+        val advertisedLine = prompt.lineSequence()
+            .first { it.startsWith("Relevant task modules: ") }
+        val advertisedIds = advertisedLine.substringAfter(": ")
+            .trimEnd('.')
+            .split(",")
+            .mapNotNull { it.trim().toIntOrNull() }
+            .toSet()
+        assertTrue(20 in advertisedIds)
+        assertFalse(advertisedIds.any { it in setOf(16, 18, 22, 31, 44) })
     }
 
     @Test fun retrievesOnlyRelevantLocalMemories() {
