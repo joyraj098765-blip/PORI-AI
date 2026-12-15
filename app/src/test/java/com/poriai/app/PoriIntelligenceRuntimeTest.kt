@@ -95,6 +95,7 @@ class PoriIntelligenceRuntimeTest {
         assertFalse(16 in run.activeModuleIds)
         assertFalse(18 in run.activeModuleIds)
         assertFalse(22 in run.activeModuleIds)
+        assertTrue(prompt.contains("Relevant task modules: 20."))
         assertFalse(prompt.contains("16, 18"))
         assertFalse(prompt.contains("22"))
     }
