@@ -34,6 +34,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,7 +58,8 @@ internal fun PoriNavTile(
 ) {
     Row(
         modifier = Modifier
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
             .fillMaxWidth()
             .height(45.dp)
             .clip(RoundedCornerShape(7.dp))
@@ -66,12 +70,21 @@ internal fun PoriNavTile(
     ) {
         Text(symbol, color = tint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(5.dp))
-        Text(label, color = Color(0xFFE4F5F7), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.3.sp)
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            color = Color(0xFFE4F5F7),
+            fontSize = 6.5.sp,
+            lineHeight = 7.sp,
+            maxLines = 2,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.1.sp
+        )
     }
 }
 
 @Composable
-internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Modifier) {
+internal fun PoriHologramVisual(state: PoriAvatarState, mouthOpen: Float = 0f, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "pori-hologram")
     val pulse by transition.animateFloat(
         initialValue = 0.72f, targetValue = 1.12f,
@@ -210,6 +223,29 @@ internal fun PoriHologramVisual(state: PoriAvatarState, modifier: Modifier = Mod
                 )
             }
         }
-        Text(status, color = cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(status, color = cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            if (state == PoriAvatarState.SPEAKING) {
+                Row(
+                    modifier = Modifier.height(13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    repeat(7) { index ->
+                        val variation = if (index % 2 == 0) 1f else 0.62f
+                        Box(
+                            modifier = Modifier
+                                .width(2.dp)
+                                .height((2.5f + mouthOpen.coerceIn(0f, 1f) * 10f * variation).dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(cyan.copy(alpha = 0.55f + mouthOpen.coerceIn(0f, 1f) * 0.45f))
+                        )
+                    }
+                }
+            }
+        }
     }
 }
