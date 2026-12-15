@@ -11,7 +11,8 @@ internal data class PoriBrainRun(
     val promptMessages: List<PoriChatMessage>,
     val activeModuleIds: Set<Int>,
     val plan: List<String>,
-    val retrievedMemoryCount: Int
+    val retrievedMemoryCount: Int,
+    val decisionAssessment: PoriDecisionAssessment? = null
 )
 
 internal object PoriIntelligenceRuntime {
@@ -25,7 +26,8 @@ internal object PoriIntelligenceRuntime {
         memories: List<String>,
         agentMode: Boolean,
         goals: List<String> = emptyList(),
-        companionStyle: String = "NEUTRAL"
+        companionStyle: String = "NEUTRAL",
+        decisionAssessment: PoriDecisionAssessment? = null
     ): PoriBrainRun {
         val cleanQuestion = question.trim()
         val recent = conversation.takeLast(MAX_CONTEXT_MESSAGES)
@@ -39,6 +41,7 @@ internal object PoriIntelligenceRuntime {
         if (recalled.isNotEmpty()) active.add(4)
         if (agentMode) active.addAll(listOf(5, 9, 20, 26))
         if (goals.isNotEmpty()) active.add(39)
+        if (decisionAssessment != null) active.add(20)
         val instructions = buildString {
             append("PORI CORE OPERATING RULES:\n")
             append("You are the reasoning and language engine for PORI. Apply relevant capabilities below as real response procedures, not as claims of hidden consciousness.\n")
@@ -86,13 +89,30 @@ internal object PoriIntelligenceRuntime {
                 append("\n\nপ্রাসঙ্গিক লোকাল স্মৃতি (শুধু প্রাসঙ্গিক হলে ব্যবহার করবে):\n")
                 append(recalled.joinToString("\n") { "- $it" })
             }
+            decisionAssessment?.let { assessment ->
+                append("\n\nDeterministic decision assessment (calculated from the supplied criteria and scores; explain as evidence, not as an automatic action):\n")
+                assessment.ranking.forEach { result ->
+                    val scoreText = result.score?.let { String.format(Locale.ROOT, "%.2f", it) } ?: "not scored"
+                    val coverageText = String.format(Locale.ROOT, "%.0f%%", result.coverage * 100.0)
+                    append("- Option ${result.optionId}: score=$scoreText, evidence coverage=$coverageText.\n")
+                }
+                assessment.leadingOptionId?.let { append("Leading option: Option $it.\n") }
+                    ?: append("No reliable leading option: do not force a recommendation.\n")
+                assessment.warnings.forEach { append("Warning: $it\n") }
+            }
         }
         val prompt = ArrayList<PoriChatMessage>()
         prompt.add(PoriChatMessage("system", systemContext))
         // Gemini requires a user turn before model turns; the initial greeting is UI-only.
         prompt.addAll(bounded.dropWhile { it.role == "assistant" })
-        return PoriBrainRun(prompt, active, plan, recalled.size)
+        return PoriBrainRun(prompt, active, plan, recalled.size, decisionAssessment)
     }
+
+    /** Runs the deterministic decision evaluator through the intelligence runtime API. */
+    fun assessDecision(
+        criteria: List<PoriDecisionCriterion>,
+        options: List<PoriDecisionOption>
+    ): PoriDecisionAssessment = PoriDecisionEngine.evaluate(criteria, options)
 
     private fun classifyTask(question: String): Set<Int> {
         val q = question.lowercase(Locale.ROOT)
