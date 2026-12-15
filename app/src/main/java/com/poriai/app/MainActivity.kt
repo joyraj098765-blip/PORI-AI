@@ -82,7 +82,19 @@ class MainActivity : ComponentActivity() {
                 releaseSpeechRecognizer()
                 onState(false)
                 if (PoriNetworkGate.isOnline(this@MainActivity)) {
-                    errorCallback("ভয়েস শনাক্ত করা যায়নি (কোড $error)। আবার চেষ্টা করো।")
+                    val reason = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH ->
+                            "কথা স্পষ্টভাবে বোঝা যায়নি। একটু কাছে থেকে আবার বলো।"
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                            "কোনো কথা শোনা যায়নি। মাইক্রোফোন চালু রেখে আবার বলো।"
+                        SpeechRecognizer.ERROR_NETWORK,
+                        SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                            "ভয়েস সার্ভিসে সংযোগ হচ্ছে না। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করো।"
+                        SpeechRecognizer.ERROR_AUDIO ->
+                            "মাইক্রোফোনে সমস্যা হয়েছে। অন্য অ্যাপ মাইক্রোফোন ব্যবহার করছে কি না দেখো।"
+                        else -> "ভয়েস শনাক্ত করা যায়নি (কোড $error)। আবার চেষ্টা করো।"
+                    }
+                    errorCallback(reason)
                 } else {
                     errorCallback("ইন্টারনেট বিচ্ছিন্ন — মাইক্রোফোন বন্ধ করা হয়েছে।")
                 }
