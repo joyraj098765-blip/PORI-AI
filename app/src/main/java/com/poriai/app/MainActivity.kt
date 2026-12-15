@@ -82,7 +82,19 @@ class MainActivity : ComponentActivity() {
                 releaseSpeechRecognizer()
                 onState(false)
                 if (PoriNetworkGate.isOnline(this@MainActivity)) {
-                    errorCallback("ভয়েস শনাক্ত করা যায়নি (কোড $error)। আবার চেষ্টা করো।")
+                    val reason = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH ->
+                            "কথা স্পষ্টভাবে বোঝা যায়নি। একটু কাছে থেকে আবার বলো।"
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                            "কোনো কথা শোনা যায়নি। মাইক্রোফোন চালু রেখে আবার বলো।"
+                        SpeechRecognizer.ERROR_NETWORK,
+                        SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                            "ভয়েস সার্ভিসে সংযোগ হচ্ছে না। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করো।"
+                        SpeechRecognizer.ERROR_AUDIO ->
+                            "মাইক্রোফোনে সমস্যা হয়েছে। অন্য অ্যাপ মাইক্রোফোন ব্যবহার করছে কি না দেখো।"
+                        else -> "ভয়েস শনাক্ত করা যায়নি (কোড $error)। আবার চেষ্টা করো।"
+                    }
+                    errorCallback(reason)
                 } else {
                     errorCallback("ইন্টারনেট বিচ্ছিন্ন — মাইক্রোফোন বন্ধ করা হয়েছে।")
                 }
@@ -194,6 +206,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var showSettings by remember { mutableStateOf(false) }
     var activePanel by remember { mutableStateOf("CHAT") }
     var isLoading by remember { mutableStateOf(false) }
+    var streamingReply by remember { mutableStateOf("") }
     var autoSendVoice by remember { mutableStateOf(false) }
     var avatarState by remember { mutableStateOf(PoriAvatarState.IDLE) }
     val context = LocalContext.current
@@ -353,6 +366,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
         }
         messages.add(ChatMessage(question, true))
         input = ""
+        streamingReply = ""
         isLoading = true
         avatarState = PoriAvatarState.THINKING
         scope.launch {
@@ -390,18 +404,21 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                 } else if (agentMode) {
                     PoriMultiAgentOrchestrator.execute(brainRun, currentSettings)
                 } else {
-                    PoriAiClient.chat(brainRun.promptMessages, currentSettings)
+                    PoriAiClient.chatStreaming(brainRun.promptMessages, currentSettings) { delta ->
+                        streamingReply += delta
+                    }
                 }
                 if (!(agentMode && currentSettings.agentWorkerUrl.isNotBlank())) {
                     messages.add(ChatMessage(reply, false))
                 }
+                streamingReply = ""
                 if (voiceOutputEnabled) {
                     avatarState = PoriAvatarState.SPEAKING
                     onSpeak(reply)
-                    kotlinx.coroutines.delay((reply.length * 42L).coerceIn(1200L, 9000L))
                 }
                 avatarState = PoriAvatarState.IDLE
             } catch (error: Exception) {
+                streamingReply = ""
                 avatarState = PoriAvatarState.IDLE
                 val message = error.message ?: "AI সার্ভিসে সংযোগ করা যায়নি।"
                 messages.add(ChatMessage("দুঃখিত, $message", false))
@@ -853,7 +870,22 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         }
                     }
                     if (isLoading) {
-                        item { Text("PORI উত্তর তৈরি করছে…", color = muted, fontSize = 12.sp) }
+                        item {
+                            if (streamingReply.isBlank()) {
+                                Text("শুনেছি—এখনই উত্তর তৈরি করছি…", color = muted, fontSize = 12.sp)
+                            } else {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                                    Column(
+                                        modifier = Modifier.widthIn(max = 310.dp)
+                                            .background(surface, RoundedCornerShape(18.dp)).padding(13.dp)
+                                    ) {
+                                        Text("EMILIA", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(streamingReply, color = fg)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
