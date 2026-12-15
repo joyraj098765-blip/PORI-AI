@@ -71,7 +71,12 @@ class PoriLiveVoiceService : Service() {
                 if (controller == null) {
                     controller = PoriLiveVoiceController(
                         onStatus = { status -> updateNotification(status) },
-                        onError = { error -> updateNotification(error) }
+                        onError = { error ->
+                            updateNotification(error)
+                            stopVoiceSession()
+                            stopForeground(STOP_FOREGROUND_REMOVE)
+                            stopSelf()
+                        }
                     )
                     controller?.start(apiKey)
                 }
