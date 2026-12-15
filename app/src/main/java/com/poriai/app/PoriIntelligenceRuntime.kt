@@ -35,9 +35,10 @@ internal object PoriIntelligenceRuntime {
         val recalled = retrieveRelevantMemories(cleanQuestion, memories)
         val plan = createPlan(cleanQuestion)
         val taskModules = classifyTask(cleanQuestion)
-        // Only modules with an implemented local integration may appear as active.
+        // Keep planned capabilities out of both the active-module state and the model prompt.
+        val integratedTaskModules = taskModules.intersect(INTEGRATED_MODULE_IDS)
         val active = linkedSetOf(1, 2, 3, 8, 45)
-        active.addAll(taskModules.intersect(INTEGRATED_MODULE_IDS))
+        active.addAll(integratedTaskModules)
         if (recalled.isNotEmpty()) active.add(4)
         if (agentMode) active.addAll(listOf(5, 9, 20, 26))
         if (goals.isNotEmpty()) active.add(39)
@@ -60,7 +61,7 @@ internal object PoriIntelligenceRuntime {
             append("- Recovery: explain failures, preserve local history, and retry only transient requests with bounded attempts.\n")
             append("- Continuous improvement: use explicit user feedback; never silently rewrite models or erase user data.\n")
             append("Relevant task modules: ")
-            append(taskModules.sorted().joinToString(", "))
+            append(integratedTaskModules.sorted().joinToString(", "))
             append(".\n")
             append("- Companion style: ")
             append(companionStyle)

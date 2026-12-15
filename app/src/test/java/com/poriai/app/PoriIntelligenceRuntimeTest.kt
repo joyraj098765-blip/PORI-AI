@@ -81,6 +81,31 @@ class PoriIntelligenceRuntimeTest {
         assertFalse(43 in run.activeModuleIds)
     }
 
+    @Test fun plannedCapabilitiesAreNotAdvertisedInTheModelPrompt() {
+        val question = "কেন এই সমস্যাটি হচ্ছে এবং এর কারণ যাচাই করে ভবিষ্যৎ অনুমান করো"
+        val run = PoriIntelligenceRuntime.prepare(
+            question = question,
+            conversation = listOf(PoriChatMessage("user", question)),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        val prompt = run.promptMessages.first().text
+        assertTrue(20 in run.activeModuleIds)
+        assertFalse(16 in run.activeModuleIds)
+        assertFalse(18 in run.activeModuleIds)
+        assertFalse(22 in run.activeModuleIds)
+        val advertisedLine = prompt.lineSequence()
+            .first { it.startsWith("Relevant task modules: ") }
+        val advertisedIds = advertisedLine.substringAfter(": ")
+            .trimEnd('.')
+            .split(",")
+            .mapNotNull { it.trim().toIntOrNull() }
+            .toSet()
+        assertTrue(20 in advertisedIds)
+        assertFalse(advertisedIds.any { it in setOf(16, 18, 22, 31, 44) })
+    }
+
     @Test fun retrievesOnlyRelevantLocalMemories() {
         val run = PoriIntelligenceRuntime.prepare(
             question = "বাংলা ভাষায় উত্তর দাও",
