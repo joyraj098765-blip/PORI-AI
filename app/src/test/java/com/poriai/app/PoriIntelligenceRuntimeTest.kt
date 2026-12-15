@@ -6,6 +6,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PoriIntelligenceRuntimeTest {
+    @Test fun keepsEmiliaAsTheAssistantIdentityInsidePoriAi() {
+        val run = PoriIntelligenceRuntime.prepare(
+            question = "তোমার নাম কী?",
+            conversation = listOf(PoriChatMessage("user", "তোমার নাম কী?")),
+            memories = emptyList(),
+            agentMode = false
+        )
+
+        val systemPrompt = run.promptMessages.first().text
+        assertTrue(systemPrompt.contains("Your companion name is Emilia"))
+        assertTrue(systemPrompt.contains("PORI AI is the app/platform name"))
+        assertTrue(systemPrompt.contains("never claim the user is Emilia"))
+    }
+
+
     @Test fun decisionAssessmentIsAttachedToRuntimePromptAndActivatesDecisionModule() {
         val assessment = PoriIntelligenceRuntime.assessDecision(
             criteria = listOf(PoriDecisionCriterion("quality", 1.0, PoriCriterionDirection.BENEFIT)),
