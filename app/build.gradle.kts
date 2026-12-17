@@ -9,11 +9,13 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.poriai.app"
+        // Temporary side-by-side install ID so the new build can be installed
+        // without deleting the existing app or depending on its signing key.
+        applicationId = "com.poriai.app.install"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 1
+        versionName = "0.3.1-install"
     }
 
     signingConfigs {
