@@ -89,12 +89,13 @@ internal fun PoriMediaPanel(workerUrl: String, workerToken: String) {
                 val payload = JSONObject().put("media_action", action)
                 when (action) {
                     "higgsfield_create" -> {
-                        val input = JSONObject()
-                            .put("prompt", prompt.trim())
-                            .put("resolution", "720p")
-                            .put("generate_audio", true)
-                            .put("duration", 5)
-                            .put("aspect_ratio", "16:9")
+                        val input = JSONObject().put("prompt", prompt.trim())
+                        if (!modelPath.contains("image", ignoreCase = true)) {
+                            input.put("resolution", "720p")
+                                .put("generate_audio", true)
+                                .put("duration", 5)
+                                .put("aspect_ratio", "16:9")
+                        }
                         payload.put("model_path", modelPath.trim()).put("input", input)
                     }
                     "higgsfield_status" -> payload.put("request_id", requestId.trim())
@@ -138,7 +139,7 @@ internal fun PoriMediaPanel(workerUrl: String, workerToken: String) {
         when (provider) {
             "HIGGSFIELD" -> {
                 OutlinedTextField(value = modelPath, onValueChange = { modelPath = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Higgsfield model path") }, singleLine = true)
-                Text("Model-specific path ও input schema Higgsfield catalog থেকে যাচাই করে নাও। বর্তমান উদাহরণ text-to-video endpoint।")
+                Text("Image model path দিলে prompt-only input যাবে; video model path দিলে 720p, 5s, 16:9 input যাবে। Model-specific schema catalog-এ যাচাই করো।")
                 OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ভিডিওর prompt") }, minLines = 3)
                 Button(onClick = { pendingAction = "higgsfield_create" }, enabled = prompt.isNotBlank() && modelPath.isNotBlank() && !busy) { Text("ভিডিও তৈরি") }
                 OutlinedTextField(value = requestId, onValueChange = { requestId = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Request ID") }, singleLine = true)
