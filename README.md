@@ -36,7 +36,8 @@ The app encrypts the API key with an AES key held by Android Keystore. The key i
 
 - Microphone access is requested when voice features are started.
 - Camera access is requested when the Gesture panel is opened.
-- Notes, explicit memories, and chat history are stored locally in app preferences.
+- Notes, explicit memories, and chat history are stored locally by default in app preferences.
+- After email OTP sign-in, users may manually back up explicitly saved memories to Supabase. Backup is never automatic; Restore merges cloud memories into local storage. Chat history is not uploaded by the memory-backup controls.
 - Removing app data or uninstalling the app may remove these local records and the encrypted API key.
 - Live microphone capture is active only while the Live Voice feature is running in the app. Stop it from the Voice panel.
 
