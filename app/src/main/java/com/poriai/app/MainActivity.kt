@@ -694,18 +694,24 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 FilterChip(
                                     selected = provider == PoriProvider.GEMINI,
                                     onClick = {
+                                        val savedProfile = settingsStore.load(PoriProvider.GEMINI)
                                         provider = PoriProvider.GEMINI
-                                        model = "gemini-3.5-flash-lite"
-                                        baseUrl = "https://generativelanguage.googleapis.com/v1beta"
+                                        apiKey = savedProfile.apiKey
+                                        model = savedProfile.model
+                                        baseUrl = savedProfile.baseUrl
+                                        connectionTestStatus = ""
                                     },
                                     label = { Text("Gemini") }
                                 )
                                 FilterChip(
                                     selected = provider == PoriProvider.OPENAI_COMPATIBLE,
                                     onClick = {
+                                        val savedProfile = settingsStore.load(PoriProvider.OPENAI_COMPATIBLE)
                                         provider = PoriProvider.OPENAI_COMPATIBLE
-                                        model = "gpt-4o-mini"
-                                        baseUrl = "https://api.openai.com/v1"
+                                        apiKey = savedProfile.apiKey
+                                        model = savedProfile.model
+                                        baseUrl = savedProfile.baseUrl
+                                        connectionTestStatus = ""
                                     },
                                     label = { Text("OpenAI-compatible") }
                                 )
