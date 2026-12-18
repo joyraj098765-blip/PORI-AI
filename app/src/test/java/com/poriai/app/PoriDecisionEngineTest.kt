@@ -75,4 +75,31 @@ class PoriDecisionEngineTest {
             )
         )
     }
+    @Test fun rigProducesDistinctStateDrivenMotion() {
+        val idle = PoriAvatarRig.pose(PoriAvatarState.IDLE, 2f)
+        val listening = PoriAvatarRig.pose(PoriAvatarState.LISTENING, 2f)
+        val thinking = PoriAvatarRig.pose(PoriAvatarState.THINKING, 2f)
+        val speaking = PoriAvatarRig.pose(PoriAvatarState.SPEAKING, 2f)
+
+        assertTrue(idle != listening)
+        assertTrue(listening != thinking)
+        assertTrue(thinking != speaking)
+        assertTrue(speaking.leftUpperArm in -25f..25f)
+        assertTrue(speaking.rightForearm in -35f..35f)
+    }
+
+    @Test fun rigPoseRemainsFiniteAndBoundedForLongRunningSessions() {
+        for (state in PoriAvatarState.values()) {
+            val pose = PoriAvatarRig.pose(state, 1_000_000f)
+            val values = listOf(
+                pose.floatY, pose.headYaw, pose.headPitch, pose.headTilt,
+                pose.torsoSway, pose.leftUpperArm, pose.rightUpperArm,
+                pose.leftForearm, pose.rightForearm, pose.hairSway
+            )
+            assertTrue(values.all { it.isFinite() })
+            assertTrue(pose.headYaw in -10f..10f)
+            assertTrue(pose.headTilt in -8f..8f)
+        }
+    }
+
 }
