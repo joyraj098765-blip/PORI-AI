@@ -688,43 +688,47 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                             Text("API Key সেভ করতে নিচের Save API Key চাপুন।", color = muted, fontSize = 11.sp)
                             Text("Provider", color = muted, fontSize = 12.sp)
                             Text("স্বয়ংক্রিয় নির্বাচন: কোড/ডিবাগে OpenAI-compatible, গভীর বিশ্লেষণে Claude; সাধারণ কথায় নির্বাচিত Provider। শুধু সেভ করা API Key-সহ Provider-ই বেছে নেওয়া হবে।", color = muted, fontSize = 10.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = provider == PoriProvider.GEMINI,
-                                    onClick = {
-                                        val saved = settingsStore.load(PoriProvider.GEMINI)
-                                        provider = saved.provider
-                                        apiKey = saved.apiKey
-                                        model = saved.model
-                                        baseUrl = saved.baseUrl
-                                        connectionTestStatus = ""
-                                    },
-                                    label = { Text("Gemini") }
-                                )
-                                FilterChip(
-                                    selected = provider == PoriProvider.OPENAI_COMPATIBLE,
-                                    onClick = {
-                                        val saved = settingsStore.load(PoriProvider.OPENAI_COMPATIBLE)
-                                        provider = saved.provider
-                                        apiKey = saved.apiKey
-                                        model = saved.model
-                                        baseUrl = saved.baseUrl
-                                        connectionTestStatus = ""
-                                    },
-                                    label = { Text("OpenAI / OpenRouter") }
-                                )
-                                FilterChip(
-                                    selected = provider == PoriProvider.ANTHROPIC,
-                                    onClick = {
-                                        val saved = settingsStore.load(PoriProvider.ANTHROPIC)
-                                        provider = saved.provider
-                                        apiKey = saved.apiKey
-                                        model = saved.model
-                                        baseUrl = saved.baseUrl
-                                        connectionTestStatus = ""
-                                    },
-                                    label = { Text("Claude") }
-                                )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = provider == PoriProvider.GEMINI,
+                                        onClick = {
+                                            val saved = settingsStore.load(PoriProvider.GEMINI)
+                                            provider = saved.provider
+                                            apiKey = saved.apiKey
+                                            model = saved.model
+                                            baseUrl = saved.baseUrl
+                                            connectionTestStatus = ""
+                                        },
+                                        label = { Text("Gemini") }
+                                    )
+                                    FilterChip(
+                                        selected = provider == PoriProvider.OPENAI_COMPATIBLE,
+                                        onClick = {
+                                            val saved = settingsStore.load(PoriProvider.OPENAI_COMPATIBLE)
+                                            provider = saved.provider
+                                            apiKey = saved.apiKey
+                                            model = saved.model
+                                            baseUrl = saved.baseUrl
+                                            connectionTestStatus = ""
+                                        },
+                                        label = { Text("OpenAI / OpenRouter") }
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = provider == PoriProvider.ANTHROPIC,
+                                        onClick = {
+                                            val saved = settingsStore.load(PoriProvider.ANTHROPIC)
+                                            provider = saved.provider
+                                            apiKey = saved.apiKey
+                                            model = saved.model
+                                            baseUrl = saved.baseUrl
+                                            connectionTestStatus = ""
+                                        },
+                                        label = { Text("Claude") }
+                                    )
+                                }
                             }
                             if (provider == PoriProvider.OPENAI_COMPATIBLE) {
                                 Text("OpenRouter ব্যবহার করতে Base URL https://openrouter.ai/api/v1 এবং OpenRouter API Key দাও। Model ID-তে provider/model লিখবে।", color = muted, fontSize = 10.sp)
