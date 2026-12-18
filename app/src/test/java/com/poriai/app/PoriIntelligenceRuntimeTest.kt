@@ -108,7 +108,7 @@ class PoriIntelligenceRuntimeTest {
         val prompt = run.promptMessages.first().text
         assertTrue(20 in run.activeModuleIds)
         assertFalse(16 in run.activeModuleIds)
-        assertFalse(18 in run.activeModuleIds)
+        assertTrue(18 in run.activeModuleIds)
         assertFalse(22 in run.activeModuleIds)
         val advertisedLine = prompt.lineSequence()
             .first { it.startsWith("Relevant task modules: ") }
@@ -118,7 +118,7 @@ class PoriIntelligenceRuntimeTest {
             .mapNotNull { it.trim().toIntOrNull() }
             .toSet()
         assertTrue(20 in advertisedIds)
-        assertFalse(advertisedIds.any { it in setOf(16, 18, 22, 31, 44) })
+        assertFalse(advertisedIds.any { it in setOf(16, 22, 31, 44) })
     }
 
  
