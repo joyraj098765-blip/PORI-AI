@@ -79,6 +79,7 @@ internal fun PoriMediaPanel(workerUrl: String, workerToken: String) {
     var avatarId by remember { mutableStateOf("") }
     var voiceId by remember { mutableStateOf("") }
     var heygenAvatarMode by remember { mutableStateOf(true) }
+    var descriptImportReady by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var pendingAction by remember { mutableStateOf("") }
@@ -118,6 +119,10 @@ internal fun PoriMediaPanel(workerUrl: String, workerToken: String) {
                 if (action == "descript_import") {
                     projectId = data.optString("project_id", projectId)
                     jobId = data.optString("job_id", jobId)
+                    descriptImportReady = false
+                }
+                if (action == "descript_status" && data.optString("job_state") == "stopped") {
+                    descriptImportReady = data.optJSONObject("result")?.optString("status") == "success"
                 }
                 if (action == "descript_edit") jobId = data.optString("job_id", jobId)
                 status = result.toString(2)
@@ -167,8 +172,9 @@ internal fun PoriMediaPanel(workerUrl: String, workerToken: String) {
                 OutlinedTextField(value = mediaUrl, onValueChange = { mediaUrl = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Public HTTPS media URL") }, singleLine = true)
                 Button(onClick = { pendingAction = "descript_import" }, enabled = mediaUrl.startsWith("https://") && !busy) { Text("Descript-এ media import") }
                 OutlinedTextField(value = projectId, onValueChange = { projectId = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Project ID") }, singleLine = true)
+                Text(if (descriptImportReady) "Media import complete" else "প্রথমে import status সফল হওয়া পর্যন্ত অপেক্ষা করো।")
                 OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(), label = { Text("কীভাবে edit করবে?") }, minLines = 2)
-                Button(onClick = { pendingAction = "descript_edit" }, enabled = projectId.isNotBlank() && prompt.isNotBlank() && !busy) { Text("AI edit চালাও") }
+                Button(onClick = { pendingAction = "descript_edit" }, enabled = projectId.isNotBlank() && prompt.isNotBlank() && descriptImportReady && !busy) { Text("AI edit চালাও") }
                 OutlinedTextField(value = jobId, onValueChange = { jobId = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Job ID") }, singleLine = true)
                 OutlinedButton(onClick = { execute("descript_status") }, enabled = jobId.isNotBlank() && !busy) { Text("Edit status দেখো") }
             }
