@@ -16,7 +16,7 @@ A Bengali-first Android AI assistant built with Jetpack Compose.
 - Local chat history (up to 500 messages)
 - Explicit, user-controlled local memory (up to 100 entries)
 - Local notes (up to 200 entries)
-- Holographic Compose dashboard and animated particle-human hologram
+- Holographic Compose dashboard plus a local OpenGL ES procedural 3D fairy preview with state-driven head, arm, hair, breathing, and TTS lip-sync animation
 - Memory, Skills, Character, Settings, Voice, Gesture, Notes, Agent, Awareness, and History panels
 - GitHub Actions debug APK workflow
 
@@ -44,11 +44,11 @@ The app encrypts the API key with an AES key held by Android Keystore. The key i
 
 This repository is an evolving Android assistant, not a fully autonomous general-purpose agent.
 
-- The avatar is a procedural animated particle human silhouette, not a production rigged photorealistic 3D model.
+- The character preview uses a locally generated procedural low-poly model with state-driven joint-like motion; it is not yet a production skeletal GLB/VRM rig or the definitive photorealistic Emilia reference.
 - Awareness supports local OCR and provider-based analysis of user-selected still images; live continuous scene understanding from the camera is not implemented.
 - Agent mode can route a command through the authenticated Cloudflare Worker and propose one of five allowlisted Android intents (browser, dialer, SMS draft, email draft, Maps); every action requires an in-app confirmation and the app validates its arguments. This is a limited tool-using agent, not unrestricted phone control.
 - Skills runtime currently provides a small built-in set of confirmed Android intents, not a downloadable third-party plugin runtime. SMS and email open composers; PORI does not send messages itself.
-- Character controls currently include voice output and theme; richer personality and voice configuration remain future work.
+- Character panel previews an interim procedural low-poly rig; the user's definitive photorealistic Emilia reference and a production skeletal GLB/VRM model are not yet integrated.
 - No silent SMS, calls, WhatsApp/Instagram actions, arbitrary screen tapping, or remote PC control.
 - Background always-on microphone is not provided. Android background microphone use requires a properly declared foreground service and visible notification.
 - Gemini Live runs in an Android microphone foreground service after the user starts it while the app is visible; a persistent notification is shown and the user can stop the session from PORI. Android may still stop the service under battery, permission, or vendor-specific restrictions.
