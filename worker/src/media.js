@@ -64,6 +64,39 @@ export async function handleMediaRequest(body, env) {
       });
       return await readProviderResponse(res);
     }
+    if (action === "heygen_avatar_create") {
+      if (!env.HEYGEN_API_KEY) return response({ error: "HEYGEN_API_KEY is not configured in Worker secrets." }, 503);
+      const avatarId = String(body.avatar_id || "").trim();
+      const script = String(body.prompt || "").trim();
+      const voiceId = String(body.voice_id || "").trim();
+      if (!/^[a-zA-Z0-9_-]{2,160}$/.test(avatarId) || !script || script.length > 5000) {
+        return response({ error: "Valid avatar_id and script are required." }, 400);
+      }
+      const payload = {
+        type: "avatar",
+        avatar_id: avatarId,
+        title: String(body.title || "PORI AI Avatar Video").slice(0, 120),
+        script,
+        aspect_ratio: ["16:9", "9:16", "1:1"].includes(body.aspect_ratio) ? body.aspect_ratio : "16:9",
+        output_format: "mp4"
+      };
+      if (voiceId) payload.voice_id = voiceId;
+      const res = await fetch("https://api.heygen.com/v3/videos", {
+        method: "POST",
+        headers: { "x-api-key": env.HEYGEN_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      return await readProviderResponse(res);
+    }
+    if (action === "heygen_avatar_status") {
+      if (!env.HEYGEN_API_KEY) return response({ error: "HEYGEN_API_KEY is not configured in Worker secrets." }, 503);
+      const id = String(body.video_id || "");
+      if (!/^[a-zA-Z0-9_-]{1,160}$/.test(id)) return response({ error: "Invalid video_id." }, 400);
+      const res = await fetch(`https://api.heygen.com/v3/videos/${encodeURIComponent(id)}`, {
+        headers: { "x-api-key": env.HEYGEN_API_KEY }
+      });
+      return await readProviderResponse(res);
+    }
     if (action === "heygen_status") {
       if (!env.HEYGEN_API_KEY) return response({ error: "HEYGEN_API_KEY is not configured in Worker secrets." }, 503);
       const id = String(body.video_id || "");
