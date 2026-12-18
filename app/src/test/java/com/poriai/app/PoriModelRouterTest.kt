@@ -50,11 +50,11 @@ class PoriModelRouterTest {
         )
     }
 
-    @Test fun imageSelectionPrefersCurrentConfiguredProvider() {
+    @Test fun imageSelectionPrefersGeminiWhenConfigured() {
         val gemini = settings(PoriProvider.GEMINI)
         val claude = settings(PoriProvider.ANTHROPIC)
         assertEquals(
-            PoriProvider.ANTHROPIC,
+            PoriProvider.GEMINI,
             PoriModelRouter.selectImageProvider(listOf(gemini, claude), claude).provider
         )
     }
