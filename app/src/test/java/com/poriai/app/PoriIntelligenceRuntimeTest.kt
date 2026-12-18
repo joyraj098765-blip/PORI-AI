@@ -121,6 +121,75 @@ class PoriIntelligenceRuntimeTest {
         assertFalse(advertisedIds.any { it in setOf(16, 18, 22, 31, 44) })
     }
 
+ 
+    @Test fun decisionRequestsActivateDecisionAndUncertaintyProcedures() {
+        val question = "দুটি ফোনের মধ্যে কোনটা ভালো, তুলনা করে সিদ্ধান্ত দাও"
+        val run = PoriIntelligenceRuntime.prepare(
+            question = question,
+            conversation = listOf(PoriChatMessage("user", question)),
+            memories = emptyList(),
+            agentMode = false
+        )
+        assertTrue(42 in run.activeModuleIds)
+        assertTrue(10 in run.activeModuleIds)
+        assertTrue(run.promptMessages.first().text.contains("consistent criteria"))
+        assertTrue(run.promptMessages.first().text.contains("do not invent scores"))
+        assertTrue(run.promptMessages.first().text.contains("qualitative labels"))
+    }
+
+    @Test fun explanationRequestsActivateExplainabilityProcedure() {
+        val question = "এই সিদ্ধান্তের কারণ ব্যাখ্যা করো"
+        val run = PoriIntelligenceRuntime.prepare(
+            question = question,
+            conversation = listOf(PoriChatMessage("user", question)),
+            memories = emptyList(),
+            agentMode = false
+        )
+        assertTrue(41 in run.activeModuleIds)
+        assertTrue(run.promptMessages.first().text.contains("key evidence or criteria"))
+    }
+
+    @Test fun causalQuestionsActivateCauseAndEffectChecks() {
+        val question = "এই সমস্যার আসল কারণ কী?"
+        val run = PoriIntelligenceRuntime.prepare(
+            question = question,
+            conversation = listOf(PoriChatMessage("user", question)),
+            memories = emptyList(),
+            agentMode = false
+        )
+        assertTrue(18 in run.activeModuleIds)
+        assertTrue(run.promptMessages.first().text.contains("correlation from causation"))
+        assertTrue(run.promptMessages.first().text.contains("alternative causes"))
+    }
+
+    @Test fun ethicalQuestionsActivateConsentAndHarmReview() {
+        val question = "এই কাজের নৈতিক ঝুঁকি ও সম্মতি যাচাই করো"
+        val run = PoriIntelligenceRuntime.prepare(
+            question = question,
+            conversation = listOf(PoriChatMessage("user", question)),
+            memories = emptyList(),
+            agentMode = false
+        )
+        assertTrue(40 in run.activeModuleIds)
+        assertTrue(run.promptMessages.first().text.contains("informed consent"))
+        assertTrue(run.promptMessages.first().text.contains("less-invasive alternatives"))
+    }
+
+    @Test fun unrelatedChatDoesNotActivateProceduralDecisionModules() {
+        val question = "হ্যালো, কেমন আছো?"
+        val run = PoriIntelligenceRuntime.prepare(
+            question = question,
+            conversation = listOf(PoriChatMessage("user", question)),
+            memories = emptyList(),
+            agentMode = false
+        )
+        assertFalse(10 in run.activeModuleIds)
+        assertFalse(18 in run.activeModuleIds)
+        assertFalse(40 in run.activeModuleIds)
+        assertFalse(41 in run.activeModuleIds)
+        assertFalse(42 in run.activeModuleIds)
+    }
+
     @Test fun retrievesOnlyRelevantLocalMemories() {
         val run = PoriIntelligenceRuntime.prepare(
             question = "বাংলা ভাষায় উত্তর দাও",
