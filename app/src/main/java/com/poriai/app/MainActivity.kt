@@ -1,7 +1,9 @@
 package com.poriai.app
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.RecognitionListener
@@ -230,6 +232,30 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var emotionCheckRequested by remember { mutableStateOf(false) }
     var liveVoiceStatus by remember { mutableStateOf("লাইভ ভয়েস বন্ধ") }
     var liveVoiceActive by remember { mutableStateOf(false) }
+
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: Intent?) {
+                if (intent == null) return
+                val status = intent.getStringExtra(PoriLiveVoiceService.EXTRA_STATUS).orEmpty()
+                val active = intent.getBooleanExtra(PoriLiveVoiceService.EXTRA_ACTIVE, false)
+                liveVoiceStatus = status
+                liveVoiceActive = active
+                avatarState = when {
+                    status.contains("PORI কথা বলছে") -> PoriAvatarState.SPEAKING
+                    active -> PoriAvatarState.LISTENING
+                    else -> PoriAvatarState.IDLE
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(PoriLiveVoiceService.ACTION_STATUS),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
     fun startLiveVoiceService() {
         if (!PoriNetworkGate.isOnline(context)) {
             liveVoiceActive = false
