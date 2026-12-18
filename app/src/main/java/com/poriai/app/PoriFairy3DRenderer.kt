@@ -95,12 +95,12 @@ internal class PoriFairy3DRenderer : GLSurfaceView.Renderer {
         drawSphere(0.20f, 0.66f + floatY, 0.40f, 0.31f, 0.22f, 0.16f, color(0xFFE4DFF2), turn, pose.headTilt, pose.headPitch)
 
         // Articulated upper-arm, forearm and hand segments (local procedural rig).
-        drawSphere(-0.67f, -0.67f + floatY, 0.12f, 0.19f, 0.43f, 0.18f, color(0xFFE8DFF6), pose.leftUpperArm, pose.torsoSway)
-        drawSphere(0.67f, -0.67f + floatY, 0.12f, 0.19f, 0.43f, 0.18f, color(0xFFE8DFF6), pose.rightUpperArm, pose.torsoSway)
-        drawSphere(-0.79f, -1.02f + floatY, 0.20f, 0.15f, 0.34f, 0.15f, color(0xFFFFE8E2), pose.leftForearm, pose.torsoSway)
-        drawSphere(0.79f, -1.02f + floatY, 0.20f, 0.15f, 0.34f, 0.15f, color(0xFFFFE8E2), pose.rightForearm, pose.torsoSway)
-        drawSphere(-0.82f, -1.30f + floatY, 0.22f, 0.13f, 0.15f, 0.13f, color(0xFFFFE8E2), pose.leftForearm, pose.torsoSway)
-        drawSphere(0.82f, -1.30f + floatY, 0.22f, 0.13f, 0.15f, 0.13f, color(0xFFFFE8E2), pose.rightForearm, pose.torsoSway)
+        drawSphere(-0.67f, -0.67f + floatY, 0.12f, 0.19f, 0.43f, 0.18f, color(0xFFE8DFF6), 0f, pose.leftUpperArm + pose.torsoSway)
+        drawSphere(0.67f, -0.67f + floatY, 0.12f, 0.19f, 0.43f, 0.18f, color(0xFFE8DFF6), 0f, pose.rightUpperArm + pose.torsoSway)
+        drawSphere(-0.79f, -1.02f + floatY, 0.20f, 0.15f, 0.34f, 0.15f, color(0xFFFFE8E2), 0f, pose.leftForearm + pose.torsoSway)
+        drawSphere(0.79f, -1.02f + floatY, 0.20f, 0.15f, 0.34f, 0.15f, color(0xFFFFE8E2), 0f, pose.rightForearm + pose.torsoSway)
+        drawSphere(-0.82f, -1.30f + floatY, 0.22f, 0.13f, 0.15f, 0.13f, color(0xFFFFE8E2), 0f, pose.leftForearm + pose.torsoSway)
+        drawSphere(0.82f, -1.30f + floatY, 0.22f, 0.13f, 0.15f, 0.13f, color(0xFFFFE8E2), 0f, pose.rightForearm + pose.torsoSway)
 
         // Natural blink cycle; eyes narrow briefly every few seconds.
         val blinkPhase = seconds % 4.1f
