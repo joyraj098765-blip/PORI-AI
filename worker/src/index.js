@@ -1,3 +1,5 @@
+import { handleMediaRequest } from "./media.js";
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -83,6 +85,8 @@ export default {
     } catch {
       return jsonResponse({ error: "Invalid JSON request body" }, 400);
     }
+
+    if (typeof body.media_action === "string") return await handleMediaRequest(body, env);
 
     const command = typeof body.command === "string" ? body.command.trim() : "";
     const toolsSpec = typeof body.tools === "string" ? body.tools : "";
