@@ -27,28 +27,56 @@ data class PoriSettings(
 class PoriSettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("pori_settings", Context.MODE_PRIVATE)
 
-    fun load(): PoriSettings {
-        val provider = runCatching {
+    fun load(providerOverride: PoriProvider? = null): PoriSettings {
+        val activeProvider = runCatching {
             PoriProvider.valueOf(prefs.getString("provider", PoriProvider.GEMINI.name)!!)
         }.getOrDefault(PoriProvider.GEMINI)
+        val provider = providerOverride ?: activeProvider
+        val suffix = provider.name.lowercase()
+        val legacyProvider = activeProvider == provider
+        val profileKey = prefs.getString("api_key_$suffix", null)
+        val encryptedKey = profileKey ?: if (legacyProvider) prefs.getString("api_key", null) else null
+        val storedModel = prefs.getString("model_$suffix", null)
+            ?: if (legacyProvider) prefs.getString("model", null) else null
+        val storedBaseUrl = prefs.getString("base_url_$suffix", null)
+            ?: if (legacyProvider) prefs.getString("base_url", null) else null
+
+        // Migrate the currently selected legacy profile before another provider can overwrite it.
+        if (legacyProvider && profileKey == null && encryptedKey != null) {
+            prefs.edit()
+                .putString("api_key_$suffix", encryptedKey)
+                .putString("model_$suffix", storedModel)
+                .putString("base_url_$suffix", storedBaseUrl)
+                .apply()
+        }
+
+        val defaultModel = when (provider) {
+            PoriProvider.GEMINI -> "gemini-3.5-flash-lite"
+            PoriProvider.OPENAI_COMPATIBLE -> "gpt-4o-mini"
+        }
+        val defaultBaseUrl = when (provider) {
+            PoriProvider.GEMINI -> "https://generativelanguage.googleapis.com/v1beta"
+            PoriProvider.OPENAI_COMPATIBLE -> "https://api.openai.com/v1"
+        }
         return PoriSettings(
             provider = provider,
-            apiKey = runCatching { decrypt(prefs.getString("api_key", null)).trim() }.getOrDefault(""),
-            model = prefs.getString("model", null) ?: if (provider == PoriProvider.GEMINI) "gemini-3.5-flash-lite" else "",
-            baseUrl = prefs.getString("base_url", null) ?: if (provider == PoriProvider.GEMINI) {
-                "https://generativelanguage.googleapis.com/v1beta"
-            } else {
-                "https://api.openai.com/v1"
-            },
+            apiKey = runCatching { decrypt(encryptedKey).trim() }.getOrDefault(""),
+            model = storedModel ?: defaultModel,
+            baseUrl = storedBaseUrl ?: defaultBaseUrl,
             agentWorkerUrl = prefs.getString("agent_worker_url", null).orEmpty(),
             agentWorkerToken = runCatching { decrypt(prefs.getString("agent_worker_token", null)).trim() }.getOrDefault("")
         )
     }
 
     fun save(settings: PoriSettings) {
+        val suffix = settings.provider.name.lowercase()
         val encryptedKey = if (settings.apiKey.isBlank()) null else encrypt(settings.apiKey.trim())
         prefs.edit()
             .putString("provider", settings.provider.name)
+            .putString("api_key_$suffix", encryptedKey)
+            .putString("model_$suffix", settings.model.trim())
+            .putString("base_url_$suffix", settings.baseUrl.trim().trimEnd('/'))
+            // Keep legacy fields readable by older installed versions.
             .putString("api_key", encryptedKey)
             .putString("model", settings.model.trim())
             .putString("base_url", settings.baseUrl.trim().trimEnd('/'))
