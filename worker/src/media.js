@@ -68,7 +68,7 @@ export async function handleMediaRequest(body, env) {
       if (!env.HEYGEN_API_KEY) return response({ error: "HEYGEN_API_KEY is not configured in Worker secrets." }, 503);
       const id = String(body.video_id || "");
       if (!/^[a-zA-Z0-9_-]{1,160}$/.test(id)) return response({ error: "Invalid video_id." }, 400);
-      const res = await fetch(`https://api.heygen.com/v3/videos/${encodeURIComponent(id)}`, {
+      const res = await fetch(`https://api.heygen.com/v3/models/videos/${encodeURIComponent(id)}`, {
         headers: { "x-api-key": env.HEYGEN_API_KEY }
       });
       return await readProviderResponse(res);
