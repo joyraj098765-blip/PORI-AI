@@ -687,6 +687,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                             }
                             Text("API Key সেভ করতে নিচের Save API Key চাপুন।", color = muted, fontSize = 11.sp)
                             Text("Provider", color = muted, fontSize = 12.sp)
+                            Text("স্বয়ংক্রিয় নির্বাচন: কোড/ডিবাগে OpenAI-compatible, গভীর বিশ্লেষণে Claude; সাধারণ কথায় নির্বাচিত Provider। শুধু সেভ করা API Key-সহ Provider-ই বেছে নেওয়া হবে।", color = muted, fontSize = 10.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(
                                     selected = provider == PoriProvider.GEMINI,
@@ -759,7 +760,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 onValueChange = { apiKey = it; connectionTestStatus = "" },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("API Key") },
-                                placeholder = { Text(if (apiKey.isBlank()) "Gemini API Key এখানে Paste করো" else "Key সেট করা আছে — পরিবর্তন করতে নতুন Key লিখো") },
+                                placeholder = { Text(if (apiKey.isBlank()) "${provider.label} API Key এখানে Paste করো" else "Key সেট করা আছে — পরিবর্তন করতে নতুন Key লিখো") },
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation()
                             )
