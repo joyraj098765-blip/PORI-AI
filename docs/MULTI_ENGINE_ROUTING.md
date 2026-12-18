@@ -19,11 +19,21 @@
 - The user can switch provider profiles in Settings. The selected provider remains the default for ordinary chat.
 - Live Voice is a separate Gemini-only feature and needs a Gemini API key.
 
-## Still not connected
+## Media Studio integrations added
 
-- HeyGen avatar-video generation, Higgsfield video generation, and Descript audio/video editing are not Android API clients in this change. They require their own authenticated workflows, user-facing consent, cost controls, and result handling.
-- ImageGen is available in the ChatGPT environment but is not yet a native Android app integration.
-- Real API smoke tests require the user's own provider credentials entered locally in app Settings. Never send API keys in chat or commit them to GitHub.
+- The Android Media Studio panel can submit Higgsfield image/video jobs, HeyGen Video model jobs, and Descript media imports and AI edit jobs through the authenticated Cloudflare Worker.
+- The Worker keeps `HIGGSFIELD_API_KEY`, `HEYGEN_API_KEY`, and `DESCRIPT_API_KEY` as server-side secrets. They are never stored in the APK or returned to Android.
+- Higgsfield jobs expose request ID/status polling; HeyGen Video jobs expose video ID/status polling; Descript exposes import, agent-edit, and job-status actions.
+- Media generation/edit buttons require an explicit confirmation because provider credits or balance may be consumed.
+- Higgsfield model paths and per-model input schemas must be verified in the provider catalog. The supplied default is the official Seedance text-to-video example; image models can be selected by entering their catalog path.
+- Descript import currently accepts a public HTTPS media URL. Direct local-file upload and advanced editing exports are not implemented in this pass.
+- HeyGen integration currently creates prompt-based HeyGen Video scenes; avatar-script/voice cloning workflows are not included yet.
+- OpenAI ChatGPT ImageGen itself is not a public API integration. Native image creation is routed through the available Higgsfield image models instead.
+
+## Remaining validation and setup
+
+- Add the optional media provider secrets to GitHub Actions and redeploy the Cloudflare Worker. Never send API keys in chat or commit them to GitHub.
+- Test each provider with the user's own accounts. A successful Android build does not prove that API keys, account access, model availability, or billing are valid.
 
 ## Validation plan
 
