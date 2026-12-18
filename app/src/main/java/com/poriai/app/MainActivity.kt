@@ -472,6 +472,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PoriNavTile("♡", "HEART", Color(0xFFFF8FCB), onClick = { activePanel = "COMPANION"; showSettings = false })
+                        PoriNavTile("✧", "CHARACTER", Color(0xFFC5A8FF), onClick = { activePanel = "CHARACTER"; showSettings = false })
                         PoriNavTile("◉", "MEMORY", Color(0xFF55E8F0), onClick = { activePanel = "MEMORY"; showSettings = false })
                         PoriNavTile("▣", "SKILLS", Color(0xFF69F5B1), onClick = { activePanel = "SKILLS"; showSettings = false })
                         PoriNavTile("⚙", "SETTING", Color(0xFF8FCBFF), onClick = { showSettings = !showSettings; activePanel = "CHAT" })
@@ -527,6 +528,34 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 TextButton(onClick = { activePanel = "CHAT" }) { Text("CLOSE", color = Color(0xFF80F4EF), fontSize = 10.sp) }
                             }
                             when (activePanel) {
+                                "CHARACTER" -> {
+                                    Column(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("PROCEDURAL 3D ANIMATION RIG", color = Color(0xFFC5A8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        PoriFairyAvatar(
+                                            modifier = Modifier,
+                                            state = avatarState,
+                                            mouthOpen = mouthOpen,
+                                            size = 220.dp
+                                        )
+                                        Text(
+                                            when (avatarState) {
+                                                PoriAvatarState.IDLE -> "Idle: breathing, gentle sway and hair motion"
+                                                PoriAvatarState.LISTENING -> "Listening: attentive head tilt and arm pose"
+                                                PoriAvatarState.THINKING -> "Thinking: head angle and hand-to-face gesture"
+                                                PoriAvatarState.SPEAKING -> "Speaking: lip sync and conversational gestures"
+                                            },
+                                            color = Color(0xFFB6C8D2), fontSize = 10.sp
+                                        )
+                                        Text(
+                                            "এটি বর্তমান procedural preview rig; নির্বাচিত photorealistic Emilia reference বা final production skeletal model এখনো নয়।",
+                                            color = Color(0xFF9ABBCB), fontSize = 10.sp
+                                        )
+                                    }
+                                }
                                 "COMPANION" -> PoriCompanionPanel(
                                     settings = companionSettings,
                                     onSettingsChange = { updated -> companionSettings = updated; companionStore.save(updated) },
