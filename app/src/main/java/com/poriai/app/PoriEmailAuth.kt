@@ -149,7 +149,7 @@ private object PoriEmailAuth {
             body = refreshed.second
         }
         if (status !in 200..299) error(postgrestError(status, body))
-        accessToken to JSONObject(body)
+        return accessToken to JSONObject(body)
     }
 
     private fun executeRaw(request: Request): Pair<Int, String> =
