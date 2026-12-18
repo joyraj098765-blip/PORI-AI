@@ -730,13 +730,6 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                         label = { Text("3.1 Flash-Lite") }
                                     )
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    FilterChip(
-                                        selected = model == "gemini-2.5-flash-lite",
-                                        onClick = { model = "gemini-2.5-flash-lite"; connectionTestStatus = "" },
-                                        label = { Text("2.5 Flash-Lite (legacy)") }
-                                    )
-                                }
                                 Text("নতুন ব্যবহারের জন্য 3.5 Flash-Lite বেছে নাও। Flash-Lite মডেল Gemini Live অডিও সেশনের বিকল্প নয়।", color = muted, fontSize = 10.sp)
                             }
                             OutlinedTextField(
