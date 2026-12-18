@@ -1,5 +1,7 @@
 import { handleMediaRequest } from "./media.js";
 
+const MAX_BODY_BYTES = 64 * 1024;
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -81,9 +83,17 @@ export default {
 
     let body;
     try {
-      body = await request.json();
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+        return jsonResponse({ error: "Request body is too large" }, 413);
+      }
+      body = JSON.parse(rawBody);
     } catch {
       return jsonResponse({ error: "Invalid JSON request body" }, 400);
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return jsonResponse({ error: "JSON request body must be an object" }, 400);
     }
 
     if (typeof body.media_action === "string") return await handleMediaRequest(body, env);
@@ -133,7 +143,7 @@ ${command}
     `.trim();
 
     try {
-      const geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+      const geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
       const geminiRes = await fetch(geminiUrl, {
         method: "POST",
         headers: {
