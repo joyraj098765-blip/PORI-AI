@@ -20,6 +20,14 @@ class PoriEngineRouterTest {
         baseUrl = "https://api.openai.com/v1"
     )
 
+
+    private val claude = PoriSettings(
+        provider = PoriProvider.ANTHROPIC,
+        apiKey = "test-key",
+        model = "claude-sonnet-4-5",
+        baseUrl = "https://api.anthropic.com/v1"
+    )
+
     @Test fun classifiesImageAndLiveAudioBeforeTextIntent() {
         assertEquals(PoriEngineRouter.Task.IMAGE_UNDERSTANDING,
             PoriEngineRouter.classify("এই ছবিটি বিশ্লেষণ করো", hasImage = true))
@@ -47,6 +55,13 @@ class PoriEngineRouterTest {
         val route = PoriEngineRouter.route(PoriEngineRouter.Task.IMAGE_UNDERSTANDING, gemini)
         assertFalse(route.integrationRequired)
         assertTrue(route.explanation.contains("সংযুক্ত আছে"))
+    }
+
+
+    @Test fun recommendsClaudeForDeepReasoning() {
+        val route = PoriEngineRouter.route(PoriEngineRouter.Task.DEEP_REASONING, claude)
+        assertEquals(PoriEngineRouter.EngineFamily.ANTHROPIC, route.recommended)
+        assertFalse(route.integrationRequired)
     }
 
     @Test fun detectsCodeAndReasoningTasks() {
