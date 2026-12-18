@@ -21,13 +21,13 @@
 
 ## Media Studio integrations added
 
-- The Android Media Studio panel can submit Higgsfield image/video jobs, HeyGen Video model jobs, and Descript media imports and AI edit jobs through the authenticated Cloudflare Worker.
+- The Android Media Studio panel can submit Higgsfield image/video jobs, HeyGen prompt-to-video and avatar-script video jobs, and Descript media imports and AI edit jobs through the authenticated Cloudflare Worker.
 - The Worker keeps `HIGGSFIELD_API_KEY`, `HEYGEN_API_KEY`, and `DESCRIPT_API_KEY` as server-side secrets. They are never stored in the APK or returned to Android.
 - Higgsfield jobs expose request ID/status polling; HeyGen Video jobs expose video ID/status polling; Descript exposes import, agent-edit, and job-status actions.
 - Media generation/edit buttons require an explicit confirmation because provider credits or balance may be consumed.
 - Higgsfield model paths and per-model input schemas must be verified in the provider catalog. The supplied default is the official Seedance text-to-video example; image models can be selected by entering their catalog path.
 - Descript import currently accepts a public HTTPS media URL. Direct local-file upload and advanced editing exports are not implemented in this pass.
-- HeyGen integration currently creates prompt-based HeyGen Video scenes; avatar-script/voice cloning workflows are not included yet.
+- HeyGen supports prompt-to-video and avatar-script video creation when the user supplies an avatar ID (and optional voice ID). Custom voice cloning, avatar creation and reference-image upload are not included yet.
 - OpenAI ChatGPT ImageGen itself is not a public API integration. Native image creation is routed through the available Higgsfield image models instead.
 
 ## Remaining validation and setup
