@@ -70,6 +70,102 @@ private object PoriEmailAuth {
         }
     }
 
+
+    /**
+     * Explicit, additive cloud backup. Local memories are never deleted by this operation.
+     * Rows are protected by Supabase RLS and tied to the authenticated user.
+     */
+    suspend fun backupMemories(context: Context, memories: List<String>): String = withContext(Dispatchers.IO) {
+        val (accessToken, user) = authenticatedUser(context)
+        val userId = user.optString("id").takeIf { it.isNotBlank() } ?: error("Supabase user ID পাওয়া যায়নি।")
+        val payload = org.json.JSONArray()
+        memories.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(100).forEach { memory ->
+            payload.put(JSONObject().put("user_id", userId).put("content", memory.take(500)))
+        }
+        if (payload.length() == 0) return@withContext "লোকাল মেমোরিতে ব্যাকআপ করার মতো কোনো তথ্য নেই।"
+        val request = Request.Builder()
+            .url("$BASE_URL/rest/v1/pori_memories?on_conflict=user_id,content")
+            .header("apikey", PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer $accessToken")
+            .header("Content-Type", "application/json")
+            .header("Prefer", "resolution=merge-duplicates,return=minimal")
+            .post(payload.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        val (status, body) = executeRaw(request)
+        if (status !in 200..299) error(postgrestError(status, body))
+        "${payload.length()}টি স্মৃতি নিরাপদে Cloud Backup-এ সংরক্ষণ করা হয়েছে। ফোনের লোকাল স্মৃতি অক্ষত আছে।"
+    }
+
+    /** Restore is also user-initiated and merges with local memories; it never clears local data. */
+    suspend fun restoreMemories(context: Context): List<String> = withContext(Dispatchers.IO) {
+        val (accessToken, _) = authenticatedUser(context)
+        val request = Request.Builder()
+            .url("$BASE_URL/rest/v1/pori_memories?select=content&order=created_at.desc&limit=100")
+            .header("apikey", PUBLISHABLE_KEY)
+            .header("Authorization", "Bearer $accessToken")
+            .get()
+            .build()
+        val (status, body) = executeRaw(request)
+        if (status !in 200..299) error(postgrestError(status, body))
+        val rows = org.json.JSONArray(body)
+        buildList {
+            for (index in 0 until rows.length()) {
+                rows.optJSONObject(index)?.optString("content")?.trim()
+                    ?.takeIf { it.isNotBlank() }?.let(::add)
+            }
+        }.distinct().take(100)
+    }
+
+    private fun authenticatedUser(context: Context): Pair<String, JSONObject> {
+        var accessToken = decrypt(context, "access_token")
+            ?.takeIf { it.isNotBlank() } ?: error("Cloud Backup ব্যবহারের আগে আবার লগইন করো।")
+        fun fetchUser(token: String): Pair<Int, String> {
+            val request = Request.Builder().url("$BASE_URL/auth/v1/user")
+                .header("apikey", PUBLISHABLE_KEY)
+                .header("Authorization", "Bearer $token")
+                .get().build()
+            return executeRaw(request)
+        }
+        var (status, body) = fetchUser(accessToken)
+        if (status == 401) {
+            val refreshToken = decrypt(context, "refresh_token")
+                ?.takeIf { it.isNotBlank() } ?: error("লগইন সেশনের মেয়াদ শেষ। আবার OTP দিয়ে লগইন করো।")
+            val refreshBody = JSONObject().put("refresh_token", refreshToken)
+                .toString().toRequestBody("application/json".toMediaType())
+            val refreshRequest = Request.Builder().url("$BASE_URL/auth/v1/token?grant_type=refresh_token")
+                .header("apikey", PUBLISHABLE_KEY)
+                .header("Content-Type", "application/json")
+                .post(refreshBody).build()
+            val (refreshStatus, refreshRaw) = executeRaw(refreshRequest)
+            if (refreshStatus !in 200..299) error("লগইন সেশন রিফ্রেশ করা যায়নি। আবার OTP দিয়ে লগইন করো।")
+            val session = JSONObject(refreshRaw)
+            accessToken = session.optString("access_token")
+            val nextRefresh = session.optString("refresh_token")
+            if (accessToken.isBlank() || nextRefresh.isBlank()) error("নতুন লগইন সেশন পাওয়া যায়নি।")
+            encrypt(context, "access_token", accessToken)
+            encrypt(context, "refresh_token", nextRefresh)
+            val refreshed = fetchUser(accessToken)
+            status = refreshed.first
+            body = refreshed.second
+        }
+        if (status !in 200..299) error(postgrestError(status, body))
+        return accessToken to JSONObject(body)
+    }
+
+    private fun executeRaw(request: Request): Pair<Int, String> =
+        client.newCall(request).execute().use { response ->
+            response.code to response.body?.string().orEmpty()
+        }
+
+    private fun postgrestError(status: Int, raw: String): String {
+        val detail = runCatching {
+            val json = JSONObject(raw)
+            json.optString("message").ifBlank { json.optString("hint") }
+        }.getOrNull().orEmpty()
+        return detail.takeIf { it.isNotBlank() }?.take(240)
+            ?: "Cloud Backup ব্যর্থ হয়েছে (HTTP $status)। Supabase migration ও account permission যাচাই করো।"
+    }
+
     fun signOut(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit().clear().apply()
@@ -113,7 +209,7 @@ private object PoriEmailAuth {
 }
 
 @Composable
-internal fun PoriEmailOtpPanel() {
+internal fun PoriEmailOtpPanel(memoryStore: PoriMemoryStore) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
@@ -122,12 +218,42 @@ internal fun PoriEmailOtpPanel() {
     var sent by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    var cloudBusy by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("EMAIL OTP • CLOUD ACCOUNT")
         if (signedIn != null) {
             Text("লগইন করা আছে: $signedIn")
             Text("Memory ও Chat History ফোনেই থাকবে। Cloud Backup আলাদা করে চালু করতে হবে।")
+
+            Text("লোকাল স্মৃতি স্বয়ংক্রিয়ভাবে আপলোড হয় না। নিচের বোতাম চাপলেই কেবল Cloud Backup বা Restore হবে।")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = !busy && !cloudBusy, onClick = {
+                    cloudBusy = true
+                    status = "Cloud Backup হচ্ছে…"
+                    scope.launch {
+                        try {
+                            status = PoriEmailAuth.backupMemories(context, memoryStore.all())
+                        } catch (e: Exception) {
+                            status = e.message ?: "Cloud Backup সম্পন্ন হয়নি।"
+                        } finally { cloudBusy = false }
+                    }
+                }) { Text(if (cloudBusy) "অপেক্ষা…" else "স্মৃতি Backup") }
+                OutlinedButton(enabled = !busy && !cloudBusy, onClick = {
+                    cloudBusy = true
+                    status = "Cloud থেকে স্মৃতি ফিরিয়ে আনা হচ্ছে…"
+                    scope.launch {
+                        try {
+                            val restored = PoriEmailAuth.restoreMemories(context)
+                            val added = restored.count { memoryStore.remember(it) }
+                            status = "${restored.size}টি Cloud স্মৃতি পাওয়া গেছে; ${added}টি নতুন স্মৃতি ফোনে যোগ হয়েছে।"
+                        } catch (e: Exception) {
+                            status = e.message ?: "Cloud Restore সম্পন্ন হয়নি।"
+                        } finally { cloudBusy = false }
+                    }
+                }) { Text("Restore") }
+            }
+
             OutlinedButton(onClick = {
                 PoriEmailAuth.signOut(context)
                 signedIn = null
