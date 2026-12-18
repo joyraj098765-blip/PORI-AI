@@ -1,9 +1,8 @@
 package com.poriai.app
 
 /**
- * Task-aware engine selection for PORI.
- * The app currently stores one active provider credential set (Gemini or an
- * OpenAI-compatible endpoint). Never pretend an unconfigured vendor is available.
+ * Classifies the requested work and reports which engine family is best suited.
+ * Execution is restricted to provider profiles that have an API key saved on-device.
  */
 internal object PoriEngineRouter {
     enum class Task {
@@ -32,9 +31,9 @@ internal object PoriEngineRouter {
             listOf("ভিডিও বানাও", "video create", "generate video").any(text::contains) -> Task.VIDEO_CREATION
             listOf("avatar", "অ্যাভাটার", "talking head").any(text::contains) -> Task.AVATAR_VIDEO
             listOf("ভিডিও এডিট", "audio edit", "podcast edit").any(text::contains) -> Task.AUDIO_VIDEO_EDITING
-            listOf("কোড", "code", "debug", "প্রোগ্রাম").any(text::contains) -> Task.CODING
-            listOf("বিশ্লেষণ", "যুক্তি", "reason", "compare", "পরিকল্পনা").any(text::contains) -> Task.DEEP_REASONING
-            listOf("লিখে দাও", "rewrite", "draft", "ইমেইল").any(text::contains) -> Task.WRITING
+            listOf("কোড", "code", "debug", "প্রোগ্রাম", "kotlin", "github", "api").any(text::contains) -> Task.CODING
+            listOf("বিশ্লেষণ", "যুক্তি", "reason", "compare", "তুলনা", "গবেষণা", "research", "পরিকল্পনা", "strategy").any(text::contains) -> Task.DEEP_REASONING
+            listOf("লিখে দাও", "rewrite", "draft", "ইমেইল", "email").any(text::contains) -> Task.WRITING
             else -> Task.GENERAL_CHAT
         }
     }
@@ -42,7 +41,8 @@ internal object PoriEngineRouter {
     fun route(task: Task, settings: PoriSettings): Route {
         val preferred = when (task) {
             Task.IMAGE_UNDERSTANDING, Task.LIVE_AUDIO -> EngineFamily.GEMINI
-            Task.DEEP_REASONING, Task.CODING, Task.WRITING, Task.GENERAL_CHAT -> EngineFamily.OPENAI_COMPATIBLE
+            Task.DEEP_REASONING -> EngineFamily.ANTHROPIC
+            Task.CODING, Task.WRITING, Task.GENERAL_CHAT -> EngineFamily.OPENAI_COMPATIBLE
             Task.VIDEO_CREATION -> EngineFamily.HIGGSFIELD
             Task.AVATAR_VIDEO -> EngineFamily.HEYGEN
             Task.AUDIO_VIDEO_EDITING -> EngineFamily.DESCRIPT
@@ -50,6 +50,7 @@ internal object PoriEngineRouter {
         val required = when (preferred) {
             EngineFamily.GEMINI -> settings.provider != PoriProvider.GEMINI
             EngineFamily.OPENAI_COMPATIBLE -> settings.provider != PoriProvider.OPENAI_COMPATIBLE
+            EngineFamily.ANTHROPIC -> settings.provider != PoriProvider.ANTHROPIC
             else -> true
         }
         return Route(
