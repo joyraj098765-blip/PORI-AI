@@ -237,7 +237,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
             avatarState = PoriAvatarState.IDLE
             return
         }
-        val key = settingsStore.load().apiKey
+        val key = settingsStore.load(PoriProvider.GEMINI).apiKey
         if (key.isBlank()) {
             liveVoiceStatus = "আগে Settings-এ Gemini API Key সেভ করো"
             return
@@ -398,6 +398,8 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                 )
                 activeBrainModuleIds = brainRun.activeModuleIds
                 val currentSettings = settingsStore.load()
+                val configuredProviders = settingsStore.loadConfigured()
+                val routedSettings = PoriModelRouter.select(question, configuredProviders, currentSettings)
                 val reply = if (agentMode && currentSettings.agentWorkerUrl.isNotBlank()) {
                     val agentContext = conversation.dropLast(1).takeLast(12)
                         .joinToString("\n") { "${it.role}: ${it.text.take(1800)}" }
@@ -416,9 +418,9 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                     }
                     route.spokenResponse
                 } else if (agentMode) {
-                    PoriMultiAgentOrchestrator.execute(brainRun, currentSettings)
+                    PoriMultiAgentOrchestrator.execute(brainRun, routedSettings)
                 } else {
-                    PoriAiClient.chatStreaming(brainRun.promptMessages, currentSettings) { delta ->
+                    PoriAiClient.chatStreaming(brainRun.promptMessages, routedSettings) { delta ->
                         streamingReply += delta
                     }
                 }
@@ -611,7 +613,8 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                         isLoading = true
                                         scope.launch {
                                             try {
-                                                val answer = PoriAiClient.analyzeImage(image, settingsStore.load(), if (emotionCheckRequested) "এই ছবিতে যদি মানুষের মুখ স্পষ্ট থাকে, শুধু দৃশ্যমান মুখের অভিব্যক্তি (যেমন হাসি/ভ্রু কুঁচকানো) নিরপেক্ষভাবে বর্ণনা করো। ব্যক্তির প্রকৃত অনুভূতি বা মানসিক অবস্থা নিশ্চিত করে বলবে না; সম্ভাব্য ব্যাখ্যা হিসেবে বলবে এবং ব্যবহারকারীকে নিজে কেমন অনুভব করছে জিজ্ঞেস করবে। মুখ না থাকলে তা জানাও।" else null)
+                                                val imageSettings = PoriModelRouter.selectImageProvider(settingsStore.loadConfigured(), settingsStore.load())
+                                                val answer = PoriAiClient.analyzeImage(image, imageSettings, if (emotionCheckRequested) "এই ছবিতে যদি মানুষের মুখ স্পষ্ট থাকে, শুধু দৃশ্যমান মুখের অভিব্যক্তি (যেমন হাসি/ভ্রু কুঁচকানো) নিরপেক্ষভাবে বর্ণনা করো। ব্যক্তির প্রকৃত অনুভূতি বা মানসিক অবস্থা নিশ্চিত করে বলবে না; সম্ভাব্য ব্যাখ্যা হিসেবে বলবে এবং ব্যবহারকারীকে নিজে কেমন অনুভব করছে জিজ্ঞেস করবে। মুখ না থাকলে তা জানাও।" else null)
                                                 activeBrainModuleIds = if (emotionCheckRequested) setOf(11, 23, 34) else setOf(11, 34)
                                                 emotionCheckRequested = false
                                                 messages.add(ChatMessage("ছবি বিশ্লেষণ: $answer", false))
@@ -688,21 +691,45 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 FilterChip(
                                     selected = provider == PoriProvider.GEMINI,
                                     onClick = {
-                                        provider = PoriProvider.GEMINI
-                                        model = "gemini-3.5-flash-lite"
-                                        baseUrl = "https://generativelanguage.googleapis.com/v1beta"
+                                        val saved = settingsStore.load(PoriProvider.GEMINI)
+                                        provider = saved.provider
+                                        apiKey = saved.apiKey
+                                        model = saved.model
+                                        baseUrl = saved.baseUrl
+                                        connectionTestStatus = ""
                                     },
                                     label = { Text("Gemini") }
                                 )
                                 FilterChip(
                                     selected = provider == PoriProvider.OPENAI_COMPATIBLE,
                                     onClick = {
-                                        provider = PoriProvider.OPENAI_COMPATIBLE
-                                        model = "gpt-4o-mini"
-                                        baseUrl = "https://api.openai.com/v1"
+                                        val saved = settingsStore.load(PoriProvider.OPENAI_COMPATIBLE)
+                                        provider = saved.provider
+                                        apiKey = saved.apiKey
+                                        model = saved.model
+                                        baseUrl = saved.baseUrl
+                                        connectionTestStatus = ""
                                     },
-                                    label = { Text("OpenAI-compatible") }
+                                    label = { Text("OpenAI / OpenRouter") }
                                 )
+                                FilterChip(
+                                    selected = provider == PoriProvider.ANTHROPIC,
+                                    onClick = {
+                                        val saved = settingsStore.load(PoriProvider.ANTHROPIC)
+                                        provider = saved.provider
+                                        apiKey = saved.apiKey
+                                        model = saved.model
+                                        baseUrl = saved.baseUrl
+                                        connectionTestStatus = ""
+                                    },
+                                    label = { Text("Claude") }
+                                )
+                            }
+                            if (provider == PoriProvider.OPENAI_COMPATIBLE) {
+                                Text("OpenRouter ব্যবহার করতে Base URL https://openrouter.ai/api/v1 এবং OpenRouter API Key দাও। Model ID-তে provider/model লিখবে।", color = muted, fontSize = 10.sp)
+                            }
+                            if (provider == PoriProvider.ANTHROPIC) {
+                                Text("Claude API Key Anthropic Console থেকে নিতে হবে। Model ID প্রয়োজনে এখানে পরিবর্তন করতে পারো।", color = muted, fontSize = 10.sp)
                             }
                             if (provider == PoriProvider.GEMINI) {
                                 Text("Gemini model shortcut", color = muted, fontSize = 12.sp)
@@ -738,7 +765,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                             )
                             Text(
                                 if (apiKey.isNotBlank()) "API Key: CONFIGURED • নিরাপদে সংরক্ষিত"
-                                else "API Key: NOT SET • Gemini Key প্রয়োজন",
+                                else "API Key: NOT SET • ${provider.label} Key প্রয়োজন",
                                 color = if (apiKey.isNotBlank()) Color(0xFF70F5D0) else Color(0xFFFFC477),
                                 fontSize = 11.sp
                             )
@@ -762,7 +789,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 OutlinedButton(
                                     onClick = {
                                         isTestingConnection = true
-                                        connectionTestStatus = "Gemini সংযোগ পরীক্ষা হচ্ছে…"
+                                        connectionTestStatus = "${provider.label} সংযোগ পরীক্ষা হচ্ছে…"
                                         scope.launch {
                                             try {
                                                 settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl, agentWorkerToken))
