@@ -31,8 +31,8 @@ internal object PoriEngineRouter {
             listOf("ভিডিও বানাও", "video create", "generate video").any(text::contains) -> Task.VIDEO_CREATION
             listOf("avatar", "অ্যাভাটার", "talking head").any(text::contains) -> Task.AVATAR_VIDEO
             listOf("ভিডিও এডিট", "audio edit", "podcast edit").any(text::contains) -> Task.AUDIO_VIDEO_EDITING
-            listOf("কোড", "code", "debug", "প্রোগ্রাম", "kotlin", "github", "api").any(text::contains) -> Task.CODING
-            listOf("বিশ্লেষণ", "যুক্তি", "reason", "compare", "তুলনা", "গবেষণা", "research", "পরিকল্পনা", "strategy").any(text::contains) -> Task.DEEP_REASONING
+            listOf("কোড", "code", "debug", "প্রোগ্রাম", "program", "compile", "build", "kotlin", "github", "api").any(text::contains) -> Task.CODING
+            listOf("বিশ্লেষণ", "যুক্তি", "reason", "analysis", "analyze", "deep reasoning", "compare", "তুলনা", "গবেষণা", "research", "পরিকল্পনা", "strategy").any(text::contains) -> Task.DEEP_REASONING
             listOf("লিখে দাও", "rewrite", "draft", "ইমেইল", "email").any(text::contains) -> Task.WRITING
             else -> Task.GENERAL_CHAT
         }
