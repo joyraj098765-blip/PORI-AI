@@ -119,7 +119,7 @@ internal class PoriLiveVoiceController(
             recorder = audioRecord
             audioRecord.startRecording()
             captureThread = Thread {
-                val buffer = ByteArray(4096)
+                val buffer = ByteArray(2048) // 64 ms at 16 kHz mono PCM for lower response latency
                 while (running.get()) {
                     val count = audioRecord.read(buffer, 0, buffer.size)
                     if (count > 0) {

@@ -45,6 +45,7 @@ class PoriLiveVoiceService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                publishStatus("লাইভ সেশন বন্ধ", false)
                 stopVoiceSession()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -53,12 +54,14 @@ class PoriLiveVoiceService : Service() {
             ACTION_START -> {
                 if (!PoriNetworkGate.isOnline(this)) {
                     stopVoiceSession()
+                    publishStatus("ইন্টারনেট নেই — Live Voice বন্ধ", false)
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     return START_NOT_STICKY
                 }
                 val apiKey = intent.getStringExtra(EXTRA_API_KEY).orEmpty()
                 if (apiKey.isBlank()) {
+                    publishStatus("Gemini API Key পাওয়া যায়নি", false)
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -70,10 +73,14 @@ class PoriLiveVoiceService : Service() {
                 }
                 if (controller == null) {
                     controller = PoriLiveVoiceController(
-                        onStatus = { status -> updateNotification(status) },
+                        onStatus = { status ->
+                            updateNotification(status)
+                            publishStatus(status, status != "লাইভ সেশন বন্ধ")
+                        },
                         onError = { error ->
-                            updateNotification(error)
                             stopVoiceSession()
+                            updateNotification(error)
+                            publishStatus(error, false)
                             stopForeground(STOP_FOREGROUND_REMOVE)
                             stopSelf()
                         }
@@ -87,8 +94,18 @@ class PoriLiveVoiceService : Service() {
 
     private fun stopForNetworkLoss() {
         stopVoiceSession()
+        publishStatus("ইন্টারনেট সংযোগ বিচ্ছিন্ন — Live Voice বন্ধ", false)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun publishStatus(status: String, active: Boolean) {
+        sendBroadcast(
+            Intent(ACTION_STATUS)
+                .setPackage(packageName)
+                .putExtra(EXTRA_STATUS, status)
+                .putExtra(EXTRA_ACTIVE, active)
+        )
     }
 
     private fun stopVoiceSession() {
@@ -149,7 +166,10 @@ class PoriLiveVoiceService : Service() {
     companion object {
         const val ACTION_START = "com.poriai.app.action.START_LIVE_VOICE"
         const val ACTION_STOP = "com.poriai.app.action.STOP_LIVE_VOICE"
+        const val ACTION_STATUS = "com.poriai.app.action.LIVE_VOICE_STATUS"
         const val EXTRA_API_KEY = "api_key"
+        const val EXTRA_STATUS = "status"
+        const val EXTRA_ACTIVE = "active"
         private const val CHANNEL_ID = "pori_live_voice"
         private const val NOTIFICATION_ID = 4107
     }

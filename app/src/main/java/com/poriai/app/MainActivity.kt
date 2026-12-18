@@ -1,7 +1,9 @@
 package com.poriai.app
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.RecognitionListener
@@ -230,6 +232,30 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
     var emotionCheckRequested by remember { mutableStateOf(false) }
     var liveVoiceStatus by remember { mutableStateOf("লাইভ ভয়েস বন্ধ") }
     var liveVoiceActive by remember { mutableStateOf(false) }
+
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: Intent?) {
+                if (intent == null) return
+                val status = intent.getStringExtra(PoriLiveVoiceService.EXTRA_STATUS).orEmpty()
+                val active = intent.getBooleanExtra(PoriLiveVoiceService.EXTRA_ACTIVE, false)
+                liveVoiceStatus = status
+                liveVoiceActive = active
+                avatarState = when {
+                    status.contains("PORI কথা বলছে") -> PoriAvatarState.SPEAKING
+                    active -> PoriAvatarState.LISTENING
+                    else -> PoriAvatarState.IDLE
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(PoriLiveVoiceService.ACTION_STATUS),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
     fun startLiveVoiceService() {
         if (!PoriNetworkGate.isOnline(context)) {
             liveVoiceActive = false
@@ -237,9 +263,9 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
             avatarState = PoriAvatarState.IDLE
             return
         }
-        val key = settingsStore.load().apiKey
+        val key = settingsStore.load(PoriProvider.GEMINI).apiKey
         if (key.isBlank()) {
-            liveVoiceStatus = "আগে Settings-এ Gemini API Key সেভ করো"
+            liveVoiceStatus = "Settings-এ Gemini provider-এর API Key সেভ করো"
             return
         }
         runCatching {
@@ -528,34 +554,11 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 TextButton(onClick = { activePanel = "CHAT" }) { Text("CLOSE", color = Color(0xFF80F4EF), fontSize = 10.sp) }
                             }
                             when (activePanel) {
-                                "CHARACTER" -> {
-                                    Column(
-                                        Modifier.fillMaxWidth(),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text("PROCEDURAL 3D ANIMATION RIG", color = Color(0xFFC5A8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        PoriFairyAvatar(
-                                            modifier = Modifier,
-                                            state = avatarState,
-                                            mouthOpen = mouthOpen,
-                                            size = 220.dp
-                                        )
-                                        Text(
-                                            when (avatarState) {
-                                                PoriAvatarState.IDLE -> "Idle: breathing, gentle sway and hair motion"
-                                                PoriAvatarState.LISTENING -> "Listening: attentive head tilt and arm pose"
-                                                PoriAvatarState.THINKING -> "Thinking: head angle and hand-to-face gesture"
-                                                PoriAvatarState.SPEAKING -> "Speaking: lip sync and conversational gestures"
-                                            },
-                                            color = Color(0xFFB6C8D2), fontSize = 10.sp
-                                        )
-                                        Text(
-                                            "এটি বর্তমান procedural preview rig; নির্বাচিত photorealistic Emilia reference বা final production skeletal model এখনো নয়।",
-                                            color = Color(0xFF9ABBCB), fontSize = 10.sp
-                                        )
-                                    }
-                                }
+                                "CHARACTER" -> EmiliaCharacterModule(
+                                    state = avatarState,
+                                    mouthOpen = mouthOpen,
+                                    onStateChange = { avatarState = it }
+                                )
                                 "COMPANION" -> PoriCompanionPanel(
                                     settings = companionSettings,
                                     onSettingsChange = { updated -> companionSettings = updated; companionStore.save(updated) },
@@ -670,7 +673,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 "VOICE" -> {
                                     Text("GEMINI LIVE • BIDIRECTIONAL AUDIO", color = Color(0xFFDAE9F0), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text(liveVoiceStatus, color = Color(0xFF78F3EC), fontSize = 12.sp)
-                                    Text("একবার চালু করলে PORI নিজে থেকেই শুনবে ও উত্তর দেবে। Voice panel বন্ধ করে অন্য অ্যাপেও যেতে পারবে; স্থায়ী notification দেখাবে।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
+                                    Text("Gemini Live চালু হলে মাইক্রোফোনের অডিও Google Gemini-তে পাঠানো হবে। API ব্যবহারে তোমার account-এর usage অনুযায়ী খরচ হতে পারে। Voice বন্ধ করতে নিচের Stop চাপো।", color = Color(0xFFB6C8D2), fontSize = 11.sp)
                                     if (liveVoiceActive) {
                                         Button(onClick = { stopLiveVoiceService() }) { Text("লাইভ ভয়েস বন্ধ করো") }
                                     } else {
@@ -702,7 +705,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                             Divider(color = muted.copy(alpha = 0.35f))
                             PoriEmailOtpPanel()
                             Divider(color = muted.copy(alpha = 0.35f))
-                            Text("Particle Hologram-ই PORI-এর মূল ভিজ্যুয়াল। কোনো আলাদা character/avatar নেই।", color = muted, fontSize = 11.sp)
+                            Text("Emilia Character Studio-তে তোমার অনুমোদিত 2D reference সংরক্ষিত। যাচাইকৃত 3D GLB যোগ না হওয়া পর্যন্ত অস্থায়ী procedural preview দেখাবে।", color = muted, fontSize = 11.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text("বাংলা ভয়েস উত্তর", color = muted, fontSize = 12.sp)
                                 Switch(checked = voiceOutputEnabled, onCheckedChange = { voiceOutputEnabled = it })
@@ -717,18 +720,24 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 FilterChip(
                                     selected = provider == PoriProvider.GEMINI,
                                     onClick = {
+                                        val savedProfile = settingsStore.load(PoriProvider.GEMINI)
                                         provider = PoriProvider.GEMINI
-                                        model = "gemini-3.5-flash-lite"
-                                        baseUrl = "https://generativelanguage.googleapis.com/v1beta"
+                                        apiKey = savedProfile.apiKey
+                                        model = savedProfile.model
+                                        baseUrl = savedProfile.baseUrl
+                                        connectionTestStatus = ""
                                     },
                                     label = { Text("Gemini") }
                                 )
                                 FilterChip(
                                     selected = provider == PoriProvider.OPENAI_COMPATIBLE,
                                     onClick = {
+                                        val savedProfile = settingsStore.load(PoriProvider.OPENAI_COMPATIBLE)
                                         provider = PoriProvider.OPENAI_COMPATIBLE
-                                        model = "gpt-4o-mini"
-                                        baseUrl = "https://api.openai.com/v1"
+                                        apiKey = savedProfile.apiKey
+                                        model = savedProfile.model
+                                        baseUrl = savedProfile.baseUrl
+                                        connectionTestStatus = ""
                                     },
                                     label = { Text("OpenAI-compatible") }
                                 )
@@ -747,13 +756,6 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                         label = { Text("3.1 Flash-Lite") }
                                     )
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    FilterChip(
-                                        selected = model == "gemini-2.5-flash-lite",
-                                        onClick = { model = "gemini-2.5-flash-lite"; connectionTestStatus = "" },
-                                        label = { Text("2.5 Flash-Lite (legacy)") }
-                                    )
-                                }
                                 Text("নতুন ব্যবহারের জন্য 3.5 Flash-Lite বেছে নাও। Flash-Lite মডেল Gemini Live অডিও সেশনের বিকল্প নয়।", color = muted, fontSize = 10.sp)
                             }
                             OutlinedTextField(
@@ -761,12 +763,12 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 onValueChange = { apiKey = it; connectionTestStatus = "" },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("API Key") },
-                                placeholder = { Text(if (apiKey.isBlank()) "Gemini API Key এখানে Paste করো" else "Key সেট করা আছে — পরিবর্তন করতে নতুন Key লিখো") },
+                                placeholder = { Text(if (apiKey.isBlank()) "${if (provider == PoriProvider.GEMINI) "Gemini" else "OpenAI-compatible"} API Key এখানে Paste করো" else "Key সেট করা আছে — পরিবর্তন করতে নতুন Key লিখো") },
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation()
                             )
                             Text(
-                                if (apiKey.isNotBlank()) "API Key: CONFIGURED • নিরাপদে সংরক্ষিত"
+                                if (apiKey.isNotBlank()) "${provider.label} API Key: CONFIGURED • নিরাপদে সংরক্ষিত"
                                 else "API Key: NOT SET • Gemini Key প্রয়োজন",
                                 color = if (apiKey.isNotBlank()) Color(0xFF70F5D0) else Color(0xFFFFC477),
                                 fontSize = 11.sp
@@ -791,7 +793,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 OutlinedButton(
                                     onClick = {
                                         isTestingConnection = true
-                                        connectionTestStatus = "Gemini সংযোগ পরীক্ষা হচ্ছে…"
+                                        connectionTestStatus = if (provider == PoriProvider.GEMINI) "Gemini সংযোগ পরীক্ষা হচ্ছে…" else "OpenAI-compatible সংযোগ পরীক্ষা হচ্ছে…"
                                         scope.launch {
                                             try {
                                                 settingsStore.save(PoriSettings(provider, apiKey, model, baseUrl, agentWorkerUrl, agentWorkerToken))
