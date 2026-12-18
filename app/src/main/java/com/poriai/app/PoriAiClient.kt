@@ -30,6 +30,7 @@ object PoriAiClient {
                     return@withContext when (settings.provider) {
                         PoriProvider.GEMINI -> callGemini(messages, settings)
                         PoriProvider.OPENAI_COMPATIBLE -> callOpenAiCompatible(messages, settings)
+                        PoriProvider.ANTHROPIC -> callAnthropic(messages, settings)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -74,6 +75,10 @@ object PoriAiClient {
                     PoriProvider.OPENAI_COMPATIBLE -> streamOpenAiCompatible(messages, settings) { delta ->
                         emitted.append(delta)
                         withContext(Dispatchers.Main) { onDelta(delta) }
+                    }
+                    PoriProvider.ANTHROPIC -> callAnthropic(messages, settings).also { answer ->
+                        emitted.append(answer)
+                        withContext(Dispatchers.Main) { onDelta(answer) }
                     }
                 }
                 if (answer.isBlank()) throw IOException("AI খালি উত্তর দিয়েছে।")
@@ -239,12 +244,27 @@ object PoriAiClient {
                 val body = JSONObject().put("model", settings.model).put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
                 request("${settings.baseUrl.trimEnd('/')}/chat/completions", body, "Authorization", "Bearer ${settings.apiKey}")
             }
+            PoriProvider.ANTHROPIC -> {
+                val content = JSONArray()
+                    .put(JSONObject().put("type", "text").put("text", prompt))
+                    .put(JSONObject().put("type", "image").put("source", JSONObject()
+                        .put("type", "base64").put("media_type", "image/jpeg").put("data", encoded)))
+                val body = JSONObject().put("model", settings.model).put("max_tokens", 1024)
+                    .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+                request("${settings.baseUrl.trimEnd('/')}/messages", body, "x-api-key", settings.apiKey,
+                    mapOf("anthropic-version" to "2023-06-01"))
+            }
         }
         when (settings.provider) {
             PoriProvider.GEMINI -> response.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.let { parts ->
                 (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text")?.takeIf(String::isNotBlank) }.joinToString("\\n")
             }.orEmpty()
             PoriProvider.OPENAI_COMPATIBLE -> response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+            PoriProvider.ANTHROPIC -> response.optJSONArray("content")?.let { blocks ->
+                (0 until blocks.length()).mapNotNull { index ->
+                    blocks.optJSONObject(index)?.takeIf { it.optString("type") == "text" }?.optString("text")
+                }.joinToString("\\n")
+            }.orEmpty()
         }.ifBlank { throw IOException("ছবি বিশ্লেষণের উত্তর পাওয়া যায়নি।") }
     }
 
@@ -287,6 +307,42 @@ object PoriAiClient {
         return answer
     }
 
+    private fun callAnthropic(messages: List<PoriChatMessage>, settings: PoriSettings): String {
+        val systemText = messages
+            .filter { it.role == "system" || it.role == "developer" }
+            .joinToString("\\n\\n") { it.text }
+        val turns = JSONArray()
+        messages.filterNot { it.role == "system" || it.role == "developer" }.forEach { message ->
+            val role = if (message.role == "assistant") "assistant" else "user"
+            turns.put(JSONObject().put("role", role).put("content", message.text))
+        }
+        if (turns.length() == 0) throw IOException("AI-তে পাঠানোর মতো user message নেই।")
+        val body = JSONObject()
+            .put("model", settings.model)
+            .put("max_tokens", 4096)
+            .put("messages", turns)
+        if (systemText.isNotBlank()) body.put("system", systemText)
+        val response = request(
+            "${settings.baseUrl.trimEnd('/')}/messages",
+            body,
+            "x-api-key",
+            settings.apiKey,
+            mapOf("anthropic-version" to "2023-06-01")
+        )
+        val blocks = response.optJSONArray("content") ?: throw IOException("Claude থেকে উত্তর পাওয়া যায়নি।")
+        val answer = buildString {
+            for (index in 0 until blocks.length()) {
+                val block = blocks.optJSONObject(index) ?: continue
+                if (block.optString("type") == "text") {
+                    if (isNotEmpty()) append("\\n")
+                    append(block.optString("text"))
+                }
+            }
+        }.trim()
+        if (answer.isBlank()) throw IOException("Claude খালি উত্তর দিয়েছে।")
+        return answer
+    }
+
     private fun callOpenAiCompatible(messages: List<PoriChatMessage>, settings: PoriSettings): String {
         val messageArray = JSONArray()
         messages.forEach { message ->
@@ -308,7 +364,13 @@ object PoriAiClient {
         return answer
     }
 
-    private fun request(endpoint: String, body: JSONObject, authHeader: String?, authValue: String?): JSONObject {
+    private fun request(
+        endpoint: String,
+        body: JSONObject,
+        authHeader: String?,
+        authValue: String?,
+        extraHeaders: Map<String, String> = emptyMap()
+    ): JSONObject {
         require(URL(endpoint).protocol == "https") { "API Base URL অবশ্যই HTTPS হতে হবে।" }
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -317,6 +379,7 @@ object PoriAiClient {
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             if (!authHeader.isNullOrBlank() && !authValue.isNullOrBlank()) setRequestProperty(authHeader, authValue.trim())
+            extraHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
         }
         try {
             connection.outputStream.use { output ->
