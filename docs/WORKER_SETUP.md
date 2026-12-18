@@ -13,6 +13,16 @@ Before the first run, add these four **Repository Actions secrets** in GitHub �
 | `GEMINI_API_KEY` | Google AI Studio Gemini API key |
 | `PORI_AGENT_TOKEN` | A long random bearer token generated locally (for example, `openssl rand -hex 32`) |
 
+Optional media-provider secrets (add only when you want to use that provider):
+
+| Secret name | Value |
+| --- | --- |
+| `HIGGSFIELD_API_KEY` | Complete API key from https://open.higgsfield.ai/api-keys |
+| `HEYGEN_API_KEY` | API key from https://platform.heygen.com/api-keys |
+| `DESCRIPT_API_KEY` | API token from Descript Settings → API tokens |
+
+These three secrets are optional for deployment. The Worker keeps them server-side and never returns them to Android. If a secret is absent, the corresponding media action returns a clear configuration error. The Android client must call the authenticated Worker endpoint; do not call these paid media APIs directly from the APK.
+
 Do not paste these values into chat, commit them to Git, or put the Gemini key in Android. The workflow sends the Gemini key and bearer token directly to Cloudflare as encrypted Worker secrets; it does not print their values.
 
 Then open **Actions → Deploy PORI AI Worker → Run workflow**. A successful run means Wrangler reported a successful deployment and both Worker secrets were uploaded. The Worker URL is based on the Worker name in `wrangler.toml` and your Cloudflare Workers subdomain, typically `https://pori-ai-agent.<your-subdomain>.workers.dev`.
@@ -58,7 +68,7 @@ The Worker returns:
 }
 ```
 
-For normal questions, `tool_name` is `null`. The Worker only selects a tool; it does not execute Android actions.
+For normal questions, `tool_name` is `null`. The Worker only selects a tool; it does not execute Android actions. Authenticated media requests use a separate `media_action` field and are proxied server-side to Higgsfield, HeyGen, or Descript. Supported actions are `higgsfield_create` / `higgsfield_status`, `heygen_create` / `heygen_status` and `heygen_avatar_create` / `heygen_avatar_status`, and `descript_import` / `descript_edit` / `descript_status`. Provider API keys remain Cloudflare secrets.
 
 ## Android safety boundary
 
