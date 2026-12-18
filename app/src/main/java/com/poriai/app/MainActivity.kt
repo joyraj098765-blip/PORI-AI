@@ -737,12 +737,12 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 onValueChange = { apiKey = it; connectionTestStatus = "" },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("API Key") },
-                                placeholder = { Text(if (apiKey.isBlank()) "Gemini API Key এখানে Paste করো" else "Key সেট করা আছে — পরিবর্তন করতে নতুন Key লিখো") },
+                                placeholder = { Text(if (apiKey.isBlank()) "${if (provider == PoriProvider.GEMINI) "Gemini" else "OpenAI-compatible"} API Key এখানে Paste করো" else "Key সেট করা আছে — পরিবর্তন করতে নতুন Key লিখো") },
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation()
                             )
                             Text(
-                                if (apiKey.isNotBlank()) "API Key: CONFIGURED • নিরাপদে সংরক্ষিত"
+                                if (apiKey.isNotBlank()) "${provider.label} API Key: CONFIGURED • নিরাপদে সংরক্ষিত"
                                 else "API Key: NOT SET • Gemini Key প্রয়োজন",
                                 color = if (apiKey.isNotBlank()) Color(0xFF70F5D0) else Color(0xFFFFC477),
                                 fontSize = 11.sp
