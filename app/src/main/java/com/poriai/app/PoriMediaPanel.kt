@@ -76,6 +76,9 @@ internal fun PoriMediaPanel(workerUrl: String, workerToken: String) {
     var jobId by remember { mutableStateOf("") }
     var requestId by remember { mutableStateOf("") }
     var videoId by remember { mutableStateOf("") }
+    var avatarId by remember { mutableStateOf("") }
+    var voiceId by remember { mutableStateOf("") }
+    var heygenAvatarMode by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var pendingAction by remember { mutableStateOf("") }
@@ -101,7 +104,8 @@ internal fun PoriMediaPanel(workerUrl: String, workerToken: String) {
                     "higgsfield_status" -> payload.put("request_id", requestId.trim())
                     "heygen_create" -> payload.put("prompt", prompt.trim())
                         .put("duration", 5).put("resolution", "768p").put("aspect_ratio", "16:9")
-                    "heygen_status" -> payload.put("video_id", videoId.trim())
+                    "heygen_avatar_create" -> payload.put("prompt", prompt.trim()).put("avatar_id", avatarId.trim()).put("voice_id", voiceId.trim()).put("aspect_ratio", "16:9")
+                    "heygen_status", "heygen_avatar_status" -> payload.put("video_id", videoId.trim())
                     "descript_import" -> payload.put("media_url", mediaUrl.trim())
                         .put("project_name", "PORI AI Edit").put("file_name", "source-media.mp4")
                     "descript_edit" -> payload.put("project_id", projectId.trim()).put("prompt", prompt.trim())
@@ -146,10 +150,18 @@ internal fun PoriMediaPanel(workerUrl: String, workerToken: String) {
                 OutlinedButton(onClick = { execute("higgsfield_status") }, enabled = requestId.isNotBlank() && !busy) { Text("Generation status দেখো") }
             }
             "HEYGEN" -> {
-                OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ভিডিওর prompt") }, minLines = 3)
-                Button(onClick = { pendingAction = "heygen_create" }, enabled = prompt.isNotBlank() && !busy) { Text("ভিডিও তৈরি") }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = heygenAvatarMode, onClick = { heygenAvatarMode = true }, label = { Text("Avatar speaks") })
+                    FilterChip(selected = !heygenAvatarMode, onClick = { heygenAvatarMode = false }, label = { Text("Prompt video") })
+                }
+                if (heygenAvatarMode) {
+                    OutlinedTextField(value = avatarId, onValueChange = { avatarId = it }, modifier = Modifier.fillMaxWidth(), label = { Text("HeyGen Avatar ID") }, singleLine = true)
+                    OutlinedTextField(value = voiceId, onValueChange = { voiceId = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Voice ID (optional)") }, singleLine = true)
+                }
+                OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (heygenAvatarMode) "যে script avatar বলবে" else "ভিডিওর prompt") }, minLines = 3)
+                Button(onClick = { pendingAction = if (heygenAvatarMode) "heygen_avatar_create" else "heygen_create" }, enabled = prompt.isNotBlank() && (!heygenAvatarMode || avatarId.isNotBlank()) && !busy) { Text(if (heygenAvatarMode) "Avatar ভিডিও তৈরি" else "ভিডিও তৈরি") }
                 OutlinedTextField(value = videoId, onValueChange = { videoId = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Video ID") }, singleLine = true)
-                OutlinedButton(onClick = { execute("heygen_status") }, enabled = videoId.isNotBlank() && !busy) { Text("ভিডিওর status দেখো") }
+                OutlinedButton(onClick = { execute(if (heygenAvatarMode) "heygen_avatar_status" else "heygen_status") }, enabled = videoId.isNotBlank() && !busy) { Text("ভিডিওর status দেখো") }
             }
             else -> {
                 OutlinedTextField(value = mediaUrl, onValueChange = { mediaUrl = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Public HTTPS media URL") }, singleLine = true)
