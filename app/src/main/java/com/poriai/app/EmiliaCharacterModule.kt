@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
@@ -11,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,12 +47,21 @@ internal fun EmiliaCharacterModule(
             color = Color(0xFFD9D0F0),
             fontSize = 11.sp
         )
-        PoriFairyAvatar(
-            modifier = Modifier,
-            state = state,
-            mouthOpen = mouthOpen,
-            size = 220.dp
-        )
+        val context = LocalContext.current
+        val hasReviewedEmiliaModel = remember {
+            runCatching { context.assets.list("models")?.contains("emilia.glb") == true }
+                .getOrDefault(false)
+        }
+        if (hasReviewedEmiliaModel) {
+            EmiliaGlbViewer(modifier = Modifier.fillMaxWidth().height(220.dp))
+        } else {
+            PoriFairyAvatar(
+                modifier = Modifier,
+                state = state,
+                mouthOpen = mouthOpen,
+                size = 220.dp
+            )
+        }
         Text(
             text = EmiliaCharacterProfile.stateDescription(state),
             color = Color(0xFFB6C8D2),
@@ -84,7 +95,7 @@ internal fun EmiliaCharacterModule(
             }
         }
         Text(
-            text = "ভিজ্যুয়াল লক: তোমার অনুমোদিত বসে থাকা 2D anime Emilia—রুপালি/ল্যাভেন্ডার চুল, বেগুনি চোখ, সাদা-লিলাক পোশাক। এই 3D দৃশ্যটি এখনো অস্থায়ী procedural preview; চূড়ান্ত GLB/VRM মডেল, পূর্ণ skeleton, বসা/হাঁটা/দৌড়ানো এবং facial rig এখনো সংযুক্ত হয়নি।",
+            text = "ভিজ্যুয়াল লক: তোমার অনুমোদিত বসে থাকা 2D anime Emilia—রুপালি/ল্যাভেন্ডার চুল, বেগুনি চোখ, সাদা-লিলাক পোশাক। যাচাইকৃত emilia.glb অ্যাসেটে থাকলে SceneView/Filament সেটি রেন্ডার করবে; না থাকলে অস্থায়ী procedural preview দেখাবে।",
             color = Color(0xFF9ABBCB),
             fontSize = 10.sp
         )
