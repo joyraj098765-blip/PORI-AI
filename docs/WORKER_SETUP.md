@@ -68,7 +68,7 @@ The Worker returns:
 }
 ```
 
-For normal questions, `tool_name` is `null`. The Worker only selects a tool; it does not execute Android actions. Authenticated media requests use a separate `media_action` field and are proxied server-side to Higgsfield, HeyGen, or Descript. Supported actions are `higgsfield_create` / `higgsfield_status`, `heygen_create` / `heygen_status`, and `descript_import` / `descript_edit` / `descript_status`. Provider API keys remain Cloudflare secrets.
+For normal questions, `tool_name` is `null`. The Worker only selects a tool; it does not execute Android actions. Authenticated media requests use a separate `media_action` field and are proxied server-side to Higgsfield, HeyGen, or Descript. Supported actions are `higgsfield_create` / `higgsfield_status`, `heygen_create` / `heygen_status` and `heygen_avatar_create` / `heygen_avatar_status`, and `descript_import` / `descript_edit` / `descript_status`. Provider API keys remain Cloudflare secrets.
 
 ## Android safety boundary
 
