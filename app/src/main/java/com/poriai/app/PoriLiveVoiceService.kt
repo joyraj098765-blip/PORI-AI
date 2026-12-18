@@ -53,8 +53,8 @@ class PoriLiveVoiceService : Service() {
             }
             ACTION_START -> {
                 if (!PoriNetworkGate.isOnline(this)) {
-                    publishStatus("ইন্টারনেট নেই — Live Voice বন্ধ", false)
                     stopVoiceSession()
+                    publishStatus("ইন্টারনেট নেই — Live Voice বন্ধ", false)
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     return START_NOT_STICKY
@@ -78,9 +78,9 @@ class PoriLiveVoiceService : Service() {
                             publishStatus(status, status != "লাইভ সেশন বন্ধ")
                         },
                         onError = { error ->
+                            stopVoiceSession()
                             updateNotification(error)
                             publishStatus(error, false)
-                            stopVoiceSession()
                             stopForeground(STOP_FOREGROUND_REMOVE)
                             stopSelf()
                         }
@@ -93,8 +93,8 @@ class PoriLiveVoiceService : Service() {
     }
 
     private fun stopForNetworkLoss() {
-        publishStatus("ইন্টারনেট সংযোগ বিচ্ছিন্ন — Live Voice বন্ধ", false)
         stopVoiceSession()
+        publishStatus("ইন্টারনেট সংযোগ বিচ্ছিন্ন — Live Voice বন্ধ", false)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
