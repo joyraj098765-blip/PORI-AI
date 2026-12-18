@@ -27,14 +27,14 @@ Use only the user-approved seated 2D anime Emilia artwork as the identity refere
 The app's SceneView runtime integration has now been added on this branch:
 - SceneView 4.81.0 (Apache 2.0), using Filament and local GLB assets.
 - AGP 9.4.1, Kotlin 2.3.20, compileSdk 37, Java/Kotlin target 21.
-- GitHub Actions uses JDK 21 and Gradle 9.4.1.
+- GitHub Actions uses JDK 21 and Gradle 9.6.0 (the minimum required by AGP 9.4).
 - `EmiliaGlbViewer.kt` loads `models/emilia.glb` from app assets, shows loading/failure/retry states, and supports automatic animation playback.
 - The Character module checks for the reviewed local GLB and uses SceneView when present; otherwise it keeps the procedural preview as a fallback.
 - No model is fetched from a remote URL at runtime; this avoids unexpected data use and keeps the character offline.
 
 The upgrade follows the official SceneView 4.81.0 requirements. SceneView is Apache 2.0; this does not grant rights to third-party Emilia model files or the underlying Re:Zero character.
 
-CI is running for this toolchain migration and must pass before this integration is considered build-verified. The real Emilia GLB is not yet in app assets, so the SceneView code path still needs a real asset to be exercised end-to-end.
+CI must pass for this toolchain migration before this integration is considered build-verified. The real Emilia GLB is not yet in app assets, so the SceneView code path still needs a real asset to be exercised end-to-end.
 
 ## Next implementation gates
 
