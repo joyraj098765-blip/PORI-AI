@@ -114,7 +114,7 @@ internal fun PoriMediaPanel(workerUrl: String, workerToken: String) {
                 val result = PoriMediaWorkerClient.call(workerUrl, workerToken, payload)
                 val data = result.optJSONObject("data") ?: result
                 if (action == "higgsfield_create") requestId = data.optString("request_id", requestId)
-                if (action == "heygen_create") videoId = data.optString("video_id", data.optString("id", videoId))
+                if (action == "heygen_create" || action == "heygen_avatar_create") videoId = data.optString("video_id", data.optString("id", videoId))
                 if (action == "descript_import") {
                     projectId = data.optString("project_id", projectId)
                     jobId = data.optString("job_id", jobId)
