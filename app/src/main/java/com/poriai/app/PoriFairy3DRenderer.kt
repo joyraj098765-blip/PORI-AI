@@ -62,13 +62,9 @@ internal class PoriFairy3DRenderer : GLSurfaceView.Renderer {
         GLES20.glUseProgram(program)
         val seconds = (System.nanoTime() - startTime) / 1_000_000_000f
         val state = avatarState
-        val floatY = sin(seconds * 1.35f) * 0.045f
-        val turn = when (state) {
-            PoriAvatarState.THINKING -> sin(seconds * 1.8f) * 5.5f
-            PoriAvatarState.LISTENING -> sin(seconds * 2.6f) * 2.2f
-            PoriAvatarState.SPEAKING -> sin(seconds * 4.0f) * 1.8f
-            PoriAvatarState.IDLE -> sin(seconds * 0.7f) * 1.1f
-        }
+        val pose = PoriAvatarRig.pose(state, seconds)
+        val floatY = pose.floatY
+        val turn = pose.headYaw
         val aura = when (state) {
             PoriAvatarState.LISTENING -> floatArrayOf(0.35f, 0.82f, 1f, 1f)
             PoriAvatarState.THINKING -> floatArrayOf(0.72f, 0.48f, 1f, 1f)
@@ -85,19 +81,26 @@ internal class PoriFairy3DRenderer : GLSurfaceView.Renderer {
         }
 
         // Back hair, shoulders and lilac dress.
-        drawSphere(0f, 0.02f + floatY, -0.20f, 0.78f, 1.18f, 0.48f, color(0xFFB9ADD8))
-        drawSphere(0f, -1.12f + floatY, -0.02f, 0.78f, 0.76f, 0.43f, color(0xFFEDE7FA))
-        drawSphere(0f, -1.23f + floatY, 0.20f, 0.60f, 0.62f, 0.34f, color(0xFFD8C7F3))
-        drawSphere(0f, -0.58f + floatY, 0.12f, 0.20f, 0.30f, 0.19f, color(0xFFF4DAD9))
+        drawSphere(0f, 0.02f + floatY, -0.20f, 0.78f, 1.18f, 0.48f, color(0xFFB9ADD8), pose.torsoSway)
+        drawSphere(0f, -1.12f + floatY, -0.02f, 0.78f, 0.76f, 0.43f, color(0xFFEDE7FA), pose.torsoSway)
+        drawSphere(0f, -1.23f + floatY, 0.20f, 0.60f, 0.62f, 0.34f, color(0xFFD8C7F3), pose.torsoSway)
+        drawSphere(0f, -0.58f + floatY, 0.12f, 0.20f, 0.30f, 0.19f, color(0xFFF4DAD9), pose.torsoSway)
 
-        // Face and head turn.
-        drawSphere(0f, 0.13f + floatY, 0.10f, 0.66f, 0.82f, 0.48f, color(0xFFFFE8E2), turn)
-        // Long silver hair behind the face and framing locks.
-        drawSphere(0f, 0.64f + floatY, -0.12f, 0.72f, 0.48f, 0.51f, color(0xFFE9E6F5), turn)
-        drawSphere(-0.57f, -0.22f + floatY, 0.19f, 0.16f, 0.78f, 0.22f, color(0xFFD8D1EC), turn)
-        drawSphere(0.57f, -0.22f + floatY, 0.19f, 0.16f, 0.78f, 0.22f, color(0xFFC8BEDF), turn)
-        drawSphere(-0.27f, 0.63f + floatY, 0.40f, 0.29f, 0.23f, 0.16f, color(0xFFFFFCFF), turn)
-        drawSphere(0.20f, 0.66f + floatY, 0.40f, 0.31f, 0.22f, 0.16f, color(0xFFE4DFF2), turn)
+        // Face, skull and hair follow the head joint; framing locks add secondary motion.
+        drawSphere(0f, 0.13f + floatY, 0.10f, 0.66f, 0.82f, 0.48f, color(0xFFFFE8E2), turn, pose.headTilt, pose.headPitch)
+        drawSphere(0f, 0.64f + floatY, -0.12f, 0.72f, 0.48f, 0.51f, color(0xFFE9E6F5), turn, pose.headTilt, pose.headPitch)
+        drawSphere(-0.57f, -0.22f + floatY, 0.19f, 0.16f, 0.78f, 0.22f, color(0xFFD8D1EC), turn, pose.headTilt + pose.hairSway, pose.headPitch)
+        drawSphere(0.57f, -0.22f + floatY, 0.19f, 0.16f, 0.78f, 0.22f, color(0xFFC8BEDF), turn, pose.headTilt - pose.hairSway, pose.headPitch)
+        drawSphere(-0.27f, 0.63f + floatY, 0.40f, 0.29f, 0.23f, 0.16f, color(0xFFFFFCFF), turn, pose.headTilt, pose.headPitch)
+        drawSphere(0.20f, 0.66f + floatY, 0.40f, 0.31f, 0.22f, 0.16f, color(0xFFE4DFF2), turn, pose.headTilt, pose.headPitch)
+
+        // Articulated upper-arm, forearm and hand segments (local procedural rig).
+        drawSphere(-0.67f, -0.67f + floatY, 0.12f, 0.19f, 0.43f, 0.18f, color(0xFFE8DFF6), 0f, pose.leftUpperArm + pose.torsoSway)
+        drawSphere(0.67f, -0.67f + floatY, 0.12f, 0.19f, 0.43f, 0.18f, color(0xFFE8DFF6), 0f, pose.rightUpperArm + pose.torsoSway)
+        drawSphere(-0.79f, -1.02f + floatY, 0.20f, 0.15f, 0.34f, 0.15f, color(0xFFFFE8E2), 0f, pose.leftForearm + pose.torsoSway)
+        drawSphere(0.79f, -1.02f + floatY, 0.20f, 0.15f, 0.34f, 0.15f, color(0xFFFFE8E2), 0f, pose.rightForearm + pose.torsoSway)
+        drawSphere(-0.82f, -1.30f + floatY, 0.22f, 0.13f, 0.15f, 0.13f, color(0xFFFFE8E2), 0f, pose.leftForearm + pose.torsoSway)
+        drawSphere(0.82f, -1.30f + floatY, 0.22f, 0.13f, 0.15f, 0.13f, color(0xFFFFE8E2), 0f, pose.rightForearm + pose.torsoSway)
 
         // Natural blink cycle; eyes narrow briefly every few seconds.
         val blinkPhase = seconds % 4.1f
@@ -121,11 +124,15 @@ internal class PoriFairy3DRenderer : GLSurfaceView.Renderer {
         x: Float, y: Float, z: Float,
         sx: Float, sy: Float, sz: Float,
         rgba: FloatArray,
-        rotationY: Float = 0f
+        rotationY: Float = 0f,
+        rotationZ: Float = 0f,
+        rotationX: Float = 0f
     ) {
         Matrix.setIdentityM(model, 0)
         Matrix.translateM(model, 0, x, y, z)
         if (rotationY != 0f) Matrix.rotateM(model, 0, rotationY, 0f, 1f, 0f)
+        if (rotationZ != 0f) Matrix.rotateM(model, 0, rotationZ, 0f, 0f, 1f)
+        if (rotationX != 0f) Matrix.rotateM(model, 0, rotationX, 1f, 0f, 0f)
         Matrix.scaleM(model, 0, sx, sy, sz)
         Matrix.multiplyMM(mv, 0, view, 0, model, 0)
         Matrix.multiplyMM(mvp, 0, projection, 0, mv, 0)
