@@ -476,6 +476,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                         PoriNavTile("♡", "HEART", Color(0xFFFF8FCB), onClick = { activePanel = "COMPANION"; showSettings = false })
                         PoriNavTile("◉", "MEMORY", Color(0xFF55E8F0), onClick = { activePanel = "MEMORY"; showSettings = false })
                         PoriNavTile("▣", "SKILLS", Color(0xFF69F5B1), onClick = { activePanel = "SKILLS"; showSettings = false })
+                        PoriNavTile("✦", "MEDIA", Color(0xFFB69CFF), onClick = { activePanel = "MEDIA"; showSettings = false })
                         PoriNavTile("⚙", "SETTING", Color(0xFF8FCBFF), onClick = { showSettings = !showSettings; activePanel = "CHAT" })
                     }
                     PoriHologramVisual(
@@ -529,6 +530,7 @@ private fun PoriApp(onSpeak: (String) -> Unit, mouthOpen: Float) {
                                 TextButton(onClick = { activePanel = "CHAT" }) { Text("CLOSE", color = Color(0xFF80F4EF), fontSize = 10.sp) }
                             }
                             when (activePanel) {
+                                "MEDIA" -> PoriMediaPanel(workerUrl = agentWorkerUrl, workerToken = agentWorkerToken)
                                 "COMPANION" -> PoriCompanionPanel(
                                     settings = companionSettings,
                                     onSettingsChange = { updated -> companionSettings = updated; companionStore.save(updated) },
