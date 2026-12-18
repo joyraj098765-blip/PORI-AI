@@ -19,8 +19,8 @@ internal object PoriModelRouter {
     }
 
     fun selectImageProvider(configured: List<PoriSettings>, preferred: PoriSettings): PoriSettings {
-        if (preferred.apiKey.isNotBlank()) return preferred
         return configured.firstOrNull { it.provider == PoriProvider.GEMINI }
+            ?: preferred.takeIf { it.apiKey.isNotBlank() }
             ?: configured.firstOrNull { it.provider == PoriProvider.ANTHROPIC }
             ?: configured.firstOrNull { it.provider == PoriProvider.OPENAI_COMPATIBLE }
             ?: preferred
