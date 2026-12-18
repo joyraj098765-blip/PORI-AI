@@ -48,7 +48,8 @@ android {
     }
 }
 
-dependencies {\n    implementation("io.github.sceneview:sceneview:4.81.0")
+dependencies {
+    implementation("io.github.sceneview:sceneview:4.81.0")
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)
