@@ -22,11 +22,19 @@ Use only the user-approved seated 2D anime Emilia artwork as the identity refere
 - Platform-level permission for a 3D file does not automatically grant rights to the underlying Re:Zero/Emilia character. Public app distribution therefore remains a separate rights question.
 - No paid asset, paid AI generation, or credit-consuming workflow is approved for this task.
 
-## Android runtime compatibility finding
+## Android runtime compatibility and implementation
 
-The current app toolchain is AGP 8.7.3, Kotlin 2.0.21, compileSdk 35, Java/Kotlin target 17, and CI Gradle 8.9 / JDK 17. The current OpenGL ES 2.0 avatar renderer draws procedural geometry; it does not load GLB/GLTF.
+The app's SceneView runtime integration has now been added on this branch:
+- SceneView 4.81.0 (Apache 2.0), using Filament and local GLB assets.
+- AGP 9.4.1, Kotlin 2.3.20, compileSdk 37, Java/Kotlin target 21.
+- GitHub Actions uses JDK 21 and Gradle 9.4.1.
+- `EmiliaGlbViewer.kt` loads `models/emilia.glb` from app assets, shows loading/failure/retry states, and supports automatic animation playback.
+- The Character module checks for the reviewed local GLB and uses SceneView when present; otherwise it keeps the procedural preview as a fallback.
+- No model is fetched from a remote URL at runtime; this avoids unexpected data use and keeps the character offline.
 
-SceneView's current 4.x release supports GLB/GLTF in Compose, but its documented current toolchain requires compileSdk 37, AGP 9.4.1, Kotlin 2.3.20 and JDK 21 (or an older pinned SceneView release with a matching toolchain). It is not safe to add the latest SceneView dependency to this project without a coordinated toolchain migration and a clean CI build. Do not add a dependency merely to make the PR look complete.
+The upgrade follows the official SceneView 4.81.0 requirements. SceneView is Apache 2.0; this does not grant rights to third-party Emilia model files or the underlying Re:Zero character.
+
+CI is running for this toolchain migration and must pass before this integration is considered build-verified. The real Emilia GLB is not yet in app assets, so the SceneView code path still needs a real asset to be exercised end-to-end.
 
 ## Next implementation gates
 
