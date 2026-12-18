@@ -257,13 +257,13 @@ object PoriAiClient {
         }
         when (settings.provider) {
             PoriProvider.GEMINI -> response.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.let { parts ->
-                (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text")?.takeIf(String::isNotBlank) }.joinToString("\\n")
+                (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text")?.takeIf(String::isNotBlank) }.joinToString("\n")
             }.orEmpty()
             PoriProvider.OPENAI_COMPATIBLE -> response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
             PoriProvider.ANTHROPIC -> response.optJSONArray("content")?.let { blocks ->
                 (0 until blocks.length()).mapNotNull { index ->
                     blocks.optJSONObject(index)?.takeIf { it.optString("type") == "text" }?.optString("text")
-                }.joinToString("\\n")
+                }.joinToString("\n")
             }.orEmpty()
         }.ifBlank { throw IOException("ছবি বিশ্লেষণের উত্তর পাওয়া যায়নি।") }
     }
@@ -310,7 +310,7 @@ object PoriAiClient {
     private fun callAnthropic(messages: List<PoriChatMessage>, settings: PoriSettings): String {
         val systemText = messages
             .filter { it.role == "system" || it.role == "developer" }
-            .joinToString("\\n\\n") { it.text }
+            .joinToString("\n\n") { it.text }
         val turns = JSONArray()
         messages.filterNot { it.role == "system" || it.role == "developer" }.forEach { message ->
             val role = if (message.role == "assistant") "assistant" else "user"
@@ -334,7 +334,7 @@ object PoriAiClient {
             for (index in 0 until blocks.length()) {
                 val block = blocks.optJSONObject(index) ?: continue
                 if (block.optString("type") == "text") {
-                    if (isNotEmpty()) append("\\n")
+                    if (isNotEmpty()) append("\n")
                     append(block.optString("text"))
                 }
             }
